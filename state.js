@@ -1,0 +1,229 @@
+import { looks } from './palettes.js';
+
+export const keyRoot = 'jiangting.study.v2';
+export const look = id => looks.find(p => p.id === id);
+export const clamp = (n,min,max) => Math.max(min, Math.min(max,n));
+export const byId = id => document.getElementById(id);
+export const ctx = () => globalThis.SillyTavern.getContext();
+export const generating = () => document.body.dataset.generating === 'true' || (byId('mes_stop') && getComputedStyle(byId('mes_stop')).display !== 'none');
+export const tools = ['shelf','toc','marks','reading','night','focus','auto','top','bottom','bar'];
+export const defaults = ['shelf','toc','marks','reading','night','focus','top','bottom','bar'];
+export const range = {
+    size:[14,32,.5], line:[1.4,2.6,.05], gap:[0,2,.05], width:[560,1240,10], margin:[10,56,1],
+    letter:[0,.18,.01], grain:[0,100,5], weight:[300,700,100], speed:[6,84,2]
+};
+const enums = {
+    font:['song','sans','kai','local'], align:['justify','left'], title:['classic','simple','start'],
+    player:['show','fold','hide'], auto:['off','system','clock'], hand:['left','right'],
+    art:['match','plain','original',...looks.map(t=>t.id)], paper:['match',...looks.map(t=>t.id)],
+    light:looks.filter(t=>!t.dark).map(t=>t.id), dark:looks.filter(t=>t.dark).map(t=>t.id)
+};
+const bools = ['indent','quote','aside','actors','motion','resume','dockNative','toolFold','readout'];
+const actualDefault = {
+    font:'song',quote:true,aside:true,actors:false,grain:100,letter:.027,weight:500,title:'classic',
+    align:'justify',art:'match',paper:'match',motion:false,light:'day',dark:'night',auto:'off',
+    morning:'07:00',evening:'19:00',player:'show',speed:22,hand:'right',resume:true,readout:true,
+    dockNative:false,toolFold:false
+};
+export function normalize(v={}, full=true) {
+    const out=full?{...actualDefault}:{};
+    if(!v || typeof v!=='object'||Array.isArray(v))return out;
+    for(const [k,[lo,hi]] of Object.entries(range)){
+        if(Number.isFinite(v[k]))out[k]=clamp(+v[k].toFixed(3),lo,hi);
+    }
+    for(const [k,allowed] of Object.entries(enums))if(allowed.includes(v[k]))out[k]=v[k];
+    for(const k of bools)if(typeof v[k]==='boolean')out[k]=v[k];
+    for(const k of ['morning','evening'])if(typeof v[k]==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v[k]))out[k]=v[k];
+    if(Array.isArray(v.order)){
+        const order=[...new Set(v.order.filter(k=>tools.includes(k)))];
+        for(const k of ['reading','bar'])if(!order.includes(k))order.push(k);
+        out.order=order;
+    }
+    return out;
+}
+export function activeLook(p,time=new Date(),systemDark=false){
+    if(p.auto==='off')return null;
+    if(p.auto==='system')return systemDark?p.dark:p.light;
+    const now=String(time.getHours()).padStart(2,'0')+':'+String(time.getMinutes()).padStart(2,'0');
+    const am=p.morning,pm=p.evening;
+    const isDay=am<pm?now>=am&&now<pm:now>=am||now<pm;
+    return isDay?p.light:p.dark;
+}
+export function read(k,fallback=null) {
+    try {return JSON.parse(localStorage.getItem(k))??fallback} catch {return fallback}
+}
+export function write(k,v) {
+    try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}
+}
+export function forget(k){
+    try{localStorage.removeItem(k);return true}catch{return false}
+}
+export function hash(value) {
+    let a=2166136261,b=5381;
+    for(let i=0;i<value.length;i++){
+        const n=value.charCodeAt(i);
+        a=Math.imul(a^n,16777619);b=Math.imul(b,33)^n;
+    }
+    return (a>>>0).toString(36)+'.'+(b>>>0).toString(36);
+}
+export function preferenceStore(account, compact, warn){
+    const scope=keyRoot+'.'+hash(account);
+    const slot=()=>compact.matches?'small':'desk';
+    const layouts={};
+    for(const s of ['small','desk']){
+        const old=read('jiangting.reader.v1.'+s,{});
+        layouts[s]=normalize(read(scope+'.'+s,old));
+    }
+    const key=scope+'.profiles';
+    const sanitize=arr=>Array.isArray(arr)?arr.filter(item=>item?.name&&typeof item.name==='string'&&item.layout).slice(0,12).map(item=>({
+        name:item.name.slice(0,28),layout:normalize(item.layout),theme:look(item.theme)?.id
+    })):[];
+    let profiles=sanitize(read(key,[]));
+    const flush=(k,v)=>{if(!write(k,v))warn('浏览器未能保存，本次调整仅在本页有效。')};
+    const set=value=>{layouts[slot()]=normalize(value);flush(scope+'.'+slot(),layouts[slot()])};
+    return {scope,slot,
+        get:()=>layouts[slot()],
+        patch:partial=>set({...layouts[slot()],...partial}),
+        replace:set,
+        resetType(){
+            const clean={...layouts[slot()]};
+            for(const k of ['font','size','line','gap','indent','width','margin','align','weight','letter','quote','aside','actors','title'])delete clean[k];
+            set(clean);
+        },
+        list:()=>profiles,
+        remember(name,theme){
+            const item={name:name.trim().slice(0,28),layout:{...layouts[slot()]},theme:look(theme)?.id};
+            if(!item.name)throw Error('请填写方案名称。');
+            if(profiles.some(e=>e.name===item.name))throw Error('已有同名方案，请换个名称。');
+            if(profiles.length>=12)throw Error('最多保存 12 套方案，可先导出旧方案。');
+            profiles=[item,...profiles];flush(key,profiles)
+        },
+        remove(i){profiles.splice(i,1);flush(key,profiles)},
+        pack(theme){
+            return {type:'jiangting-reading',version:2,theme:look(theme)?.id,layout:layouts[slot()],profiles};
+        },
+        unpack(payload){
+            if(payload?.type!=='jiangting-reading'||payload.version!==2||!payload.layout||Array.isArray(payload.layout)||typeof payload.layout!=='object'||!Object.keys(normalize(payload.layout,false)).length)throw Error('请选择江汀书房导出的排版文件。');
+            const extra=sanitize(payload.profiles);
+            let count=0;
+            for(const item of extra){
+                if(!profiles.some(p=>p.name===item.name)&&profiles.length<12){profiles.push(item);count++}
+            }
+            flush(key,profiles);set(payload.layout);
+            return {theme:look(payload.theme)?.id,count};
+        }
+    }
+}
+// IndexedDB keeps the user's chosen font in this browser only. Never embed it in a shared profile.
+function fontData(database,method,value){
+    return new Promise((resolve,reject)=>{
+        const open=indexedDB.open(database,1);
+        open.onupgradeneeded=()=>open.result.createObjectStore('font');
+        open.onerror=()=>reject(open.error);
+        open.onblocked=()=>reject(new Error('busy'));
+        open.onsuccess=()=>{
+            const db=open.result;
+            const tx=db.transaction('font',method==='get'?'readonly':'readwrite');
+            const store=tx.objectStore('font');
+            const op=method==='get'?store.get('current'):method==='put'?store.put(value,'current'):store.delete('current');
+            tx.oncomplete=()=>{db.close();resolve(op.result)};
+            tx.onabort=()=>{db.close();reject(tx.error)};
+        };
+    });
+}
+export function fontStore(scope,onChange,alert){
+    let face=null,name='',ticket=0,action=Promise.resolve();
+    const hasFont=scope+'.font';
+    const queue=(method,file)=>action=action.catch(()=>{}).then(()=>fontData(scope,method,file));
+    function replace(next,title){
+        if(face)document.fonts.delete(face);
+        face=next;name=title;
+        if(face)document.fonts.add(face);
+    }
+    function validate(file){
+        if(!file||!file.size||file.size>48*1024*1024||!/\.(?:woff2?|[to]tf)$/i.test(file.name))
+            throw Error('请选择 48 MB 以内的 TTF、OTF、WOFF 或 WOFF2 字体。');
+    }
+    async function load(file){
+        validate(file);
+        return await new FontFace('JiangtingStudyLocal',await file.arrayBuffer()).load();
+    }
+    return {
+        get name(){return name},
+        async restore(){
+            const current=++ticket;
+            try{
+                const saved=read(hasFont);
+                let file=saved?await queue('get'):null;
+                if(!file&&saved===null&&read('jiangting.reader.v1.hasFont')===1){
+                    file=await fontData('jiangting.reader.v1','get');
+                }
+                if(!file||current!==ticket)return;
+                const loaded=await load(file);
+                if(current===ticket){replace(loaded,file.name);onChange(false)}
+            }catch{if(current===ticket)alert('本地字体无法恢复，可重新导入。')}
+        },
+        async add(file){
+            const current=++ticket;
+            try{
+                validate(file);
+                const loaded=await load(file);
+                if(current!==ticket)return;
+                replace(loaded,file.name);onChange(true);
+                try{await queue('put',file);if(current===ticket&&!write(hasFont,true))throw Error('quota')}
+                catch{if(current===ticket)alert('字体已应用，浏览器未能持久保存。')}
+            }catch(e){if(current===ticket)alert(e.message.startsWith('请选择')?e.message:'未能载入这个字体，保留原字体。')}
+        },
+        async remove(){
+            ++ticket;replace(null,'');onChange(false);write(hasFont,false);
+            try{await queue('delete')}catch{alert('已换回默认字体，浏览器没有清除缓存。')}
+        },
+        dispose(){++ticket;replace(null,'')}
+    }
+}
+export function bookKey(scope,c){
+    const chat=c.getCurrentChatId?.()||c.chatId;
+    const actor=c.groupId!=null && c.groupId!==''?'g:'+c.groupId:c.characters?.[c.characterId]?.avatar;
+    if(!actor||!chat)return null;
+    return scope+'.book.'+hash(JSON.stringify([actor,chat]));
+}
+export function stamp(m){
+    if(!m)return '';
+    // A send time normally survives edits, alternate swipes and message renumbering.
+    return hash([m.send_date||String(m.mes||'').slice(0,90),m.name,m.is_user?1:0].join('\t'));
+}
+export function locate(chat,mark){
+    if(!mark||!chat?.length)return -1;
+    const n=Number(mark.id);
+    if(chat[n]&&(!mark.stamp||mark.stamp===stamp(chat[n])))return n;
+    if(!mark.stamp)return -1;
+    let nearest=-1,delta=Infinity;
+    for(let i=0;i<chat.length;i++){
+        if(mark.stamp===stamp(chat[i])&&Math.abs(i-n)<delta){nearest=i;delta=Math.abs(i-n)}
+    }
+    return nearest;
+}
+// Only index the actual message text. Exclude code, fenced cards and hidden reasoning.
+const chapter=/^(?:[【《「〈]?第[零〇一二两三四五六七八九十百千万廿壹贰叁肆伍陆柒捌玖拾\d０-９]+[章节回卷幕篇集折场话部季]|(?:序章|楔子|终章|尾声|引子|后记|番外|卷[一二三四五六七八九十\d]+)(?:$|[\s·、:：—【「])|(?:chapter|part|book|prologue|epilogue)\s+(?:\d+|[ivxlcdm]+)\b)/i;
+export function analyze(m,id){
+    if(!m||m.is_system||m.extra?.isSmallSys)return {titles:[],words:0};
+    const s=String(m.mes??'')
+        .replace(/(?:^|\n)[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n[ \t]*\1[^\n]*|$)/g,'\n')
+        .replace(/<(script|style|iframe|think|thinking|reasoning|details|pre|code|svg|statusbar|updatevariable)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi,' ')
+        .replace(/<h[1-4]\b[^>]*>/gi,'\n## ').replace(/<\/(?:h[1-4]|p)>|<br\s*\/?>/gi,'\n')
+        .replace(/<[^>\n]{1,1500}>/g,'').replace(/\{\{[^}]{0,2000}\}\}|!\[[^\]]*\]\([^)]*\)/g,'');
+    const titles=[];
+    if(!m.is_user)for(const line of s.split(/\r?\n/)){
+        const trimmed=line.trim();
+        if(!trimmed||trimmed.length>112)continue;
+        const md=/^#{1,4}\s+/.test(trimmed);
+        const title=trimmed.replace(/^#{1,4}\s+|\s+#+$/g,'').replace(/[*_`]/g,'').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').trim();
+        if(title&&(md||(title.length<67&&chapter.test(title)&&!/[。！？!?]$/.test(title)))){
+            titles.push({id,title:title.slice(0,90),part:titles.length});
+            if(titles.length>=40)break;
+        }
+    }
+    const words=s.replace(/[\s\p{P}\p{S}\p{C}]/gu,'').length;
+    return {titles,words};
+}
+

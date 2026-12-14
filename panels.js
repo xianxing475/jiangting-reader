@@ -1,0 +1,375 @@
+import {look,byId,clamp,ctx,defaults,tools} from './state.js';
+import {icon,btn,node,make,buildPanel,showPage,renderControls,text} from './ui.js';
+import {elapsed} from './journal.js';
+
+const isList=name=>name==='toc'||name==='marks';
+const format=n=>Number(n).toLocaleString('zh-CN');
+const asPercent=r=>Math.round(r*100)+'%';
+export function createPanels({prefs,fonts,listen,enabled,journal,appearance,update,route,theme,notify}){
+    const panel=buildPanel();
+    const font=make('input','jt2-font-upload',''),file=make('input','jt2-profile-upload','');
+    for(const input of [font,file]){input.type='file';input.hidden=true}
+    font.accept='.ttf,.otf,.woff,.woff2';file.accept='.json,application/json';
+    const q=sel=>panel.querySelector(sel),button=k=>q('[data-jt="'+k+'"]');
+    const page=()=>panel.hidden?'':panel.dataset.page;
+    const content=q('.jt2-content'),callout=q('#jt2-confirm'),alert=q('.jt2-alert');
+    const type=()=>page()==='marks'?'marks':'chapters';
+    let confirm=null,editing=null,rows=[],hits=[],max=0,alertTimer=0,scrubbing=false,selected=-2;
+    function flash(str){
+        clearTimeout(alertTimer);
+        alert.textContent=str;alert.hidden=!str;
+        if(str)alertTimer=setTimeout(()=>alert.hidden=true,3100);
+    }
+    function ask(message,yes){
+        confirm=yes;callout.hidden=!yes;
+        text('span',message||'',callout);
+    }
+    function focus(el){
+        if(!el)return;
+        el.focus({preventScroll:true});
+        el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+    }
+    function nativeChoices(){
+        const select=q('#jt2-themes'),source=byId('themes');if(!select||!source)return;
+        if(select.length!==source.length||select.dataset.version!==source.value){
+            select.replaceChildren(...Array.from(source.options,o=>{
+                const opt=new Option(o.textContent,o.value,false,o.selected);opt.disabled=o.disabled;return opt;
+            }));
+            select.dataset.version=source.value;
+        }
+        select.value=source.value;
+    }
+    function schemes(){
+        if(page()!=='profiles')return;
+        const list=prefs.list(),box=q('#jt2-schemes');
+        text('#jt2-slots',list.length+' / 12',panel);
+        box.replaceChildren();
+        if(!list.length)box.append(node('div','jt2-blank','把喜欢的字体、纸色和风景存成一套，下次一键换上。'));
+        list.forEach((s,i)=>{
+            const row=node('div','jt2-index-row jt2-scheme');
+            const main=node('button','jt2-place');main.type='button';main.dataset.jt='apply-'+i;
+            const l=s.layout;
+            const meta=look(l.paper==='match'?s.theme:l.paper);
+            const chip=node('i','jt2-chip');chip.style.backgroundColor=meta?.vars['--jt-page']||'var(--jt-page)';
+            const info=node('span');
+            info.append(node('b','',s.name),node('small','',[(meta?.title||'原色'),({song:'宋体',sans:'黑体',kai:'楷体',local:'本地字体'})[l.font],l.size?l.size+' px':'默认字号'].join(' · ')));
+            main.append(chip,info);row.append(main);
+            row.insertAdjacentHTML('beforeend',btn('discard-'+i,'移除方案',icon('trash',16),'jt2-icon'));
+            box.append(row);
+        });
+    }
+    function download(){
+        const packet=prefs.pack(appearance.get().scheme);
+        const href=URL.createObjectURL(new Blob([JSON.stringify(packet,null,2)],{type:'application/json'}));
+        const a=node('a');a.href=href;a.download='江汀书房-排版方案.json';
+        a.click();setTimeout(()=>URL.revokeObjectURL(href),12000);
+    }
+    function more(){
+        const box=q('#jt2-index');
+        if(!box)return;
+        q('[data-jt=more]')?.remove();
+        const end=Math.min(max+75,hits.length);
+        const fragment=document.createDocumentFragment();
+        for(let i=max;i<end;i++){
+            const r=hits[i],row=node('div','jt2-index-row'),lost=r.at<0;
+            row.dataset.floor=String(r.at);
+            const main=node('button','jt2-place');main.type='button';main.dataset.jt='go-'+i;main.disabled=lost;
+            main.title=lost?'原楼层已变动，请编辑重新定位。':r.title;
+            const idx=node('small','',lost?'失效':'#'+r.at);
+            main.append(idx,node('span','',r.title));
+            row.append(main);
+            row.insertAdjacentHTML('beforeend',btn('edit-'+i,r.uid?'修改':'自定章名',icon('edit',16),'jt2-icon')+
+                (r.uid?btn('remove-'+i,'删除',icon('trash',16),'jt2-icon'):''));
+            if(lost)row.classList.add('lost');
+            fragment.append(row);
+        }
+        max=end;box.append(fragment);
+        if(max<hits.length)box.insertAdjacentHTML('beforeend',btn('more','查看更多','查看更多 · 还有 '+format(hits.length-max)+' 条','jt2-wide'));
+        selected=-2;highlight(journal.state().position.id);
+    }
+    function renderIndex(fresh=true){
+        if(!isList(page()))return;
+        const marks=page()==='marks',s=journal.state(),box=q('#jt2-index');
+        if(fresh)rows=marks?journal.resolveList('marks'):journal.titles();
+        const query=q('#jt2-query').value.trim().toLocaleLowerCase();
+        hits=rows.filter(r=>!query||r.title.toLocaleLowerCase().includes(query)||'#'+r.at===query||String(r.at)===query);
+        const title=marks?'书签':'章节';
+        text('#jt2-count',title+' · '+format(hits.length),panel);
+        button('create').disabled=!s.available;
+        button('create').setAttribute('aria-label',marks?'添加书签':'添加章节');
+        button('goto-floor').disabled=!s.available;
+        q('#jt2-query').placeholder='搜索'+title+'或输入楼层号';
+        box.replaceChildren();max=0;
+        if(!hits.length)box.append(node('div','jt2-blank',!s.available?'打开角色聊天后，就能在这里整理故事。':
+            query?'没有匹配项。输入楼层号并点击「定位」可直接跳转。':marks?
+            '读到喜欢的地方，点「添加」给这段故事起个名字。':'会自动识别章节名和 Markdown 标题，也可以给当前楼层添加章名。'));
+        more();
+    }
+    function highlight(id){
+        if(id===selected)return;
+        selected=id;
+        const box=q('#jt2-index');if(!box)return;
+        box.querySelector('.is-current')?.classList.remove('is-current');
+        const row=[...box.children].reverse().find(r=>Number(r.dataset.floor)>=0&&Number(r.dataset.floor)<=id);
+        if(row&&(page()==='toc'||+row.dataset.floor===id))row.classList.add('is-current');
+    }
+    function editor(r=null){
+        if(!journal.state().available){notify('请先打开一段聊天。');return}
+        const s=journal.state(),marks=page()==='marks';
+        editing=r?.uid||null;
+        const input=q('#jt2-item-name'),floor=q('#jt2-item-id');
+        const id=r&&r.at>=0?r.at:s.position.id;
+        input.value=r?.title||'';
+        input.placeholder=marks?'给书签起名':'输入章名';
+        floor.value=id;floor.max=s.count-1;
+        q('#jt2-editor').hidden=false;
+        ask();focus(input);input.select();
+    }
+    function closeEditor(){
+        const el=q('#jt2-editor');if(el)el.hidden=true;
+        editing=null;
+    }
+    function save(){
+        const n=q('#jt2-item-id');
+        if(!n.value.trim()){notify('请输入楼层号。');focus(n);return}
+        try{
+            journal.edit(type(),q('#jt2-item-name').value,editing,+n.value);
+            closeEditor();
+            q('#jt2-query').value='';renderIndex();
+            notify(page()==='toc'?'章名已保存':'已保存书签');
+        }catch(e){notify(e.message)}
+    }
+    function jump(id,opts={}){
+        if(!journal.state().available){notify('请先打开一段聊天。');return}
+        if(!Number.isInteger(id)||id<0||id>=ctx().chat.length){notify('楼层范围为 0 至 '+(ctx().chat.length-1)+'。');return}
+        route('jump',{id,opts});
+    }
+    function locate(){
+        const v=q('#jt2-query').value.trim().replace(/^#\s*/,'');
+        if(!/^\d+$/.test(v)){notify('请输入楼层号，例如 12。');focus(q('#jt2-query'));return}
+        jump(Number(v));
+    }
+    function scrub(el,commit){
+        const s=journal.state();if(!s.available)return;
+        const r=Number(el.value)/1000;
+        const floor=Math.min(s.count-1,Math.floor(r*s.count));
+        scrubbing=!commit;
+        text('#jt2-percent',asPercent(r),panel);el.style.setProperty('--pos',r*100+'%');
+        el.setAttribute('aria-valuetext','第 '+floor+' 层，'+asPercent(r));
+        if(commit)jump(floor,{fraction:clamp(r*s.count-floor,0,1),end:r===1});
+        else text('.jt2-overview div','定位到 #'+floor,panel);
+    }
+    function paint(s){
+        const name=page();if(!name)return;
+        if(name==='options'){
+            const k=q('.jt2-autobtn'),mode=s.auto?'pause':'auto';
+            if(k.dataset.mode!==mode){
+                k.dataset.mode=mode;k.innerHTML=icon(mode,16)+(s.auto?'暂停滚读':'开始滚读');
+                k.setAttribute('aria-label',k.textContent);
+            }
+        }
+        if(!isList(name))return;
+        const c=ctx();
+        const title=c.groupId?c.groups?.find(g=>g.id===c.groupId)?.name:c.name2;
+        text('.jt2-overview span',s.available?title||'当前故事':'还没翻开故事',panel);
+        if(!scrubbing){
+            text('.jt2-overview div',s.busy?'正在定位…':s.available?'第 '+s.position.id+' 层　/　共 '+format(s.count)+' 层':'从书架选择角色或群聊',panel);
+            const el=q('#jt2-progress'),ratio=s.position.ratio;
+            el.disabled=!s.available||s.busy;
+            el.value=String(Math.round(ratio*1000));el.style.setProperty('--pos',ratio*100+'%');
+            el.setAttribute('aria-valuetext',asPercent(ratio));
+            text('#jt2-percent',asPercent(ratio),panel);
+        }
+        text('.jt2-overview small','约 '+format(s.words)+' 字　·　已读 '+elapsed(s.book.seconds),panel);
+        q('#jt2-resume').hidden=!s.restore;
+        highlight(s.position.id);
+    }
+    function controls(){
+        if(!page())return;
+        renderControls(panel,prefs.get(),appearance.get());nativeChoices();paint(journal.state());
+    }
+    function open(name){
+        if(!enabled())return;
+        panel.hidden=false;flash('');confirm=null;editing=null;scrubbing=false;
+        showPage(panel,name);
+        if(isList(name))renderIndex();if(name==='profiles')schemes();
+        update();
+        if(name==='toc'){
+            const row=q('.is-current');
+            if(row&&row.offsetTop>content.clientHeight){
+                const drop=row.offsetTop-content.clientHeight*.48;
+                content.scrollTop=Math.max(0,drop);
+            }
+        }
+    }
+    function close(){
+        if(panel.hidden)return;
+        delete panel.dataset.sheet;
+        panel.hidden=true;confirm=null;editing=null;rows=[];hits=[];scrubbing=false;drag=null;
+        panel.style.removeProperty('translate');
+        content.replaceChildren();flash('');
+        if(enabled())update();
+    }
+    function refresh(reason,arg){
+        if(reason==='large'){
+            if(!isList(page()))open('toc');
+            ask('要额外载入约 '+format(arg.left)+' 层，可能需要一段时间。继续跳转吗？',()=>jump(arg.id,{...arg.options,confirmed:true}));
+        }
+        if(reason==='change'){
+            ask();closeEditor();
+            if(q('#jt2-query'))q('#jt2-query').value='';
+        }
+        if(['saved','indexed','change'].includes(reason))renderIndex();
+        paint(journal.state());
+    }
+    function orderAction(action,k){
+        if(!tools.includes(k))return;
+        const order=[...(prefs.get().order||defaults)],i=order.indexOf(k);
+        if(action==='keep'){
+            if(i<0)order.push(k);else order.splice(i,1);
+        }else{
+            const j=action==='up'?i-1:i+1;
+            if(i>=0&&j>=0&&j<order.length)[order[i],order[j]]=[order[j],order[i]];
+        }
+        prefs.patch({order});update();
+        button(action+'-'+k)?.focus({preventScroll:true});
+    }
+    function perform(b){
+        const k=b.dataset.jt,p=prefs.get();
+        const [action,key]=k.split('-'),idx=Number(key);
+        if(k==='confirm'||k==='decline'){const yes=confirm;ask();if(k==='confirm')yes?.();return}
+        if(k==='close'||k==='done'){close();return}
+        if(b.dataset.toggle){
+            const value=b.getAttribute('aria-checked')!=='true';
+            prefs.patch({[b.dataset.toggle]:value});
+            if(b.dataset.toggle==='resume'&&!value)journal.ignoreRestore();
+            if(b.dataset.toggle==='dockNative')route('native-default',value);
+            update();return;
+        }
+        if(b.dataset.seg){
+            if(b.dataset.choice==='local'&&!fonts.name){font.click();return}
+            prefs.patch({[b.dataset.seg]:b.dataset.choice});update();return;
+        }
+        if(b.dataset.look){theme(b.dataset.look);return}
+        if(['keep','up','down'].includes(action)){orderAction(action,key);return}
+        if(action==='apply'||action==='discard'){
+            const item=prefs.list()[idx];if(!item)return;
+            if(action==='discard')ask('从本机移除「'+item.name+'」？',()=>{prefs.remove(idx);schemes()});
+            else{
+                prefs.replace(item.layout);theme(item.theme,true);route('native-default',prefs.get().dockNative);
+                notify(item.layout.font==='local'&&!fonts.name?'已应用方案，请另行导入本地字体。':'已应用「'+item.name+'」');
+            }
+            return;
+        }
+        if(['go','edit','remove'].includes(action)){
+            const r=hits[idx];if(!r)return;
+            if(action==='go')jump(r.at,{fraction:r.fraction,segment:r.segment,part:r.part,title:r.title});
+            else if(action==='edit')editor(r);
+            else{
+                const collection=type();
+                ask('删除「'+r.title+'」？',()=>{journal.remove(collection,r.uid);closeEditor()});
+            }
+            return;
+        }
+        switch(k){
+            case 'resize-sheet':{
+                const half=panel.dataset.sheet==='half';
+                panel.dataset.sheet=half?'full':'half';break;
+            }
+            case 'smaller':case 'bigger':prefs.patch({size:(p.size??appearance.get().base.size)+(k==='smaller'?-.5:.5)});update();break;
+            case 'reset':prefs.resetType();update();notify('已恢复当前设备的默认排版。');break;
+            case 'reset-tools':prefs.patch({order:[...defaults],dockNative:false});route('native-default',false);update();break;
+            case 'match-theme':prefs.patch({art:'match',paper:'match',grain:100,motion:false});update();break;
+            case 'import-font':font.click();break;
+            case 'forget-font':ask('移除当前浏览器保存的书房字体？',()=>fonts.remove());break;
+            case 'save-profile':
+                try{prefs.remember(q('#jt2-scheme-name').value,appearance.get().scheme);q('#jt2-scheme-name').value='';schemes();notify('方案已保存。')}
+                catch(e){notify(e.message)}break;
+            case 'export':download();break;
+            case 'import':file.click();break;
+            case 'goto-floor':locate();break;
+            case 'more':more();break;
+            case 'create':editor();break;
+            case 'editor-cancel':closeEditor();break;
+            case 'editor-save':save();break;
+            case 'dismiss-resume':journal.ignoreRestore();break;
+            default:route(k,{fromPanel:true});
+        }
+    }
+    // The heading is a grip on phones. Never take a gesture from a slider or a text field.
+    const header=q('header');
+    let drag=null,suppress=0;
+    listen(header,'pointerdown',e=>{
+        if(innerWidth>=790||innerHeight<=480||!e.isPrimary||e.button!==0)return;
+        if(e.target.closest('button:not(.jt2-handle)'))return;
+        drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+        const grip=e.target.closest('.jt2-handle')||header;
+        grip.setPointerCapture(e.pointerId);
+    });
+    listen(header,'pointermove',e=>{
+        if(!drag||drag.id!==e.pointerId)return;
+        const delta=e.clientY-drag.y;
+        if(Math.abs(delta)>6)panel.style.translate='0 '+clamp(delta*.45,-22,90)+'px';
+    });
+    const release=e=>{
+        if(!drag||drag.id!==e.pointerId)return;
+        panel.style.removeProperty('translate');
+        const dy=e.clientY-drag.y,dx=e.clientX-drag.x;
+        drag=null;
+        if(e.type==='pointercancel'||Math.abs(dx)>Math.abs(dy)||Math.abs(dy)<28)return;
+        suppress=performance.now()+380;
+        if(dy>100||dy>40&&panel.dataset.sheet==='half')close();
+        else panel.dataset.sheet=dy>0?'half':'full';
+    };
+    listen(header,'pointerup',release);listen(header,'pointercancel',release);
+    listen(panel,'click',e=>{
+        const b=e.target.closest('button[data-jt]');if(!b||b.disabled)return;
+        if(b.dataset.jt==='resize-sheet'&&suppress>performance.now())return;
+        e.stopPropagation();perform(b);
+    });
+    listen(panel,'input',e=>{
+        const el=e.target,k=el.dataset.range;
+        if(k){prefs.patch({[k]:+el.value});update()}
+        if(el.id==='jt2-query')renderIndex(false);
+        if(el.id==='jt2-progress')scrub(el,false);
+    });
+    listen(panel,'change',e=>{
+        const el=e.target,k=el.dataset.select||el.dataset.time;
+        if(el.id==='jt2-themes'){theme(el.value);return}
+        if(k&&el.value){
+            if(el.dataset.time&&el.value===prefs.get()[k==='morning'?'evening':'morning']){
+                el.value=prefs.get()[k];notify('日间与夜间需要不同的开始时间。');return;
+            }
+            prefs.patch({[k]:el.value});update();
+        }
+        if(el.id==='jt2-progress')scrub(el,true);
+    });
+    listen(panel,'pointercancel',()=>{scrubbing=false;paint(journal.state())});
+    listen(panel,'keydown',e=>{
+        e.stopPropagation();
+        if(e.isComposing)return;
+        if(e.key==='Escape'){e.preventDefault();if(confirm)ask();else if(q('#jt2-editor')&&!q('#jt2-editor').hidden)closeEditor();else close()}
+        if(e.key!=='Enter')return;
+        if(e.target.id==='jt2-query')locate();
+        if(e.target.id==='jt2-scheme-name')perform(button('save-profile'));
+        if(['jt2-item-name','jt2-item-id'].includes(e.target.id))save();
+    });
+    listen(font,'change',async()=>{
+        const item=font.files[0];font.value='';
+        if(item)await fonts.add(item);
+    });
+    listen(file,'change',async()=>{
+        const item=file.files[0];file.value='';
+        if(!item)return;
+        try{
+            if(item.size>512*1024)throw Error('请选择 512 KB 以内的排版文件。');
+            const data=JSON.parse(await item.text());
+            if(!enabled()||page()!=='profiles')return;
+            const r=prefs.unpack(data);
+            theme(r.theme,true);route('native-default',prefs.get().dockNative);schemes();
+            notify('已应用排版，新增 '+r.count+' 个方案。');
+        }catch(e){notify(e instanceof SyntaxError?'文件格式不正确。':e.message)}
+    });
+    return {panel,font,file,page,open,close,controls,paint,refresh,editor,flash,
+        destroy(){clearTimeout(alertTimer);panel.remove();font.remove();file.remove()}};
+}

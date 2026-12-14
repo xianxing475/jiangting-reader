@@ -1,0 +1,914 @@
+/* 江汀书房 2.0 · 生成文件，样式源见 src/study-*.css */
+/* 江汀 · 快捷回复起始 */
+/* 酒馆的 .menu_button 默认用 min-content。先按完整标签量宽，再由按钮组整颗换行。 */
+:where(body.jt2-active) #send_form #qr--bar {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+}
+:where(body.jt2-active) #send_form #qr--bar > .qr--buttons {
+    min-width: 0;
+    max-width: 100%;
+    flex-flow: row wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0 8px;
+}
+:where(body.jt2-active) #send_form #qr--bar .qr--button {
+    box-sizing: border-box;
+    flex: none;
+    width: max-content;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 32px;
+    margin: 3px 0;
+    padding: 5px 12px;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+    background-color: var(--jt-hover);
+    border: 1px solid var(--jt-line);
+    color: var(--jt-ink);
+    border-radius: 8px;
+}
+:where(body.jt2-active) #send_form #qr--bar .qr--button > .qr--button-label { min-width: 0 }
+:where(body.jt2-active) #send_form #qr--bar .qr--button:is(:hover,:focus-visible) {
+    border-color: var(--jt-bronze);
+    background-color: var(--jt-note);
+    color: var(--jt-accent);
+}
+@media (max-width:1000px) {
+    :where(body.jt2-active) #send_form #qr--bar .qr--button { min-height: 36px; padding-inline: 10px }
+}
+/* 江汀 · 快捷回复结束 */
+/* 书页、两岸与工具栏。所有覆盖均以书房启用状态为限。 */
+body.jt2-active {
+    --jt-smoke:color-mix(in srgb,var(--jt-sub) 26%,transparent);
+    --jt-fade:color-mix(in srgb,var(--jt-ink) 6%,transparent);
+    --jt2-soft:color-mix(in srgb,var(--jt-ink) 6%,transparent);
+    --jt2-edge:color-mix(in srgb,var(--jt-sub) 23%,transparent);
+    --jt2-focus:color-mix(in srgb,var(--jt-accent) 13%,var(--jt-panel));
+    --jt2-back:color-mix(in srgb,var(--jt-accent) 7%,var(--jt-panel));
+    --jt2-ease:cubic-bezier(.2,.75,.2,1);
+    accent-color:var(--jt-accent);
+    color:var(--SmartThemeBodyColor);
+}
+body.jt2-active .jt2-ui[hidden],body.jt2-active .jt2-ui [hidden],
+body.jt2-active #top-settings-holder>#jt-reader-launch,body.jt2-active #jt-reader-panel {
+    display:none!important;
+}
+body.jt2-active.jt2-standard:not(.movingUI) { --sheldWidth:var(--jt2-width) }
+body.jt2-active.jt2-standard:not(.movingUI):not(.waifuMode) :is(#top-settings-holder,#top-bar,#sheld) {
+    width:var(--jt2-width);
+    max-width:var(--jt2-width);
+    inset-inline:0 auto;
+    margin-inline:var(--jt2-left) 0;
+}
+body.jt2-active.jt2-standard #sheld {
+    --jt-margin:var(--jt2-margin);
+    background-size:144px,100% 100%,auto;
+}
+body.jt2-active.jt2-standard #bg1::before,
+body.jt2-active.jt2-standard #bg1::after {
+    width:calc(var(--jt2-left) + 1px);
+    left:0;
+    right:auto;
+    background-size:144px,cover;
+    background-position:left top,var(--jt2-west-pos) 62%;
+    background-color:var(--jt2-desk);
+}
+body.jt2-active.jt2-standard #bg1::after {
+    width:calc(100vw - var(--jt2-width) - var(--jt2-left) + 1px);
+    left:auto;
+    right:0;
+    background-position:left top,72% 62%;
+}
+body.jt2-active[data-jt2-art="plain"] #bg1:is(#bg1)::before,
+body.jt2-active[data-jt2-art="plain"] #bg1:is(#bg1)::after { background-image:var(--jt-paper) }
+body.jt2-active[data-jt2-art="original"] #bg1::before,
+body.jt2-active[data-jt2-art="original"] #bg1::after { content:none }
+body.jt2-active:is([data-jt2-art="plain"],[data-jt2-art="original"]) #chat>.mes[is_user="true"]::before { display:none }
+body.jt2-active #jt2-weather { position:fixed; inset:0; pointer-events:none; z-index:0; overflow:hidden }
+body.jt2-active #jt2-weather div { position:absolute;inset-block:0;overflow:hidden }
+#jt2-weather .jt2-west { left:0;width:var(--jt2-left) }
+#jt2-weather .jt2-east { left:calc(var(--jt2-left) + var(--jt2-width));right:0 }
+#jt2-weather i { position:absolute;animation:jt2-fall 14s linear infinite; border-radius:50%;background:#f9fcff;width:3px;height:3px }
+#jt2-weather[data-effect="leaves"] i { width:5px;height:16px;background:#557445b8;border-radius:0 100% }
+#jt2-weather[data-effect="maple"] i { width:12px;height:14px;background:#c16427c4;clip-path:polygon(48% 0,65% 33%,92% 19%,80% 52%,100% 58%,63% 83%,50% 77%,48% 99%,44% 77%,29% 83%,0 52%,22% 50%,6% 17%,42% 35%) }
+#jt2-weather[data-effect="mist"] i { width:330px;height:96px;background:radial-gradient(closest-side,#fff8df80,transparent);animation-name:jt2-mist }
+#jt2-weather[data-effect="fireflies"] i { background:#ffdc8c;box-shadow:0 0 6px 2px #ffbf5290;animation-name:jt2-spark }
+#jt2-weather[data-effect="ripples"] i { width:34px;height:6px;background:transparent;border:1px solid #fefdf5;animation-name:jt2-ring }
+@keyframes jt2-fall {
+    0% { opacity:0; transform:translate(0,0) rotate(-45deg) scale(var(--jt2-scale)) }
+    16%,72% { opacity:.84 }
+    40% { transform:translate(var(--jt2-drift),43vh) rotate(127deg) scale(var(--jt2-scale)) }
+    100% { opacity:0;transform:translate(-12px,108vh) rotate(315deg) scale(var(--jt2-scale)) }
+}
+@keyframes jt2-spark { 0%,100%{opacity:0;transform:translate(0,22px)}38%,76%{opacity:.87}58%{opacity:.23;transform:translate(var(--jt2-drift),-46px)} }
+@keyframes jt2-mist { 0%,100%{opacity:0;transform:translateX(-98%)}50%{opacity:.39;transform:translateX(-18%)} }
+@keyframes jt2-ring { 0%,30%{transform:scale(.08);opacity:0}39%{opacity:.85}100%{transform:scale(3);opacity:0} }
+body.jt2-active .jt2-ui,body.jt2-active .jt2-ui * {
+    box-sizing:border-box;
+    letter-spacing:normal;
+    text-shadow:none;
+    text-indent:0;
+}
+body.jt2-active .jt2-ui {
+    color:var(--jt-ink);
+    font:400 14px/1.5 var(--jt-sans);
+    text-align:left;
+    -webkit-text-size-adjust:100%;
+    text-size-adjust:100%;
+}
+body.jt2-active .jt2-ui button,
+body.jt2-active button.jt2-ui {
+    appearance:none; -webkit-appearance:none;
+    position:relative;
+    display:inline-flex;
+    flex:0 0 auto;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    vertical-align:middle;
+    width:auto;max-width:100%;min-width:0;
+    padding:0;margin:0;
+    font:500 14px/1.35 var(--jt-sans);
+    color:inherit;
+    border:0;
+    border-radius:6px;
+    background:transparent;
+    box-shadow:none;
+    filter:none;
+    cursor:pointer;
+    user-select:none;
+    white-space:nowrap;
+    writing-mode:horizontal-tb;
+    -webkit-tap-highlight-color:transparent;
+    touch-action:manipulation;
+    transition:background-color .15s,color .15s,border-color .15s,box-shadow .15s;
+}
+body.jt2-active .jt2-ui button:disabled { cursor:default;opacity:.42 }
+body.jt2-active .jt2-ui button:enabled:hover,body.jt2-active button.jt2-ui:hover { color:var(--jt-accent);background-color:var(--jt2-soft) }
+body.jt2-active .jt2-ui svg { display:block;flex-shrink:0;pointer-events:none;max-width:none;overflow:visible }
+body.jt2-active .jt2-ui :is(button,input,select,summary):focus-visible,
+body.jt2-active button.jt2-ui:focus-visible { outline:2px solid var(--jt-bronze);outline-offset:2px }
+body.jt2-active .jt2-ui .jt2-icon:not([hidden]) { width:32px;height:32px;color:var(--jt-sub) }
+body.jt2-active .jt2-ui .jt2-link:not([hidden]) { min-height:32px;color:var(--jt-accent);font-size:13px;padding:3px 7px }
+body.jt2-active .jt2-ui button.jt2-filled { padding:6px 18px;min-height:34px;color:#fff6e4;background-color:var(--jt-seal);border-radius:7px }
+body.jt2-active .jt2-ui button.jt2-filled:enabled:hover { color:#fff;background:color-mix(in srgb,var(--jt-seal) 85%,#231814) }
+body.jt2-active .jt2-ui .jt2-muted { color:var(--jt-sub);font-size:12px }
+body.jt2-active .jt2-ui .jt2-blank { grid-column:1/-1; padding:26px 12px; font-size:13px; color:var(--jt-sub);line-height:1.75;text-align:center }
+body.jt2-active #jt2-dock { display:none }
+body.jt2-active.jt2-desk:not(.jt2-native) #top-settings-holder > .drawer > .drawer-toggle,
+body.jt2-active.jt2-desk:not(.jt2-native) #jt2-return { display:none }
+body.jt2-active.jt2-desk:not(.jt2-native) #jt2-dock {
+    display:flex;
+    flex-direction:column;
+    align-items:stretch;
+    position:fixed;
+    top:50dvh;
+    left:calc(var(--jt2-left) + var(--jt2-width) + var(--jt2-air));
+    transform:translateY(-50%);
+    max-height:calc(100dvh - 18px);
+    width:var(--jt2-dock);
+    z-index:2010;
+    gap:clamp(3px,.65vh,8px);
+}
+#jt2-dock > i { flex:0 1 6px; min-height:2px }
+body.jt2-active #jt2-dock .jt2-tool,
+body.jt2-active.jt2-desk.jt2-native #top-settings-holder > #jt2-return {
+    display:flex;
+    flex:0 1 clamp(52px,7.25dvh,75px);
+    flex-direction:column;
+    align-items:center;justify-content:center;
+    gap:5px;
+    width:var(--jt2-dock);
+    min-width:var(--jt2-dock);
+    min-height:42px;
+    color:var(--jt-ink);
+    background:var(--jt-paper),var(--jt-rail);
+    border:1px solid var(--jt2-edge);
+    border-radius:10px;
+    box-shadow:0 2px 6px var(--jt-shade),inset 0 1px 0 #ffffff16;
+}
+body.jt2-active #jt2-dock .jt2-tool span,#jt2-return span { font:500 13px/1.2 var(--jt-sans); letter-spacing:.055em }
+body.jt2-active #jt2-dock .jt2-tool:is(:hover,[aria-pressed=true]),body.jt2-active #top-settings-holder > #jt2-return:hover {
+    color:var(--jt-accent);border-color:var(--jt-bronze);background-color:var(--jt-panel);
+}
+body.jt2-active #jt2-dock .jt2-tool[aria-pressed=true]::before {
+    content:"";position:absolute;inset:22% auto 22% -1px;width:3px;background:var(--jt-accent);border-radius:0 2px 2px 0;
+}
+body.jt2-active.jt2-desk.jt2-native #top-settings-holder > #jt2-return {
+    margin-left:calc(100% + var(--jt-air));order:-1;
+    pointer-events:auto;color:var(--jt-accent);border-color:var(--jt-bronze);
+}
+body.jt2-active.jt2-desk #jt2-return b { display:none }
+body.jt2-active:not(.jt2-desk) #top-settings-holder > #jt2-return {
+    pointer-events:auto; align-self:center; flex:1 1 0; height:var(--jt-height); color:var(--jt-accent);
+}
+body.jt2-active:not(.jt2-desk) #jt2-return :is(span,svg) {display:none}
+#jt2-return b { font:700 19px/1.3 Georgia,serif }
+body.jt2-active:not(.jt2-desk) #jt2-return[aria-expanded=true] b { color:#fff5dc; background:var(--jt-seal); border-radius:5px;padding-inline:3px }
+body.jt2-active[data-jt2-hand=left]:not(.jt2-desk) #jt2-return { order:-1 }
+body.jt2-active #jt2-toast {
+    position:fixed;
+    left:calc(var(--jt2-left) + var(--jt2-width) / 2);
+    bottom:calc(max(70px,9dvh) + env(safe-area-inset-bottom,0px));
+    z-index:4010;
+    max-width:calc(100vw - 24px);width:max-content;
+    transform:translateX(-50%);background:var(--jt-ink);color:var(--jt-page);
+    border:1px solid var(--jt-line);border-radius:9px;
+    box-shadow:0 6px 22px var(--jt-shadow);padding:9px 16px;
+    pointer-events:none;
+}
+@media (max-height:710px) {
+    body.jt2-active #jt2-dock .jt2-tool {gap:4px}
+    body.jt2-active #jt2-dock .jt2-tool svg {width:18px;height:18px}
+    body.jt2-active #jt2-dock .jt2-tool span {font-size:12px}
+}
+
+
+/* 书房面板。按钮、文本和滚动仅限本扩展容器。 */
+body.jt2-active #jt2-panel {
+    position:fixed;z-index:3205;
+    top:50dvh;right:12px;
+    transform:translateY(-50%);
+    display:flex;flex-direction:column;
+    width:var(--jt2-panel);max-width:calc(100dvw - 12px);
+    height:min(762px,calc(100dvh - 30px));
+    min-height:0;
+    color:var(--jt-ink);
+    background:var(--jt-paper),var(--jt-panel);
+    border:1px solid var(--jt2-edge);
+    border-radius:16px;
+    box-shadow:0 14px 46px var(--jt-shadow),inset 0 1px 0 #ffffff24;
+    overflow:hidden;
+    animation:jt2-intro .2s var(--jt2-ease);
+}
+@keyframes jt2-intro { from{opacity:.12;translate:8px 0} to{opacity:1;translate:0} }
+body.jt2-active.jt2-desk #jt2-panel {
+    left:min(calc(var(--jt2-left) + var(--jt2-width) + var(--jt2-air) + var(--jt2-dock) + 20px),calc(100vw - var(--jt2-panel) - 12px));
+    right:auto;
+}
+body.jt2-active #jt2-panel button.jt2-handle {display:none}
+#jt2-panel > header,#jt2-panel > footer,#jt2-shelf > header,#jt2-shelf > footer {
+    display:flex; align-items:center;flex:0 0 auto;gap:8px;padding:10px 16px;margin:0;
+}
+#jt2-panel > header { padding:14px 14px 9px 20px }
+#jt2-panel > header h2,#jt2-shelf > header h2 {
+    display:flex;align-items:center;gap:10px;
+    flex:1 1 auto;min-width:0;
+    padding:0;margin:0;
+    color:var(--jt-ink);
+    font:700 20px/1.4 var(--jt-serif);
+    letter-spacing:.06em;border:0;text-align:left;
+}
+#jt2-panel > header h2 i { width:4px;height:18px;background:var(--jt-seal);border-radius:2px }
+#jt2-panel > header h2:has(button) { margin-left:-8px;gap:3px }
+#jt2-panel > footer { border-top:1px solid var(--jt-line);padding:10px 18px 12px;background:var(--jt2-soft) }
+#jt2-panel > footer small,#jt2-shelf footer > span { flex:1 1 auto;min-width:0;color:var(--jt-sub);font-size:12px;line-height:1.42 }
+#jt2-panel > .jt2-tabs {
+    display:flex;flex:none;align-items:center;gap:19px;
+    padding-inline:20px; border-bottom:1px solid var(--jt-line);
+}
+body #jt2-panel > .jt2-tabs button { padding:6px 4px 10px;color:var(--jt-sub);min-width:40px;border-radius:5px 5px 0 0 }
+body #jt2-panel > .jt2-tabs button[aria-pressed=true] { font-weight:700; color:var(--jt-accent) }
+#jt2-panel > .jt2-tabs button[aria-pressed=true]::after { content:"";position:absolute;bottom:-1px;height:3px;left:3px;right:3px;background:currentColor;border-radius:2px 2px 0 0 }
+#jt2-panel .jt2-content,#jt2-shelf .jt2-books {
+    flex:1 1 auto;min-height:0;min-width:0;
+    position:relative;
+    overflow-y:auto;overflow-x:hidden;
+    padding:13px 19px 18px;
+    overscroll-behavior-y:contain;
+    touch-action:pan-y pinch-zoom;
+    color:var(--jt-ink);
+    scrollbar-width:thin;
+    scrollbar-color:var(--jt-smoke) transparent;
+    -webkit-overflow-scrolling:touch;
+}
+#jt2-panel .jt2-heading,#jt2-panel .jt2-pref,#jt2-panel .jt2-fontnote,#jt2-panel .jt2-pair,#jt2-panel .jt2-end,#jt2-panel .jt2-locate,#jt2-panel .jt2-inputline {
+    display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;
+}
+#jt2-panel .jt2-heading { min-height:30px;margin:16px 0 7px }
+#jt2-panel .jt2-heading:first-child { margin-top:0 }
+#jt2-panel .jt2-heading strong { font:650 14px/1.5 var(--jt-sans);color:var(--jt-ink) }
+#jt2-panel .jt2-heading :is(button,label) { margin-right:-5px }
+#jt2-panel .jt2-native { position:relative;display:flex;align-items:center;gap:3px;margin:0;color:var(--jt-accent);padding:5px;cursor:pointer;font-size:13px }
+body #jt2-panel #jt2-themes {position:absolute;inset:0;opacity:0;width:100%;max-width:100%;height:100%;cursor:pointer;margin:0}
+#jt2-panel .jt2-native:focus-within {outline:2px solid var(--jt-bronze);border-radius:6px}
+#jt2-panel .jt2-looks { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:4px }
+body.jt2-active #jt2-panel .jt2-look {
+    position:relative;isolation:isolate;display:flex;flex-direction:column;
+    gap:0; overflow:hidden;justify-content:flex-end; width:100%; height:clamp(58px,7.9dvh,76px);
+    background:#e8d8b5; border:1px solid var(--jt2-edge);border-radius:8px;
+}
+#jt2-panel .jt2-look img {width:100%;height:100%;object-fit:cover;position:absolute;inset:0;z-index:-2;transition:transform .26s var(--jt2-ease)}
+#jt2-panel .jt2-look:hover img {transform:scale(1.055)}
+#jt2-panel .jt2-look span {
+    display:block; width:100%; padding:14px 0 4px; text-align:center;
+    font:650 14px/1.25 var(--jt-serif);color:#2d2118;
+    background:linear-gradient(transparent,#fff8e6d9 56%,#fff9ebe8);
+}
+#jt2-panel .jt2-look.is-evening span { color:#fff2d9; background:linear-gradient(transparent,#171b22cb 53%,#191617e8) }
+body.jt2-active #jt2-panel .jt2-look[aria-pressed=true] { outline:2px solid var(--jt-accent);outline-offset:1px;border-color:var(--jt-panel) }
+#jt2-panel .jt2-look i {
+    display:none;align-items:center;justify-content:center;
+    width:17px;height:17px;background:var(--jt-seal);color:#fff7e6;
+    position:absolute;top:4px;right:4px;border-radius:50%;
+}
+#jt2-panel .jt2-look[aria-pressed=true] i {display:flex}
+#jt2-panel .jt2-segment { display:flex;align-items:center;gap:5px;margin:2px 0 12px }
+body.jt2-active #jt2-panel .jt2-segment button {
+    flex:1 1 0; min-width:0;
+    min-height:36px;
+    border:1px solid var(--jt-line); background:var(--jt-field); color:var(--jt-sub); border-radius:7px;
+}
+body.jt2-active #jt2-panel .jt2-segment button:is(:hover,[aria-pressed=true]) { border-color:var(--jt-bronze);color:var(--jt-accent);background:var(--jt2-focus) }
+#jt2-panel .jt2-segment button[aria-pressed=true] { font-weight:650 }
+#jt2-panel .jt2-segment button[data-choice=song]{font-family:var(--jt2-song);font-size:15px}
+#jt2-panel .jt2-segment button[data-choice=kai]{font-family:KaiTi,"Kaiti SC",serif;font-size:16px}
+#jt2-panel .jt2-fontnote small { overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--jt-sub) }
+#jt2-panel .jt2-row,#jt2-panel .jt2-progress { display:flex;align-items:center;gap:12px;min-height:40px }
+#jt2-panel .jt2-row label {display:block;flex:0 0 auto;margin:0;font:500 14px/1.5 var(--jt-sans);cursor:pointer}
+#jt2-panel .jt2-track { display:flex;align-items:center;gap:9px;min-width:0;flex:1 1 auto }
+body.jt2-active #jt2-panel .jt2-square { width:27px;height:27px;border-radius:6px;border:1px solid var(--jt-line);background:var(--jt-field) }
+#jt2-panel output { flex:0 0 55px;text-align:right;white-space:nowrap;color:var(--jt-accent);font:500 13px/1.3 var(--jt-sans);font-variant-numeric:tabular-nums }
+body.jt2-active #jt2-panel input[type=range] {
+    flex:1 1 auto;min-width:0;max-width:none;display:block;
+    width:100%;height:30px; padding:0;margin:0;
+    border:none;border-radius:0; box-shadow:none;
+    appearance:none; -webkit-appearance:none;
+    background:linear-gradient(to right,var(--jt-bronze) var(--pos,0%),var(--jt-line) var(--pos,0%)) left center/100% 3px no-repeat;
+    filter:none;cursor:pointer;touch-action:none;
+}
+#jt2-panel input[type=range]::-webkit-slider-runnable-track { height:4px; background:none; border:none;box-shadow:none }
+#jt2-panel input[type=range]::-webkit-slider-thumb {
+    appearance:none; -webkit-appearance:none;
+    height:15px;width:15px;border-radius:50%;
+    border:2px solid var(--jt-panel);margin:-5.5px 0 0;
+    background:var(--jt-accent);box-shadow:0 0 0 1px var(--jt-bronze),0 1px 4px var(--jt-shade);
+}
+#jt2-panel input[type=range]::-moz-range-track { background:transparent;border:0 }
+#jt2-panel input[type=range]::-moz-range-thumb {width:13px;height:13px;background:var(--jt-accent);border-radius:50%;border:2px solid var(--jt-panel);box-shadow:0 0 0 1px var(--jt-bronze)}
+#jt2-panel .jt2-pref { min-height:44px; padding:4px 0;line-height:1.5;font-size:14px }
+#jt2-panel .jt2-pref small,#jt2-panel .jt2-note small { display:block; margin-top:2px;color:var(--jt-sub);font-size:12px;line-height:1.6 }
+body.jt2-active #jt2-panel button.jt2-toggle {
+    position:relative;
+    width:39px;height:22px;min-height:22px;
+    padding:3px; border:0; border-radius:14px;
+    background:color-mix(in srgb,var(--jt-sub) 58%,var(--jt-panel));
+}
+body #jt2-panel button.jt2-toggle span { position:absolute;left:3px;bottom:3px;width:16px;height:16px;border-radius:50%;background:var(--jt-panel);box-shadow:0 1px 3px var(--jt-shadow);transition:transform .18s }
+body.jt2-active #jt2-panel button.jt2-toggle[aria-checked=true] { background:var(--jt-accent) }
+#jt2-panel button.jt2-toggle[aria-checked=true] span { transform:translateX(17px) }
+#jt2-panel .jt2-more { margin:4px 0 0;padding:0; border:0; border-top:1px solid var(--jt-line);background:none;box-shadow:none }
+#jt2-panel .jt2-more summary { display:flex;justify-content:space-between;align-items:center;list-style:none; padding:12px 0;margin:0;cursor:pointer;font:500 14px/1.45 var(--jt-sans);color:var(--jt-accent) }
+#jt2-panel .jt2-more summary::marker,#jt2-panel .jt2-more summary::-webkit-details-marker { display:none;content:none }
+#jt2-panel .jt2-more[open] summary svg { transform:rotate(180deg) }
+body.jt2-active :is(#jt2-panel,#jt2-shelf) :is(select,input:not([type=range])) {
+    display:block;box-sizing:border-box;min-width:0;
+    height:36px;margin:0;padding:6px 10px;
+    width:100%;max-width:100%;border:1px solid var(--jt-line);
+    background:var(--jt-field);color:var(--jt-ink);border-radius:7px;
+    font:400 14px/1.4 var(--jt-sans);box-shadow:none;
+    user-select:text; touch-action:manipulation;
+}
+body.jt2-active #jt2-panel .jt2-pref select {
+    max-width:52%;width:136px;
+    padding-inline:9px 6px;appearance:auto;cursor:pointer;
+}
+body.jt2-active #jt2-panel select option { color:var(--jt-ink);background:var(--jt-field) }
+body.jt2-active :is(#jt2-panel,#jt2-shelf) input::placeholder { color:var(--jt-sub);opacity:.88 }
+#jt2-panel #jt2-scene {
+    height:114px;border-radius:9px;position:relative;overflow:hidden;
+    display:flex;align-items:center;justify-content:flex-start;
+    background-size:cover;background-position:center 65%;
+    margin-bottom:12px;border:1px solid var(--jt2-edge);
+}
+#jt2-panel #jt2-scene>div {
+    padding:19px 22px;
+    background:linear-gradient(90deg,var(--jt-panel),color-mix(in srgb,var(--jt-panel) 86%,transparent) 40%,transparent);
+    height:100%;width:82%;display:flex;justify-content:center;flex-direction:column;
+}
+#jt2-scene strong { font:700 21px/1.6 var(--jt-serif);letter-spacing:.12em }
+#jt2-scene small { color:var(--jt-sub);font-size:12px }
+#jt2-panel #jt2-times {display:flex;gap:14px;align-items:center;margin-top:9px}
+#jt2-panel #jt2-times label { flex:1 1 0;margin:0;min-width:0;font-size:13px;color:var(--jt-sub) }
+body #jt2-panel #jt2-times input {margin-top:6px;min-width:0}
+#jt2-panel .jt2-help,#jt2-panel .jt2-note { margin:10px 0;font:400 13px/1.75 var(--jt-sans); color:var(--jt-sub) }
+#jt2-panel .jt2-note { margin-top:20px; border-top:1px solid var(--jt-line);padding-block:16px 0;text-align:center }
+body.jt2-active #jt2-panel :is(.jt2-navigate,.jt2-wide) {
+    width:100%;height:40px;display:flex;align-items:center;gap:8px;justify-content:center;
+    color:var(--jt-accent);background:var(--jt2-back);border:1px solid var(--jt-line);
+    margin:7px 0;border-radius:7px;
+}
+body.jt2-active #jt2-panel .jt2-navigate { justify-content:flex-start;padding-inline:12px;background:var(--jt-field);color:var(--jt-ink) }
+#jt2-panel .jt2-navigate svg:last-child { margin-inline-start:auto }
+body.jt2-active #jt2-panel :is(.jt2-navigate,.jt2-wide):hover { border-color:var(--jt-bronze);background:var(--jt2-focus) }
+#jt2-panel .jt2-order-row { display:flex; align-items:center;gap:7px;min-height:41px;padding:3px 3px; border-bottom:1px solid var(--jt2-edge) }
+#jt2-panel .jt2-order-row > span { flex:1 1 auto }
+#jt2-panel .jt2-order-row > svg { color:var(--jt-sub) }
+body #jt2-panel .jt2-order-row .jt2-keep { width:22px; height:22px; margin:0 5px; color:transparent;background:var(--jt-field); border:1px solid var(--jt-line) }
+body #jt2-panel .jt2-order-row .jt2-keep[aria-pressed=true] { color:var(--jt-panel);background:var(--jt-accent);border-color:transparent }
+#jt2-panel .jt2-overview {padding:11px 15px;background:var(--jt2-back);border:1px solid var(--jt2-edge);border-radius:9px}
+#jt2-panel .jt2-overview span { display:block;margin-bottom:4px;font:700 18px/1.4 var(--jt-serif);color:var(--jt-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis }
+#jt2-panel .jt2-overview div { font-size:13px;line-height:1.75;font-variant-numeric:tabular-nums }
+#jt2-panel .jt2-overview small {color:var(--jt-sub);font-size:12px}
+#jt2-panel #jt2-percent { flex-basis:40px }
+#jt2-panel #jt2-resume { display:flex;justify-content:space-between;align-items:center;margin:0 0 10px }
+#jt2-panel .jt2-locate label,#jt2-shelf .jt2-filter label { position:relative;display:block;margin:0;flex:1 1 0;min-width:0 }
+#jt2-panel .jt2-locate svg,#jt2-shelf .jt2-filter label svg {position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--jt-sub)}
+body.jt2-active #jt2-panel #jt2-query,body.jt2-active #jt2-shelf .jt2-filter input { padding-inline-start:34px }
+#jt2-panel .jt2-inputline>label {display:flex;gap:6px;align-items:center;flex:0 0 95px;margin:0}
+#jt2-panel #jt2-editor {padding:10px;background:var(--jt2-back);border-radius:9px;margin:7px 0}
+#jt2-panel .jt2-end {justify-content:flex-end;margin-top:9px}
+#jt2-index,#jt2-schemes {display:flex;flex-direction:column}
+#jt2-panel .jt2-index-row {
+    display:flex;gap:2px;align-items:center;min-height:47px;
+    border-bottom:1px solid var(--jt2-edge);padding-block:5px;
+}
+body.jt2-active #jt2-panel .jt2-place { flex:1 1 auto;justify-content:start;gap:9px;text-align:left;line-height:1.55;padding:6px 5px;white-space:normal }
+#jt2-panel .jt2-place span { min-width:0;overflow-wrap:anywhere }
+#jt2-panel .jt2-place small { color:var(--jt-sub);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap }
+#jt2-panel .jt2-place > small { flex:0 0 auto }
+body.jt2-active #jt2-panel .jt2-index-row.is-current .jt2-place { color:var(--jt-accent);background-color:var(--jt2-back);font-weight:600 }
+#jt2-panel .jt2-index-row.lost small {color:var(--jt-red)}
+#jt2-panel .jt2-chip { flex:none;width:22px;height:32px;border:1px solid var(--jt2-edge);border-radius:2px 5px 5px 2px;box-shadow:inset 4px 0 0 var(--jt2-edge) }
+#jt2-panel .jt2-scheme b {display:block;font-weight:600}
+#jt2-panel .jt2-pair { justify-content:flex-start;gap:14px }
+#jt2-panel .jt2-alert,#jt2-panel #jt2-confirm {
+    flex:none;background:var(--jt2-focus);color:var(--jt-accent);
+    padding:10px 18px;font:500 13px/1.5 var(--jt-sans);overflow-wrap:anywhere;
+}
+#jt2-panel #jt2-confirm {color:var(--jt-ink);max-height:40%;overflow-y:auto}
+body #jt2-mobile-nav {display:none}
+#jt2-mobile-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 18px}
+body #jt2-panel #jt2-mobile-grid button { background:var(--jt2-back);padding:12px;gap:6px;flex-direction:column;border-radius:8px }
+
+
+/* 阅读层只关心酒馆消息骨架和普通正文，不向 iframe 或自带样式的卡片插入元素。 */
+body.jt2-active #sheld #chat {
+    --jt-size:calc(var(--jt2-size) / var(--fontScale,1));
+    --jt-indent:var(--jt2-indent);
+    --jt-gap:var(--jt2-gap);
+    --jt-leading:var(--jt2-line);
+    --jt-margin:var(--jt2-margin);
+    color:var(--SmartThemeBodyColor);
+}
+body.jt2-active #sheld #chat > .mes:not(.smallSysMes)[is_system="false"] > .mes_block > .mes_text {
+    --jt-serif:var(--jt2-family);
+    font-family:var(--jt2-family);
+    font-size:var(--jt2-size);
+    line-height:var(--jt2-line);
+    letter-spacing:var(--jt2-letter);
+    font-weight:var(--jt2-weight);
+    color:var(--SmartThemeBodyColor);
+    font-kerning:normal;
+    min-width:0;
+}
+body.jt2-active #sheld #chat > .mes:not(.smallSysMes)[is_user="true"][is_system="false"] > .mes_block > .mes_text {
+    font-size:max(15px,calc(var(--jt2-size)*.93));
+    line-height:clamp(1.45,var(--jt2-line),2.1);
+    letter-spacing:min(.1em,var(--jt2-letter));
+}
+body.jt2-active #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text>p:not([style],[class]) {
+    text-align:var(--jt2-align);
+    hanging-punctuation:allow-end;
+}
+body.jt2-active #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text>p:not([style],[class])>br {
+    margin-bottom:calc(var(--jt2-gap) * .46);
+}
+body.jt2-active #chat>.mes[is_system=false]>.mes_block>.mes_text>:is(p,blockquote,ul,ol):not([style],[class]) :is(q,em,i):not([style],[class]) { transition:color .15s }
+body.jt2-active.jt2-quote #chat>.mes[is_system=false]>.mes_block>.mes_text>:is(p,blockquote,ul,ol):not([style],[class]) q:not([style],[class]) { color:var(--SmartThemeQuoteColor) }
+body.jt2-active:not(.jt2-quote) #chat>.mes[is_system=false]>.mes_block>.mes_text>:is(p,blockquote,ul,ol):not([style],[class]) q:not([style],[class]),
+body.jt2-active:not(.jt2-aside) #chat>.mes[is_system=false]>.mes_block>.mes_text>:is(p,blockquote,ul,ol):not([style],[class]) :is(em,i):not([style],[class]) { color:inherit }
+body.jt2-active.jt2-aside #chat>.mes[is_system=false]>.mes_block>.mes_text>:is(p,blockquote,ul,ol):not([style],[class]) :is(em,i):not([style],[class]) {
+    color:color-mix(in srgb,var(--SmartThemeEmColor) 62%, var(--jt-sub));
+}
+body.jt2-active #sheld #chat > .mes[is_system=false]>.mes_block>.mes_text>:is(h1,h2):not([class],[style]) {
+    font-family:var(--jt2-family);
+    line-height:1.52;
+    font-size:clamp(21px,1.46em,41px);
+    margin:.48em auto 1.03em;
+}
+body.jt2-active[data-jt2-title=classic] #sheld #chat>.mes[is_system=false] .mes_text>:is(h1,h2):not([class],[style])::after {
+    width:min(164px,57%);height:10px;
+    clip-path:none;
+    background:
+        linear-gradient(to right,transparent,var(--jt-bronze)) left center/39% 1px no-repeat,
+        linear-gradient(to left,transparent,var(--jt-bronze)) right center/39% 1px no-repeat,
+        conic-gradient(from 45deg at 50% 0%,transparent 25%,var(--jt-accent) 0 50%,transparent 0) center top/10px 50% no-repeat,
+        conic-gradient(from 225deg at 50% 100%,transparent 25%,var(--jt-accent) 0 50%,transparent 0) center bottom/10px 50% no-repeat,
+        radial-gradient(circle closest-side,var(--jt-bronze) 96%,transparent) 43% center/3px 3px no-repeat,
+        radial-gradient(circle closest-side,var(--jt-bronze) 96%,transparent) 57% center/3px 3px no-repeat;
+}
+body.jt2-active:not([data-jt2-title=classic]) #sheld #chat>.mes[is_system=false] .mes_text>:is(h1,h2):not([class],[style])::after { display:none }
+body.jt2-active[data-jt2-title=start] #sheld #chat>.mes[is_system=false] .mes_text>:is(h1,h2):not([class],[style]) {
+    padding-inline-start:.65em;
+    text-align:start;
+    border-inline-start:3px solid var(--jt-seal);
+    letter-spacing:.04em;
+}
+body.jt2-active #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text>:is(code,pre,pre code) {text-align:left;letter-spacing:normal}
+body.jt2-active #chat > .mes.jt2-arrived { animation:jt2-glance .9s var(--jt2-ease) }
+@keyframes jt2-glance {0%,25%{box-shadow:inset 4px 0 var(--jt-seal)}100%{box-shadow:inset 1px 0 transparent}}
+body.jt2-active #chat > .mes[data-jt2-actor="0"] {--actor:var(--jt-accent)}
+body.jt2-active #chat > .mes[data-jt2-actor="1"] {--actor:var(--jt-jade)}
+body.jt2-active #chat > .mes[data-jt2-actor="2"] {--actor:#844565}
+body.jt2-active #chat > .mes[data-jt2-actor="3"] {--actor:#406690}
+body.jt2-active #chat > .mes[data-jt2-actor="4"] {--actor:#6b5085}
+body.jt2-active #chat > .mes[data-jt2-actor="5"] {--actor:#765b22}
+body.jt2-active.jt2-dark #chat > .mes[data-jt2-actor="2"] {--actor:#f3a9be}
+body.jt2-active.jt2-dark #chat > .mes[data-jt2-actor="3"] {--actor:#98cbe7}
+body.jt2-active.jt2-dark #chat > .mes[data-jt2-actor="4"] {--actor:#d2b9ff}
+body.jt2-active.jt2-dark #chat > .mes[data-jt2-actor="5"] {--actor:#ddc887}
+body.jt2-active.jt2-actors #chat > .mes[data-jt2-actor] .ch_name .name_text {color:var(--actor)}
+body.jt2-active.jt2-actors #chat > .mes[data-jt2-actor] .mesAvatarWrapper>.avatar {outline-color:var(--actor)}
+body.jt2-active #chat > .mes > .mes_block > .mes_text *::selection,
+body.jt2-active .jt2-ui ::selection {background:color-mix(in srgb,var(--jt-accent) 23%,var(--jt-page));color:var(--jt-ink)}
+
+
+/* 书架。封面复用酒馆自己的角色缩略图，缺图时用山水。 */
+body.jt2-active #jt2-shelf:not([open]) {display:none}
+body.jt2-active #jt2-shelf[open] {
+    display:flex;flex-direction:column;
+    position:fixed;inset:0;
+    width:min(1000px,calc(100dvw - 56px));
+    height:min(780px,calc(100dvh - 72px));
+    min-width:0;min-height:0;max-width:100dvw;max-height:100dvh;
+    padding:0;margin:auto;overflow:hidden;
+    border:1px solid var(--jt-line);border-radius:18px;
+    color:var(--jt-ink);
+    background:var(--jt-paper),var(--jt-panel);
+    box-shadow:0 22px 62px #130f0e35;
+    animation:jt2-open-shelf .23s var(--jt2-ease);
+}
+#jt2-shelf::backdrop {background:#0d141954;backdrop-filter:blur(5px)}
+@keyframes jt2-open-shelf {from{opacity:0;scale:.99}to{opacity:1;scale:1}}
+#jt2-shelf > header {
+    position:relative;isolation:isolate;
+    justify-content:space-between;
+    padding:23px 28px 15px;
+}
+#jt2-shelf > header::before {
+    content:"";position:absolute;inset:0;z-index:-1;
+    background:var(--jt-east) right 68% / 58% auto no-repeat;opacity:.22;
+    mask-image:linear-gradient(100deg,transparent 43%,black 88%);
+}
+#jt2-shelf > header > div {display:flex;align-items:center;gap:11px;min-width:0}
+#jt2-shelf > header h2 {font-size:24px}
+#jt2-shelf .jt2-seal {
+    width:22px;height:40px;
+    display:grid;place-items:center;
+    color:#fff0d5;background:var(--jt-seal); border-radius:4px;
+    outline:1px solid #ffe0b8a1;outline-offset:-3px;
+    font:600 13px/1.2 var(--jt-serif);writing-mode:vertical-rl;letter-spacing:.04em;
+}
+#jt2-shelf > header small {font-size:13px;color:var(--jt-sub)}
+#jt2-shelf .jt2-filter {
+    padding:10px 28px 13px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+    border-bottom:1px solid var(--jt-line);
+}
+#jt2-shelf .jt2-filter nav {display:flex;align-items:center;gap:5px}
+body.jt2-active #jt2-shelf .jt2-filter button {padding:8px 14px;font-size:14px;color:var(--jt-sub)}
+body.jt2-active #jt2-shelf .jt2-filter button[aria-pressed=true] {color:var(--jt-accent);background:var(--jt2-focus);font-weight:650}
+#jt2-shelf .jt2-filter label { max-width:280px }
+#jt2-shelf .jt2-books {
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));align-items:start;align-content:start;
+    padding:21px 28px 35px;
+    gap:25px 22px;
+}
+#jt2-shelf .jt2-volume { position:relative;min-width:0;margin:0;padding:0;border:none;background:transparent }
+body.jt2-active #jt2-shelf .jt2-cover {
+    text-align:start;
+    display:flex;flex-direction:column;align-items:stretch;
+    gap:0;padding:0;margin:0;
+    width:100%;min-height:0;border:0;
+    background:transparent;
+    font:500 14px/1.4 var(--jt-sans);
+}
+#jt2-shelf .jt2-cover-art {
+    position:relative;isolation:isolate;
+    aspect-ratio:3 / 4;
+    width:100%;
+    margin:0 0 11px;
+    border-radius:3px 8px 8px 3px;
+    background-position:38% 63%;background-size:cover;
+    background-color:var(--jt-page);
+    box-shadow:1px 1px 0 var(--jt-line),2px 2px 0 var(--jt-field),3px 3px 0 var(--jt-line),3px 6px 10px var(--jt-shadow);
+    overflow:hidden;
+    transition:translate .18s var(--jt2-ease),box-shadow .18s;
+}
+#jt2-shelf .jt2-cover-art::after {
+    content:"";position:absolute;inset:0;pointer-events:none;
+    box-shadow:inset 0 0 0 1px #1a130f1c;
+    background:linear-gradient(90deg,#1007005c,transparent 3%,#fff4da65 4%,#16100a26 5%,transparent 7%);
+}
+#jt2-shelf .jt2-cover-art img {display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;object-position:50% 24%}
+#jt2-shelf .jt2-band {
+    position:absolute;left:12px;top:0;
+    color:#fff5dd;background:#27211dcf;
+    border-radius:0 0 3px 3px;
+    padding:9px 5px 8px;letter-spacing:.09em;
+    font:600 12px/1.2 var(--jt-serif);
+    writing-mode:vertical-rl;
+}
+#jt2-shelf .current .jt2-band { background:var(--jt-seal) }
+#jt2-shelf .current .jt2-cover-art { outline:2px solid var(--jt-bronze);outline-offset:2px }
+#jt2-shelf .jt2-cover strong {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:700 16px/1.6 var(--jt-serif)}
+#jt2-shelf .jt2-cover small {display:block;color:var(--jt-sub);font-size:12px;line-height:1.55}
+body.jt2-active #jt2-shelf .jt2-pin {
+    position:absolute;top:6px;right:6px;z-index:2;width:30px;height:30px;
+    border-radius:50%;border:1px solid #fff5e659;background:#1a1511a6;color:#fff2df;
+}
+body.jt2-active #jt2-shelf .jt2-pin:hover { background:#241c14e3;color:#ffdc9e }
+#jt2-shelf .jt2-pin[aria-pressed=true] svg {fill:#ffda89;stroke:#ffdd9b}
+#jt2-shelf > footer {padding:9px 28px 12px;border-top:1px solid var(--jt-line)}
+@media (hover:hover) and (pointer:fine) {
+    #jt2-shelf .jt2-cover:hover .jt2-cover-art {translate:0 -3px;box-shadow:2px 2px 0 var(--jt-line),3px 3px 0 var(--jt-field),4px 4px 0 var(--jt-line),4px 10px 15px var(--jt-shadow)}
+}
+
+
+/* 阅读进度随正文一起排版。生成时始终沿用酒馆的停止按钮。 */
+body.jt2-active #sheld #jt2-foot {
+    position:relative;display:flex;flex:none;align-items:center;gap:6px;
+    width:100%;padding:3px max(14px,calc(var(--jt-margin)*.68)) 1px;
+    min-width:0;min-height:35px;
+    color:var(--jt-sub);
+    background:var(--jt-paper),var(--jt-page);
+}
+body.jt2-active #jt2-foot .jt2-under {position:absolute;top:0;left:0;width:100%;height:1px;background:var(--jt-line);overflow:visible}
+body.jt2-active #jt2-foot .jt2-under i {display:block;width:var(--progress,0%);height:2px;background:var(--jt-bronze);border-radius:0 2px 2px 0;opacity:.82}
+body.jt2-active #sheld #jt2-foot button { height:30px;padding:0 7px;gap:7px;font-size:12px;color:var(--jt-sub);font-variant-numeric:tabular-nums }
+body.jt2-active #sheld #jt2-foot button:is(:hover,[aria-pressed=true],.jt2-continue,.jt2-out,.jt2-write) { color:var(--jt-accent) }
+body.jt2-active #sheld #jt2-foot .jt2-caption { flex:0 1 auto;min-width:0;margin-inline:0 auto;justify-content:flex-start;padding-inline-start:1px }
+#jt2-foot .jt2-caption span { display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0 }
+body.jt2-active #sheld #jt2-foot .jt2-pct { min-width:61px;justify-content:flex-end;padding-inline-end:0 }
+body.jt2-active #sheld #jt2-foot :is(.jt2-roll,.jt2-quick,.jt2-morebar) { min-width:32px }
+body.jt2-active:not(.jt2-focus) #sheld #jt2-foot :is(.jt2-out,.jt2-write),
+body.jt2-active.jt2-desk #sheld #jt2-foot .jt2-morebar { display:none }
+body.jt2-active #sheld #jt2-foot:not([hidden]) + #form_sheld { border-top:0;padding-top:4px }
+body.jt2-active #send_form {
+    position:relative;
+    background-color:var(--jt-field);
+    border-color:var(--jt-line);
+    max-width:100%;
+}
+body.jt2-active #nonQRFormItems #send_textarea {
+    min-height:calc(var(--bottomFormBlockSize) - 2px);
+    max-height:min(32dvh,300px);
+    min-width:0;
+    color:var(--jt-ink);
+    caret-color:var(--jt-accent);
+    scrollbar-width:thin;
+}
+@supports (field-sizing:content) {
+    body.jt2-active #nonQRFormItems #send_textarea {field-sizing:content;resize:none}
+}
+body.jt2-active #send_form #jt2-fold {
+    min-width:36px;height:34px;
+    color:var(--jt-sub);padding:0 8px;gap:3px;font-size:12px;
+    background:var(--jt2-soft);border-radius:6px;
+}
+body.jt2-active #send_form #jt2-fold[aria-expanded=true] svg {transform:rotate(180deg)}
+body.jt2-active #send_form #jt2-fold:hover {color:var(--jt-accent);background:var(--jt-note)}
+body.jt2-active.jt2-fold #send_form > :is(#qr--bar,#pelican-bar) {display:none!important}
+body.jt2-active #send_form > #qr--bar {max-height:min(176px,22dvh);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+body.jt2-active #send_form #qr--bar .qr--button,
+body.jt2-active #send_form #qr--bar .qr--button .qr--button-label {
+    writing-mode:horizontal-tb;
+    text-orientation:mixed;
+    text-indent:0;
+    letter-spacing:normal;
+}
+body.jt2-active #send_form #jt2-generating {
+    position:absolute;bottom:-1px;left:14px;right:14px;height:3px;
+    background:var(--jt-fade);border-radius:2px;
+    display:none;overflow:hidden;pointer-events:none;
+}
+body.jt2-active.jt2-working #send_form #jt2-generating {display:block}
+#jt2-generating i {display:block;height:100%;width:32%;border-radius:4px;background:var(--jt-bronze);animation:jt2-writing 1.9s ease-in-out infinite}
+@keyframes jt2-writing { from{translate:-110% 0} to{translate:330% 0} }
+body.jt2-active.jt2-known #send_form #jt2-generating i {width:var(--generated);animation:none;transition:width .2s}
+body.jt2-active.jt2-known #send_form #send_textarea {background-image:none!important}
+body.jt2-active.jt2-working #sheld #form_sheld {visibility:visible}
+body.jt2-active #send_form #mes_stop {color:var(--jt-red);min-height:36px;min-width:36px}
+body.jt2-active #chat > .mes > .jt2-folded {display:none}
+body.jt2-active.jt2-focus #sheld #chat > .mes:not(.smallSysMes,.selected):not(:has(.edit_textarea,.reasoning_edit_textarea)) > :is(.mesAvatarWrapper,.swipeRightBlock,.swipe_left),
+body.jt2-active.jt2-focus #sheld #chat > .mes:not(.smallSysMes,.selected):not(:has(.edit_textarea,.reasoning_edit_textarea)) > .mes_block > .ch_name {
+    display:none!important;
+}
+body.jt2-active.jt2-focus #sheld #chat > .mes:not(.smallSysMes,.selected) {
+    padding-block:0;
+    border-bottom:none;
+    min-height:0;
+}
+body.jt2-active.jt2-focus #sheld #chat > .mes:not(.smallSysMes,.selected):first-of-type {padding-top:1.3em}
+body.jt2-active.jt2-focus #sheld #chat > .mes:not(.smallSysMes,.selected):last-of-type {padding-bottom:2em}
+body.jt2-active.jt2-focus #sheld #chat > .mes:not(.smallSysMes,.selected)[is_system=false][is_user=false] > .mes_block > .mes_text {
+    padding-block:calc(var(--jt2-gap) * .51);
+}
+body.jt2-active.jt2-focus #sheld #chat > .mes:not(.smallSysMes,.selected)[is_user=true] {background:transparent}
+body.jt2-active.jt2-focus #sheld #chat > .mes[is_user=true]::before {display:none}
+body.jt2-active.jt2-focus #sheld #chat > .mes[is_user=true] > .mes_block > .mes_text {
+    padding:.54em 1em;
+    margin:.52em 0;
+    border-inline-start:2px solid var(--jt-bronze);
+    background:color-mix(in srgb,var(--jt-note) 64%,transparent);
+    border-radius:0 7px 7px 0;
+}
+body.jt2-active.jt2-focus[data-jt2-player=hide] #sheld #chat > .mes[is_user=true]:not(.jt2-reveal,.selected):not(:has(.edit_textarea)),
+body.jt2-active.jt2-focus[data-jt2-player=fold] #sheld #chat > .mes[is_user=true]:not(.jt2-reveal,.selected):not(:has(.edit_textarea)) > .mes_block {display:none!important}
+body.jt2-active.jt2-focus[data-jt2-player=fold] #sheld #chat > .mes[is_user=true] > .jt2-folded,
+body.jt2-active.jt2-focus[data-jt2-player=hide] #sheld #chat > .mes[is_user=true].jt2-reveal > .jt2-folded {
+    display:inline-flex;min-height:34px;margin:4px auto; color:var(--jt-sub);font-size:13px;padding:6px 14px;
+    background-color:var(--jt2-soft);border-radius:17px;
+}
+#chat > .mes.jt2-reveal > .jt2-folded svg {transform:rotate(180deg)}
+body.jt2-active.jt2-focus.jt2-actors #sheld #chat>.mes[data-jt2-actor]::before {
+    content:attr(ch_name);display:block;flex:1 0 100%;font:600 14px/1.6 var(--jt-sans);color:var(--actor);margin:10px 0 0;overflow-wrap:anywhere;
+}
+body.jt2-active.jt2-focus:not(.jt2-peek):not(.jt2-working) #sheld #form_sheld:not(:focus-within):not(:has(#file_form:not(.displayNone))):not(:has(#dialogue_del_mes[style*="block"])) {
+    display:none;
+}
+body.jt2-active.jt2-focus:not(.jt2-peek):not(.jt2-working) #sheld #jt2-foot {
+    padding-bottom:max(4px,env(safe-area-inset-bottom,0px));
+}
+body.jt2-active.jt2-focus.jt2-desk:not(.jt2-open) #jt2-dock {transition:opacity .25s}
+@media (hover:hover) and (pointer:fine) {
+    body.jt2-active.jt2-focus.jt2-desk:not(.jt2-open) #jt2-dock:not(:hover,:focus-within) { opacity:0 }
+    body.jt2-active.jt2-focus.jt2-desk #sheld #jt2-foot .jt2-morebar { display:inline-flex }
+}
+body.jt2-active.jt2-focus #top-bar::before {display:none}
+body.jt2-active.jt2-focus.jt2-standard:not(.jt2-desk) { --topBarBlockSize:env(safe-area-inset-top,0px) }
+body.jt2-active.jt2-focus.jt2-standard:not(.jt2-desk) :is(#top-bar,#top-settings-holder) { visibility:hidden;pointer-events:none }
+
+
+/* 手机和平板使用原生顶栏。手指能在底部切换页面，短横屏保留独立书写区。 */
+body.jt2-active:not(.jt2-desk) #jt2-mobile-nav {
+    display:flex;align-items:stretch;flex:none;
+    padding:5px 9px max(6px,env(safe-area-inset-bottom,0px));gap:4px;
+    border-top:1px solid var(--jt-line);
+}
+body.jt2-active:not(.jt2-desk) #jt2-mobile-nav button { flex:1 1 0;flex-direction:column;gap:3px;color:var(--jt-sub);font-size:12px;padding:6px 0 }
+body.jt2-active:not(.jt2-desk) #jt2-mobile-nav button[aria-pressed=true] { background-color:var(--jt2-focus);color:var(--jt-accent);font-weight:650 }
+body.jt2-active:not(.jt2-desk) #jt2-panel > footer {display:none}
+body.jt2-active:not(.jt2-desk) #jt2-panel .jt2-content {padding-bottom:24px}
+body.jt2-active:not(.jt2-desk).jt2-standard #sheld #jt2-foot {gap:2px;padding-inline:max(10px,env(safe-area-inset-left,0px)) max(10px,env(safe-area-inset-right,0px))}
+body.jt2-active:not(.jt2-desk).jt2-standard #sheld #jt2-foot button {height:35px;min-width:33px;padding-inline:6px;gap:4px}
+body.jt2-active:not(.jt2-desk) #jt2-panel {right:6px;height:calc(100dvh - 12px);border-radius:12px}
+body.jt2-active:not(.jt2-desk).jt2-standard #sheld #jt2-foot .jt2-caption {min-width:20px;margin-right:auto}
+body.jt2-active:not(.jt2-desk).jt2-standard #sheld #jt2-foot .jt2-pct {min-width:53px}
+body.jt2-active[data-jt2-hand=left]:not(.jt2-desk) #sheld #jt2-foot :is(.jt2-morebar,.jt2-write) {order:-1}
+body.jt2-active[data-jt2-hand=left]:not(.jt2-desk) #jt2-mobile-nav {flex-direction:row-reverse}
+@media (max-width:1000px) {
+    body.jt2-active.jt2-standard:not(.movingUI):not(.waifuMode) :is(#top-settings-holder,#top-bar,#sheld) {
+        max-width:var(--jt2-width)!important;
+    }
+    body.jt2-active #jt2-weather { display:none }
+    body.jt2-active #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text>:is(h1,h2):not([class],[style]) { font-size:clamp(20px,1.32em,34px); letter-spacing:.045em }
+    body.jt2-active #sheld #jt2-foot:not([hidden]) + #form_sheld {padding-top:2px}
+    body.jt2-active #jt2-panel :is(.jt2-pref,.jt2-row) { min-height:45px }
+    body.jt2-active #jt2-panel :is(.jt2-icon,.jt2-link,.jt2-square) { min-width:34px;min-height:35px }
+    body.jt2-active #jt2-panel .jt2-segment button { min-height:40px }
+    body.jt2-active #jt2-panel .jt2-toggle::before {content:"";position:absolute;inset:-10px -8px}
+    body.jt2-active #jt2-panel .jt2-keep::before {content:"";position:absolute;inset:-8px}
+    body.jt2-active :is(#jt2-panel,#jt2-shelf) :is(input:not([type=range]),select) {font-size:16px;min-height:38px}
+    body.jt2-active #send_form #jt2-fold {min-width:32px;padding:0 5px}
+    #jt2-fold span {display:none}
+    #jt2-panel .jt2-heading {margin-top:12px}
+    #jt2-panel .jt2-more summary {padding-block:14px}
+}
+@media (max-width:789px) {
+    body.jt2-active:not(.jt2-desk) #jt2-panel {
+        top:100dvh;
+        bottom:auto;left:0;right:auto;
+        transform:translateY(-100%);
+        width:100dvw;
+        max-width:100dvw;
+        min-height:0;
+        height:min(77dvh,735px);
+        max-height:calc(100dvh - max(var(--jt-height), env(safe-area-inset-top,0px)) - 8px);
+        padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px);
+        border-radius:19px 19px 0 0;
+        border-width:1px 0 0;
+        box-shadow:0 -8px 28px var(--jt-shadow),0 -1px 0 var(--jt-shade);
+        animation-name:jt2-rise;
+    }
+    body.jt2-active:not(.jt2-desk) #jt2-panel[data-page=hub] {height:min(62dvh,510px)}
+    body.jt2-active #jt2-panel > header {padding:9px 12px 4px 17px;gap:6px}
+    #jt2-panel > header h2 {font-size:18px}
+    body.jt2-active #jt2-panel .jt2-tabs {padding-inline:18px}
+    body.jt2-active #jt2-panel .jt2-content {padding:12px 17px 18px}
+    body.jt2-active #jt2-panel .jt2-heading {min-height:26px;margin-bottom:7px}
+    body.jt2-active #jt2-panel .jt2-look {height:clamp(54px,7.5dvh,82px)}
+    body.jt2-active #jt2-panel .jt2-order-row {min-height:46px}
+    body.jt2-active #jt2-shelf[open] {
+        width:100dvw;
+        height:100dvh;
+        max-width:100dvw;
+        border:0;border-radius:0;
+        padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+    }
+    #jt2-shelf > header { padding:16px 16px 9px }
+    #jt2-shelf > header h2 {font-size:21px}
+    #jt2-shelf .jt2-filter { flex-direction:column-reverse;gap:8px;align-items:stretch;padding:6px 14px 10px }
+    #jt2-shelf .jt2-filter label {flex:none;max-width:none}
+    #jt2-shelf .jt2-filter nav {gap:3px;justify-content:space-between}
+    body.jt2-active #jt2-shelf .jt2-filter button {flex:1 1 auto;padding-inline:6px;min-height:37px;font-size:13px}
+    #jt2-shelf .jt2-books {grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:19px 14px;padding:18px 15px 25px}
+    #jt2-shelf .jt2-cover strong {font-size:15px}
+    #jt2-shelf .jt2-band { left:9px; font-size:11px;padding:7px 4px }
+    #jt2-shelf > footer {padding:8px 9px 8px 15px;gap:4px}
+    #jt2-shelf .jt2-pin::before {content:"";position:absolute;inset:-5px}
+}
+@media (max-width:789px) and (min-height:481px) {
+    body.jt2-active:not(.jt2-desk) #jt2-panel[data-sheet=half] {height:max(310px,54dvh)}
+    body.jt2-active:not(.jt2-desk) #jt2-panel[data-sheet=full] {height:min(92dvh,840px)}
+    body.jt2-active:not(.jt2-desk) #jt2-panel>header {
+        position:relative;touch-action:none;user-select:none;padding-top:15px;
+    }
+    body.jt2-active:not(.jt2-desk) #jt2-panel button.jt2-handle {
+        display:flex;position:absolute;top:0;left:50%;translate:-50% 0;
+        width:72px;height:18px;background:none;cursor:ns-resize;touch-action:none;
+    }
+    #jt2-panel button.jt2-handle span { width:39px;height:4px;border-radius:4px;background:var(--jt-smoke);pointer-events:none }
+}
+body.jt2-active.jt2-keyboard.jt2-standard:not(.movingUI):not(.waifuMode) #sheld {
+    top:calc(var(--jt2-visual-top) + var(--topBarBlockSize));
+    height:calc(var(--jt2-visual-height) - var(--topBarBlockSize));
+    max-height:calc(var(--jt2-visual-height) - var(--topBarBlockSize));
+}
+body.jt2-active.jt2-keyboard #sheld #jt2-foot:not(:focus-within) { display:none }
+body.jt2-active.jt2-keyboard #sheld #send_form #send_textarea {max-height:calc(var(--jt2-visual-height) * .29)}
+body.jt2-active.jt2-keyboard #sheld #send_form #qr--bar {max-height:calc(var(--jt2-visual-height) * .17)}
+body.jt2-active.jt2-keyboard:not(.jt2-desk) #jt2-panel[data-page] {
+    top:calc(var(--jt2-visual-height) + var(--jt2-visual-top));
+    transform:translateY(-100%);
+    height:calc(var(--jt2-visual-height) - 4px);
+    max-height:calc(var(--jt2-visual-height) - 4px);
+}
+body.jt2-active.jt2-keyboard:not(.jt2-desk) #jt2-panel :is(.jt2-tabs,#jt2-mobile-nav,.jt2-handle) { display:none }
+body.jt2-active.jt2-keyboard:not(.jt2-desk) #jt2-panel header { padding:4px 13px }
+body.jt2-active.jt2-keyboard #jt2-shelf[open] { top:var(--jt2-visual-top); bottom:auto; height:var(--jt2-visual-height); margin-block:0 }
+@keyframes jt2-rise {from{opacity:.25;translate:0 19px} to{opacity:1;translate:0 0}}
+@media (max-width:600px) {
+    body.jt2-active #sheld #chat>.mes:not(.smallSysMes) {
+        padding-inline:max(var(--jt2-margin),env(safe-area-inset-left,0px)) max(var(--jt2-margin),env(safe-area-inset-right,0px));
+    }
+    body.jt2-active #sheld #chat>.mes:not(.smallSysMes)>.mesAvatarWrapper>.avatar {left:max(var(--jt2-margin),env(safe-area-inset-left,0px))}
+    body.jt2-active #sheld #nonQRFormItems #send_textarea {flex:1 1 0;min-width:0;font-size:16px;resize:none}
+    body.jt2-active #sheld #nonQRFormItems :is(#leftSendForm,#rightSendForm) {max-width:34%;flex-wrap:wrap}
+    body.jt2-active #sheld #nonQRFormItems #leftSendForm {max-width:32%}
+    body.jt2-active #sheld #send_form #qr--bar > .qr--buttons {gap:0 6px}
+    body.jt2-active.jt2-standard #sheld #jt2-foot .jt2-write span,
+    body.jt2-active.jt2-standard #sheld #jt2-foot .jt2-pct svg {display:none}
+    body.jt2-active.jt2-standard #sheld #jt2-foot .jt2-pct {justify-content:center;min-width:44px}
+    body.jt2-active.jt2-standard.jt2-focus #sheld #jt2-foot .jt2-caption svg {display:none}
+    body.jt2-active.jt2-standard.jt2-focus #sheld #jt2-foot .jt2-caption {padding-inline:1px}
+    body.jt2-active.jt2-working:not(.jt2-focus) #sheld #jt2-foot {display:none}
+    body.jt2-active.jt2-working.jt2-focus #sheld #jt2-foot :is(.jt2-roll,.jt2-quick,.jt2-morebar,.jt2-write,.jt2-continue) {display:none}
+    body.jt2-active #sheld #send_form #mes_stop {width:39px;height:39px}
+    #jt2-panel .jt2-row {gap:9px}
+    #jt2-panel .jt2-track {gap:7px}
+    #jt2-panel .jt2-looks {gap:8px}
+}
+@media (max-width:370px) {
+    #jt2-shelf .jt2-books {grid-template-columns:repeat(2,minmax(0,1fr))}
+    #jt2-panel .jt2-row {gap:6px}
+    #jt2-panel .jt2-looks {gap:7px}
+    #jt2-panel .jt2-track {gap:5px}
+    #jt2-panel output {flex-basis:49px;font-size:12px}
+    body.jt2-active #jt2-panel .jt2-content {padding-inline:13px}
+    body.jt2-active #sheld #jt2-foot .jt2-continue span {display:none}
+    body.jt2-active.jt2-standard #sheld #jt2-foot {gap:0;padding-inline:6px}
+    body.jt2-active #sheld #nonQRFormItems :is(#leftSendForm,#rightSendForm) {--bottomFormBlockSize:33px}
+}
+@media (max-height:560px) {
+    body.jt2-active #jt2-panel > header {padding-block:5px;min-height:38px}
+    body.jt2-active #jt2-panel > .jt2-tabs button {padding-block:4px 6px}
+    body.jt2-active:not(.jt2-desk) #jt2-mobile-nav {padding-block:4px max(4px,env(safe-area-inset-bottom,0px))}
+    body.jt2-active:not(.jt2-desk) #jt2-mobile-nav button {padding:6px 2px;gap:3px;flex-direction:row;font-size:12px}
+    body.jt2-active:not(.jt2-desk) #jt2-mobile-nav svg {width:15px;height:15px}
+    body.jt2-active #sheld #jt2-foot button {max-height:30px}
+    body.jt2-active #sheld #jt2-foot {min-height:31px}
+    body.jt2-active #sheld #send_form #qr--bar {max-height:18dvh}
+    body.jt2-active #jt2-shelf .jt2-filter {flex-direction:row;align-items:center;gap:7px;padding-block:4px}
+    body.jt2-active #jt2-shelf .jt2-filter label {flex:1 1 0}
+    body.jt2-active #jt2-shelf > header {padding-block:3px}
+    body.jt2-active #jt2-shelf > footer {padding-block:2px}
+    body.jt2-active #jt2-panel:is([data-page=hub],[data-page]) {height:calc(100dvh - 8px);max-height:calc(100dvh - 8px)}
+}
+@media (max-height:480px) and (max-width:789px) {
+    body.jt2-active:not(.jt2-desk) #jt2-panel {width:min(368px,100dvw);left:auto;right:0;border-radius:12px 0 0 0}
+    body.jt2-active #jt2-panel>.jt2-content {padding-top:6px}
+    body.jt2-active #jt2-panel .jt2-look {height:50px}
+}
+@media (prefers-reduced-motion:reduce) {
+    body.jt2-active .jt2-ui,body.jt2-active .jt2-ui *,body.jt2-active #chat .jt2-arrived { animation:none!important; transition:none!important }
+    body.jt2-active #jt2-weather {display:none}
+    body.jt2-active:not(.jt2-known) #jt2-generating i {width:100%;opacity:.7}
+}
+
+
