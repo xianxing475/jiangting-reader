@@ -1,0 +1,19 @@
+{
+    "display_name": "江汀 · 阅读设置",
+    "loading_order": 79,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "江汀",
+    "version": "1.1.0",
+    "minimum_client_version": "1.18.0",
+    "homePage": "https://github.com/xianxing475/jiangting-reader",
+    "hooks": {
+        "activate": "activate",
+        "install": "install",
+        "enable": "activate",
+        "disable": "deactivate",
+        "delete": "deactivate"
+    }
+}
