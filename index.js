@@ -1,6 +1,7 @@
 /* 江汀书房 · SillyTavern 1.18.0
  * No model calls, chat rewrites, telemetry, or remote assets. */
 import {getCurrentUserHandle} from '/scripts/user.js';
+import {rates} from './presets.js';
 import {looks} from './palettes.js';
 import {byId,ctx,read,write,hash,keyRoot,look,fontStore,preferenceStore,generating} from './state.js';
 import {createAppearance,isTheme,selectTheme} from './appearance.js';
@@ -74,7 +75,7 @@ export function activate(){
     }
     function update(preserve=true){
         if(!enabled())return;
-        const pin=preserve&&!notebook.state().busy?notebook.anchor(true):null;
+        const pin=preserve&&!notebook.state().busy&&!generating()?notebook.anchor(true):null;
         if(prefs.slot()!==lastSlot){lastSlot=prefs.slot();prefs.loadRole();surface.nativeBar(prefs.get().dockNative)}
         const layout=appearance.paint(Boolean(panels.page()));
         panels.controls();surface.sync(panels.page(),layout,notebook.state());
@@ -88,7 +89,7 @@ export function activate(){
         const before=notebook.anchor(true);
         if(known&&!respect){
             const slot=known.dark?'dark':'light';
-            prefs.patch({paper:'match',art:'match',auto:'off',[slot]:known.id});
+            prefs.patch({tint:'native',paper:'match',art:'match',auto:'off',[slot]:known.id});
         }
         if(known&&prefs.linked()){
             prefs.switchScheme(known.id);update();return;
@@ -103,14 +104,17 @@ export function activate(){
             }
         }finally{switching=false}
         sync();
-        if(enabled()&&before)notebook.settle(before);
+        if(enabled()&&before&&!generating())notebook.settle(before);
     }
     function route(id,arg={}){
         if(!enabled())return;
         switch(id){
-            case 'reading':case 'toc':case 'marks':case 'art':case 'rp':case 'options':case 'tools':case 'profiles':case 'hub':
-                if(!arg.fromPanel&&panels.page()===id){panels.close();return}
+            case 'plans':case 'reading':case 'toc':case 'marks':case 'art':case 'rp':case 'options':case 'tools':case 'profiles':case 'hub':
+                if(id==='reading'&&!arg.fromPanel)id='plans';
+                if(!arg.fromPanel&&(panels.page()===id||id==='plans'&&['reading','art','rp','options','profiles','tools'].includes(panels.page()))){panels.close();return}
                 if(generating()&&!appearance.get().side){notify('生成时保留停止按钮，完成后可打开面板。');return}
+                if(notebook.state().auto)notebook.pause(true);
+                if(id==='hub')notebook.record();
                 closeDrawers();
                 if(surface.desktop&&surface.native&&!prefs.get().dockNative)surface.nativeBar(false);
                 panels.open(id);break;
@@ -139,16 +143,24 @@ export function activate(){
                 theme(target);break;
             }
             case 'auto':
-                if(notebook.state().auto)notebook.pause();
+                if(notebook.state().auto)notebook.pause(true);
                 else{panels.close();notebook.auto()}
                 break;
+            case 'rate':
+                if(rates.some(r=>r[0]===arg)){prefs.patch({pace:arg});update(false)}
+                break;
             case 'slower':case 'faster':
-                prefs.patch({speed:prefs.get().speed+(id==='faster'?2:-2)});
-                surface.paint(notebook.state(),appearance.get());panels.controls();break;
+                prefs.patch({speed:appearance.get().speed+(id==='faster'?2:-2),pace:'manual'});
+                update(false);break;
             case 'add-mark':panels.open('marks');panels.editor();break;
             case 'top':case 'bottom':{
                 const s=notebook.state();
                 if(!s.available){notify('请先打开一段聊天。');return}
+                if(id==='bottom'&&generating()){
+                    // Only an explicit tap may move the reader during a stream.
+                    // The host owns all subsequent scrolling, including auto-scroll off.
+                    flow.clearTrip();notebook.settle({end:true});break;
+                }
                 route('jump',{id:id==='top'?0:s.count-1,opts:{end:id==='bottom'}});break;
             }
             case 'resume':{
@@ -174,7 +186,7 @@ export function activate(){
     surface=createSurface({prefs,listen,enabled,route,notify,update});
     function applyRole(){
         if(!enabled())return;
-        pop.close();prefs.loadRole();update(false);
+        pop.close();surface.wake();prefs.loadRole();update(false);
         cancelAnimationFrame(autoFrame);
         autoFrame=requestAnimationFrame(()=>{
             if(!enabled())return;
@@ -185,7 +197,7 @@ export function activate(){
         });
     }
     notebook=journal({
-        prefs,listen,on,notify,enabled,showPlayer:el=>surface.reveal(el),
+        prefs,listen,on,notify,enabled,speed:()=>appearance.get().speed,showPlayer:el=>surface.reveal(el),
         paint:s=>{
             if(enabled()){surface.paint(s,appearance.get());panels?.paint(s)}
         },
@@ -241,7 +253,7 @@ export function activate(){
     listen(byId('themes'),'change',()=>{
         if(!switching){
             appearance.fallback('');
-            if(looks.some(t=>t.name===byId('themes').value))prefs.patch({paper:'match',art:'match',auto:'off'});
+            if(looks.some(t=>t.name===byId('themes').value))prefs.patch({tint:'native',paper:'match',art:'match',auto:'off'});
         }
         schedule();
     });
@@ -277,7 +289,7 @@ export function activate(){
         if(panels.page())panels.close();
         else if(surface.focused){
             if(surface.peek)surface.showForm(false);else surface.focus(false);
-        }else if(notebook.state().auto)notebook.pause();
+        }else if(notebook.state().auto)notebook.pause(true);
         else if(surface.desktop&&surface.native&&!document.querySelector('.drawer-content.openDrawer'))surface.nativeBar(false);
         else return;
         e.preventDefault();e.stopPropagation();

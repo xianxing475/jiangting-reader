@@ -4,30 +4,31 @@ const frame=()=>new Promise(done=>requestAnimationFrame(done));
 const limit=n=>Math.max(0,Math.min(1,Number(n)||0));
 const two=n=>String(n).padStart(2,'0');
 export const elapsed=t=>t>=3600?Math.floor(t/3600)+' 时 '+two(Math.floor(t/60)%60)+' 分':Math.floor(t/60)+' 分 '+two(Math.floor(t)%60)+' 秒';
-const empty=()=>({marks:[],chapters:[],position:null,seconds:0,seen:0});
+const empty=()=>({marks:[],chapters:[],cursors:[],position:null,seconds:0,seen:0});
 function getBook(key){
     const v=key?read(key):null;
     if(!v)return empty();
     const rows=x=>Array.isArray(x)?x.filter(r=>r&&Number.isSafeInteger(r.id)&&r.id>=0&&typeof r.title==='string'&&typeof r.uid==='string').slice(0,1000):[];
     return {
         marks:rows(v.marks),chapters:rows(v.chapters),
+        cursors:Array.isArray(v.cursors)?v.cursors.filter(s=>s&&typeof s.code==='string'&&Number.isFinite(s.fraction)).slice(0,8):[],
         position:v.position&&Number.isInteger(v.position.id)?v.position:null,
         seconds:Number.isFinite(v.seconds)?Math.max(0,v.seconds):0,
         seen:Number(v.seen)||0
     };
 }
-export function journal({prefs,listen,on,notify,refresh,paint,enabled,showPlayer}){
+export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,showPlayer}){
     const chat=byId('chat');
     let book=empty(),key='',count=0,words=0,headings=[],measurements=[];
     let position={id:0,fraction:0,end:false,ratio:0}, restore=null;
     let tick=0,indexJob=0,recordJob=0,autoId=0,progressJob=0,arrival=0,saveJob=0;
     let busy=false,dirty=false,destroyed=false,canRecord=false,touched=0,time=performance.now(),idle=time;
     let epoch=0,jumpToken=0,blocked=false,scrollTarget=0,previousTime=0;
-    let lastProgress=0,lastCheck=0,lastRecord=0,originalShift='',smooth=false;
+    let paused=false,lastProgress=0,lastCheck=0,lastRecord=0,originalShift='',smooth=false;
     const item=id=>chat.querySelector(':scope > .mes[mesid="'+Number(id)+'"]');
     const available=()=>Boolean(enabled()&&key&&ctx().chat?.length);
     const getKey=()=>bookKey(prefs.scope,ctx());
-    const state=()=>({book,count,words,position,headings,busy,auto:Boolean(autoId),available:available(),restore});
+    const state=()=>({book,count,words,position,headings,busy,paused,auto:Boolean(autoId),available:available(),restore});
     function flush(force=false){
         if(!key||(!dirty&&!force))return true;
         const ok=write(key,book);
@@ -172,11 +173,40 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,showPlayer
         const segment=detail&&fraction>0&&!end?segmentAt(node,r.top):undefined;
         return {id,fraction,end,ratio,segment};
     }
+    // One small cursor per reply version. Only store hashes, segment offsets
+    // and fractions. Never displace a mid-reply cursor by visiting the end.
+    function replyCode(m){
+        return hash([stamp(m),m.swipe_id??0,String(m.mes||'').slice(0,112)].join('|'));
+    }
+    function keepCursor(here){
+        if(!prefs.get().resume||!here||here.end||here.fraction<.008||here.fraction>=.985)return;
+        const msg=ctx().chat[here.id];
+        if(!msg||msg.is_user||msg.is_system||msg.extra?.isSmallSys)return;
+        const el=item(here.id);
+        if(!el||el.offsetHeight<chat.clientHeight+36)return;
+        const code=replyCode(msg);
+        book.cursors=[{code,fraction:here.fraction,segment:here.segment},...book.cursors.filter(v=>v.code!==code)].slice(0,8);
+        queueWrite();
+    }
+    function longReply(id){
+        if(!available()||key!==getKey())return null;
+        const rows=ctx().chat;
+        if(id==null){
+            id=rows.length-1;
+            while(id>=0&&(rows[id]?.is_user||rows[id]?.is_system||rows[id]?.extra?.isSmallSys))id--;
+        }
+        const m=rows[id],el=id>=0&&item(id);
+        if(!el||!m||m.is_user||m.is_system||el.offsetHeight<chat.clientHeight+36)return null;
+        const code=replyCode(m);
+        const cursor=prefs.get().resume?book.cursors.find(r=>r.code===code):null;
+        return {id,code,cursor};
+    }
     function record(){
         if(!canRecord||busy||!key||key!==getKey()||!available()||restore||generating())return;
         const current=anchor(true);
         if(!current)return;
         book.position={...current,stamp:stamp(ctx().chat[current.id])};
+        keepCursor(current);
         queueWrite();
     }
     function progress(save=true){
@@ -191,8 +221,9 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,showPlayer
         if(autoId||progressJob)return;
         progressJob=requestAnimationFrame(()=>{progressJob=0;if(!autoId)progress()});
     }
-    function pause(){
+    function pause(remember=false){
         if(!autoId)return;
+        paused=remember===true;
         cancelAnimationFrame(autoId);autoId=0;
         if(smooth)chat.style.translate=originalShift;
         chat.classList.remove('jt2-rolling');
@@ -203,7 +234,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,showPlayer
         if(!available()){notify('先打开一段聊天。');return false}
         if(generating()||busy){notify('请等待当前回复或跳转完成。');return false}
         if(chat.scrollTop+chat.clientHeight>=chat.scrollHeight-2){notify('已到末尾。');return false}
-        previousTime=lastProgress=lastCheck=0;scrollTarget=chat.scrollTop;lastRecord=performance.now();
+        paused=false;previousTime=lastProgress=lastCheck=0;scrollTarget=chat.scrollTop;lastRecord=performance.now();
         originalShift=chat.style.translate;
         smooth='translate' in chat.style&&getComputedStyle(chat).translate==='none';
         if(smooth)chat.classList.add('jt2-rolling');
@@ -219,7 +250,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,showPlayer
             }
             const now=chat.scrollTop;
             if(Math.abs(now-lastTop)>1)scrollTarget=now;
-            if(previousTime)scrollTarget+=Math.min(44,Math.max(0,t-previousTime))*prefs.get().speed/1000;
+            if(previousTime)scrollTarget+=Math.min(44,Math.max(0,t-previousTime))*speed()/1000;
             previousTime=t;
             if(scrollTarget>=limit-.1){
                 limit=chat.scrollHeight-chat.clientHeight;
@@ -250,7 +281,8 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,showPlayer
         if(!available()||key!==getKey())return false;
         id=Number(id);
         if(!Number.isSafeInteger(id)||!ctx().chat[id]){notify('该楼层已不存在，请重新定位。');return false}
-        pause();
+        if(!busy&&canRecord&&!options.resume&&!restore&&!generating())keepCursor(anchor(true));
+        paused=false;pause();
         const ticket=++jumpToken;
         const current=()=>!destroyed&&ticket===jumpToken&&enabled()&&key&&key===getKey();
         busy=true;paint(state());
@@ -339,7 +371,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,showPlayer
     }
     function ignoreRestore(){restore=null;canRecord=true;record();paint(state())}
     function leave(){
-        pause();epoch++;jumpToken++;busy=false;
+        paused=false;pause();epoch++;jumpToken++;busy=false;
         clearTimeout(indexJob);clearTimeout(recordJob);clearTimeout(arrival);clearTimeout(saveJob);
         cancelAnimationFrame(progressJob);progressJob=0;
         flush();book=empty();key='';words=count=0;measurements=[];headings=[];restore=null;canRecord=false;
@@ -353,7 +385,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,showPlayer
     for(const name of ['MESSAGE_SENT','MESSAGE_RECEIVED','MESSAGE_DELETED','MESSAGE_UPDATED','MESSAGE_EDITED','MESSAGE_SWIPED','MESSAGE_SWIPE_DELETED','GENERATION_ENDED','GENERATION_STOPPED','USER_MESSAGE_RENDERED','CHARACTER_MESSAGE_RENDERED'])on(name,event);
     on('CHAT_CHANGED',start);
     on('MORE_MESSAGES_LOADED',queueProgress);
-    on('GENERATION_STARTED',(type,options,dry)=>{if(!dry&&type!=='quiet'){pause();restore=null}});
+    on('GENERATION_STARTED',(type,options,dry)=>{if(!dry&&type!=='quiet'){paused=false;pause();restore=null}});
     on('CHAT_RENAMED',dataEvent=>{
         const before=dataEvent?.oldFileName?.replace(/\.jsonl$/i,''),after=dataEvent?.newFileName?.replace(/\.jsonl$/i,'');
         if(typeof before!=='string'||typeof after!=='string')return;
@@ -370,16 +402,16 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,showPlayer
     });
     listen(chat,'scroll',queueProgress,{passive:true});
     function interrupt(){
-        idle=performance.now();touched++;pause();
+        idle=performance.now();touched++;pause(true);
         if(busy){jumpToken++;busy=false;paint(state())}
     }
     for(const n of ['pointerdown','wheel','touchstart'])listen(chat,n,interrupt,{passive:true});
     listen(document,'keydown',e=>{if(enabled()){idle=performance.now();if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.key))interrupt()}});
     listen(document,'pointerdown',()=>{idle=performance.now()},{passive:true});
     listen(window,'resize',queueProgress);
-    listen(document,'focusin',e=>{if(autoId&&e.target.closest('textarea,[contenteditable=true]'))pause()});
+    listen(document,'focusin',e=>{if(autoId&&e.target.closest('textarea,[contenteditable=true]'))pause(true)});
     listen(document,'toggle',e=>{if(autoId&&e.target.matches?.('dialog[open]'))pause()},{capture:true});
-    listen(document,'visibilitychange',()=>{time=idle=performance.now();if(document.hidden){pause();record();flush()}});
+    listen(document,'visibilitychange',()=>{time=idle=performance.now();if(document.hidden){pause(true);record();flush()}});
     listen(window,'pagehide',()=>{pause();record();flush()});
     tick=setInterval(()=>{
         const t=performance.now(),dt=t-time;time=t;
@@ -388,7 +420,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,showPlayer
         if(Math.floor(book.seconds)%15===0)flush();
         paint(state());
     },1000);
-    return {state,edit,remove,resolveList,titles,progress,anchor,selectedAt,settle,start,leave,auto,pause,jump,index,ignoreRestore,flush,record,
+    return {state,edit,remove,resolveList,titles,progress,anchor,selectedAt,settle,start,leave,auto,pause,jump,index,ignoreRestore,flush,record,keepCursor,longReply,
        destroy(){record();destroyed=true;clearInterval(tick);leave()}
     }
 }

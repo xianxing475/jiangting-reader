@@ -13,16 +13,20 @@ export const range = {
     letter:[0,.18,.01], grain:[0,100,5], weight:[300,700,100], speed:[6,84,2]
 };
 const enums = {
-    mode:['novel','scene','talk'],follow:['smart','hold','follow'],shortcuts:['typing','always','off'],
+    tint:['native',...looks.map(t=>t.id)],
+    plan:['custom','classic','story','chat','write','dusk','clean'],
+    pace:['manual','slow','steady','brisk','quick'],
+    mode:['novel','scene','talk'],shortcuts:['typing','always','off'],
     font:['song','sans','kai','local'], align:['justify','left'], title:['classic','simple','start'],
     player:['show','fold','hide'], auto:['off','system','clock'], hand:['left','right'],
     art:['match','plain','original',...looks.map(t=>t.id)], paper:['match',...looks.map(t=>t.id)],
     light:looks.filter(t=>!t.dark).map(t=>t.id), dark:looks.filter(t=>t.dark).map(t=>t.id)
 };
 const bools = ['indent','quote','aside','actors','motion','resume','dockNative','toolFold','readout',
-    'hints','drafts','selection','cardSafe','avatar','autoFocus','finish','quietMeta','safeTouch'];
+    'hints','drafts','selection','cardSafe','avatar','autoFocus','finish','quietMeta','safeTouch','softRead'];
 const actualDefault = {
-    mode:'scene',follow:'smart',shortcuts:'typing',hints:true,drafts:true,selection:true,
+    tint:'native',plan:'custom',pace:'manual',softRead:true,
+    mode:'scene',shortcuts:'typing',hints:true,drafts:true,selection:true,
     cardSafe:false,avatar:true,autoFocus:false,finish:true,quietMeta:true,safeTouch:true,
     font:'song',quote:true,aside:true,actors:false,grain:100,letter:.027,weight:500,title:'classic',
     align:'justify',art:'match',paper:'match',motion:false,light:'day',dark:'night',auto:'off',
@@ -79,16 +83,18 @@ export function preferenceStore(account, compact, warn){
         layouts[s]=normalize(read(scope+'.'+s,old));
     }
     const key=scope+'.profiles';
-    const sanitize=arr=>Array.isArray(arr)?arr.filter(item=>item?.name&&typeof item.name==='string'&&item.layout).slice(0,12).map(item=>({
-        name:item.name.slice(0,28),layout:normalize(item.layout),theme:look(item.theme)?.id
+    const sanitize=arr=>Array.isArray(arr)?arr.filter(item=>typeof item?.name==='string'&&item.name.trim()&&validLayout(item.layout)).slice(0,12).map(item=>({
+        name:item.name.trim().slice(0,28),layout:normalize(item.layout),theme:look(item.theme)?.id,
+        cover:look(item.cover)?.id,star:item.star===true
     })):[];
     let profiles=sanitize(read(key,[]));
     const flush=(k,v)=>{if(!write(k,v))warn('浏览器未能保存，本次调整仅在本页有效。')};
-    // A local role may override visual choices only. Privacy options, tool order,
-    // and input behavior remain per device. Never store the role's literal name.
+    // Keep only reading and writing choices per role. Privacy and device controls
+    // always remain per browser. Never store the role's literal name.
     const visual=new Set(['font','quote','aside','actors','grain','letter','weight','title','align','art','paper','motion',
         'light','dark','auto','morning','evening','player','size','gap','line','margin','width','indent',
-        'avatar','mode','cardSafe','quietMeta','autoFocus','shortcuts']);
+        'avatar','mode','cardSafe','quietMeta','autoFocus','shortcuts','tint','plan',
+        'finish','hints','speed','pace','softRead']);
     const subset=value=>Object.fromEntries(Object.entries(value).filter(([k])=>visual.has(k)));
     let roleKey='',override=null,merged=null,scheme=null;
     function loadRole(){
@@ -123,8 +129,37 @@ export function preferenceStore(account, compact, warn){
     // A visual preset must never turn draft retention back on.
     const apply=v=>set({...v,drafts:get().drafts});
     const shared=layout=>{const item={...layout};delete item.drafts;return item};
+    function validLayout(v){
+        if(!v||typeof v!=='object'||Array.isArray(v))return false;
+        const keys=Object.keys(normalize(v,false));
+        return keys.some(k=>k!=='drafts');
+    }
+    function inspect(payload){
+        const one=payload?.type==='jiangting-plan'&&payload.version===1;
+        const bundle=payload?.type==='jiangting-reading'&&payload.version===2;
+        if((!one&&!bundle)||!validLayout(payload.layout))throw Error('请选择江汀书房导出的方案文件。');
+        const name=one&&typeof payload.name==='string'?payload.name.trim().slice(0,28):'';
+        if(one&&(!name||!Object.keys(subset(normalize(payload.layout,false))).length))throw Error('这份方案缺少名称或排版内容。');
+        return {one,name:name||'排版与方案合集',theme:look(payload.theme)?.id,cover:look(payload.cover)?.id,
+            layout:one?subset(normalize(payload.layout,false)):shared(normalize(payload.layout)),
+            profiles:one?[]:sanitize(payload.profiles)};
+    }
+    function saveProfiles(list){
+        if(!write(key,list))throw Error('空间不足，未能保存方案。');
+        profiles=list;
+    }
+    function saveItem(item,i=-1){
+        const name=item.name.trim().slice(0,28);
+        if(!name)throw Error('请填写方案名称。');
+        if(profiles.some((e,n)=>n!==i&&e.name===name))throw Error('已有同名方案，请换个名称。');
+        if(i<0&&profiles.length>=12)throw Error('最多保存 12 套方案，可先导出旧方案。');
+        const next={...item,name,cover:look(item.cover)?.id,star:item.star===true};
+        saveProfiles(i<0?[next,...profiles]:profiles.map((v,n)=>n===i?next:v));
+    }
     return {scope,slot,get,loadRole,link,
-        canLink:()=>Boolean(roleKey),linked:()=>Boolean(override),
+        target:()=>override?roleKey:scope+'.'+slot(),
+        inspect,
+        forRole:subset,canLink:()=>Boolean(roleKey),linked:()=>Boolean(override),
         scheme:()=>override&&scheme,
         switchScheme(id){if(override&&look(id)){scheme=id;saveRole()}},
         patch:partial=>set({...get(),...partial}),
@@ -135,26 +170,38 @@ export function preferenceStore(account, compact, warn){
             set(clean);
         },
         list:()=>profiles,
-        remember(name,theme){
-            const item={name:name.trim().slice(0,28),layout:{...get()},theme:look(theme)?.id};
-            if(!item.name)throw Error('请填写方案名称。');
-            if(profiles.some(e=>e.name===item.name))throw Error('已有同名方案，请换个名称。');
-            if(profiles.length>=12)throw Error('最多保存 12 套方案，可先导出旧方案。');
-            profiles=[item,...profiles];flush(key,profiles)
+        remember(name,theme,cover){
+            saveItem({name,layout:shared(get()),theme:look(theme)?.id,cover});
         },
-        remove(i){profiles.splice(i,1);flush(key,profiles)},
+        revise(i,change){
+            const item=profiles[i];if(!item)return;
+            saveItem({...item,...change},i);
+        },
+        remove(i){saveProfiles(profiles.filter((v,n)=>i!==n))},
+        single(i){
+            const item=profiles[i];if(!item)throw Error('方案已变动。');
+            return {type:'jiangting-plan',version:1,name:item.name,cover:item.cover,theme:item.theme,layout:subset(item.layout)};
+        },
+        collect(item,name){
+            saveItem({name,cover:item.cover,theme:item.theme,layout:shared(normalize({...get(),...item.layout}))});
+        },
         pack(theme){
             return {type:'jiangting-reading',version:2,theme:look(theme)?.id,layout:shared(get()),profiles:profiles.map(v=>({...v,layout:shared(v.layout)}))};
         },
-        unpack(payload){
-            if(payload?.type!=='jiangting-reading'||payload.version!==2||!payload.layout||Array.isArray(payload.layout)||typeof payload.layout!=='object'||!Object.keys(normalize(payload.layout,false)).length)throw Error('请选择江汀书房导出的排版文件。');
-            const extra=sanitize(payload.profiles);
-            let count=0;
+        mergeProfiles(extra){
+            const next=[...profiles];
             for(const item of extra){
-                if(!profiles.some(p=>p.name===item.name)&&profiles.length<12){profiles.push(item);count++}
+                if(!next.some(p=>p.name===item.name)&&next.length<12)next.push({...item,layout:shared(item.layout)});
             }
-            flush(key,profiles);apply(payload.layout);
-            return {theme:look(payload.theme)?.id,count};
+            const count=next.length-profiles.length;
+            if(count)saveProfiles(next);
+            return count;
+        },
+        unpack(payload){
+            const item=inspect(payload);
+            const count=this.mergeProfiles(item.profiles);
+            apply({...get(),...item.layout});
+            return {theme:item.theme,count};
         }
     }
 }

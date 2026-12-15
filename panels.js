@@ -1,5 +1,6 @@
 import {look,byId,clamp,ctx,defaults,tools} from './state.js';
 import {icon,btn,node,make,buildPanel,showPage,renderControls,text} from './ui.js';
+import {createPlans} from './plans.js';
 import {elapsed} from './journal.js';
 
 const isList=name=>name==='toc'||name==='marks';
@@ -17,8 +18,20 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
     let confirm=null,editing=null,rows=[],hits=[],max=0,alertTimer=0,scrubbing=false,selected=-2;
     function flash(str){
         clearTimeout(alertTimer);
-        alert.textContent=str;alert.hidden=!str;
-        if(str)alertTimer=setTimeout(()=>alert.hidden=true,3100);
+        const heading=q('#jt2-title');
+        const restoreTitle=()=>{
+            if(!heading.dataset.label)return;
+            heading.lastChild.textContent=heading.dataset.label;
+            delete heading.dataset.label;
+        };
+        restoreTitle();
+        const short=page()==='plans'&&str&&str.length<=14;
+        alert.textContent=short?'':str;alert.hidden=!str||!!short;
+        if(short){
+            heading.dataset.label=heading.lastChild.textContent;
+            heading.lastChild.textContent=str;
+        }
+        if(str)alertTimer=setTimeout(()=>{alert.hidden=true;restoreTitle()},2500);
     }
     function ask(message,yes){
         confirm=yes;callout.hidden=!yes;
@@ -39,31 +52,7 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
         }
         select.value=prefs.linked()?look(appearance.get().scheme)?.name:source.value;
     }
-    function schemes(){
-        if(page()!=='profiles')return;
-        const list=prefs.list(),box=q('#jt2-schemes');
-        text('#jt2-slots',list.length+' / 12',panel);
-        box.replaceChildren();
-        if(!list.length)box.append(node('div','jt2-blank','把喜欢的字体、纸色和风景存成一套，下次一键换上。'));
-        list.forEach((s,i)=>{
-            const row=node('div','jt2-index-row jt2-scheme');
-            const main=node('button','jt2-place');main.type='button';main.dataset.jt='apply-'+i;
-            const l=s.layout;
-            const meta=look(l.paper==='match'?s.theme:l.paper);
-            const chip=node('i','jt2-chip');chip.style.backgroundColor=meta?.vars['--jt-page']||'var(--jt-page)';
-            const info=node('span');
-            info.append(node('b','',s.name),node('small','',[(meta?.title||'原色'),({song:'宋体',sans:'黑体',kai:'楷体',local:'本地字体'})[l.font],l.size?l.size+' px':'默认字号'].join(' · ')));
-            main.append(chip,info);row.append(main);
-            row.insertAdjacentHTML('beforeend',btn('discard-'+i,'移除方案',icon('trash',16),'jt2-icon'));
-            box.append(row);
-        });
-    }
-    function download(){
-        const packet=prefs.pack(appearance.get().scheme);
-        const href=URL.createObjectURL(new Blob([JSON.stringify(packet,null,2)],{type:'application/json'}));
-        const a=node('a');a.href=href;a.download='江汀书房-排版方案.json';
-        a.click();setTimeout(()=>URL.revokeObjectURL(href),12000);
-    }
+    const plans=createPlans({prefs,fonts,appearance,panel,update,notify,route,open,ask,file,flash});
     function more(){
         const box=q('#jt2-index');
         if(!box)return;
@@ -186,7 +175,16 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
     }
     function controls(){
         if(!page())return;
-        renderControls(panel,prefs.get(),appearance.get());nativeChoices();paint(journal.state());
+        if(page()==='hub'){
+            const section=q('#jt2-last'),long=journal.longReply();
+            section.hidden=!long;
+            if(long){
+                section.dataset.reply=long.code;
+                button('reply-resume').disabled=!long.cursor;
+                text('small',long.cursor?'上次读到 '+asPercent(long.cursor.fraction):'#'+long.id,section);
+            }
+        }
+        renderControls(panel,prefs.get(),appearance.get());plans.controls(page());nativeChoices();paint(journal.state());
         const role=button('role');
         if(role){
             role.setAttribute('aria-checked',String(prefs.linked()));role.disabled=!prefs.canLink();
@@ -195,9 +193,11 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
     }
     function open(name){
         if(!enabled())return;
+        const previous=page();plans.clear();
         panel.hidden=false;flash('');confirm=null;editing=null;scrubbing=false;
         showPage(panel,name);
-        if(isList(name))renderIndex();if(name==='profiles')schemes();
+        plans.page(name,previous);
+        if(isList(name))renderIndex();
         update();
         if(name==='toc'){
             const row=q('.is-current');
@@ -209,7 +209,7 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
     }
     function close(){
         if(panel.hidden)return;
-        delete panel.dataset.sheet;
+        plans.clear();delete panel.dataset.sheet;
         panel.hidden=true;confirm=null;editing=null;rows=[];hits=[];scrubbing=false;drag=null;
         panel.style.removeProperty('translate');
         content.replaceChildren();flash('');
@@ -257,13 +257,13 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
         }
         if(b.dataset.look){theme(b.dataset.look);return}
         if(['keep','up','down'].includes(action)){orderAction(action,key);return}
-        if(action==='apply'||action==='discard'){
-            const item=prefs.list()[idx];if(!item)return;
-            if(action==='discard')ask('从本机移除「'+item.name+'」？',()=>{prefs.remove(idx);schemes()});
-            else{
-                prefs.replace(item.layout);theme(item.theme,true);route('native-default',prefs.get().dockNative);
-                notify(item.layout.font==='local'&&!fonts.name?'已应用方案，请另行导入本地字体。':'已应用「'+item.name+'」');
-            }
+        if(plans.perform(b))return;
+        if(action==='reply'){
+            const long=journal.longReply();
+            if(!long||long.code!==q('#jt2-last').dataset.reply){controls();notify('回复已变动，请重新选择。');return}
+            if(key==='resume'&&long.cursor)jump(long.id,{...long.cursor,resume:true});
+            else if(key==='head')jump(long.id);
+            else if(key==='tail')route('bottom');
             return;
         }
         if(['go','edit','remove'].includes(action)){
@@ -293,11 +293,6 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
             case 'match-theme':prefs.patch({art:'match',paper:'match',grain:100,motion:false});update();break;
             case 'import-font':font.click();break;
             case 'forget-font':ask('移除当前浏览器保存的书房字体？',()=>fonts.remove());break;
-            case 'save-profile':
-                try{prefs.remember(q('#jt2-scheme-name').value,appearance.get().scheme);q('#jt2-scheme-name').value='';schemes();notify('方案已保存。')}
-                catch(e){notify(e.message)}break;
-            case 'export':download();break;
-            case 'import':file.click();break;
             case 'goto-floor':locate();break;
             case 'more':more();break;
             case 'create':editor();break;
@@ -340,7 +335,7 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
     });
     listen(panel,'input',e=>{
         const el=e.target,k=el.dataset.range;
-        if(k){prefs.patch({[k]:+el.value});update()}
+        if(k){prefs.patch({[k]:+el.value,...(k==='speed'?{pace:'manual'}:{})});update()}
         if(el.id==='jt2-query')renderIndex(false);
         if(el.id==='jt2-progress')scrub(el,false);
     });
@@ -369,18 +364,7 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
         const item=font.files[0];font.value='';
         if(item)await fonts.add(item);
     });
-    listen(file,'change',async()=>{
-        const item=file.files[0];file.value='';
-        if(!item)return;
-        try{
-            if(item.size>512*1024)throw Error('请选择 512 KB 以内的排版文件。');
-            const data=JSON.parse(await item.text());
-            if(!enabled()||page()!=='profiles')return;
-            const r=prefs.unpack(data);
-            theme(r.theme,true);route('native-default',prefs.get().dockNative);schemes();
-            notify('已应用排版，新增 '+r.count+' 个方案。');
-        }catch(e){notify(e instanceof SyntaxError?'文件格式不正确。':e.message)}
-    });
+    listen(file,'change',()=>{const item=file.files[0];file.value='';void plans.inspect(item)});
     return {panel,font,file,page,open,close,controls,paint,refresh,editor,flash,
         destroy(){clearTimeout(alertTimer);panel.remove();font.remove();file.remove()}};
 }

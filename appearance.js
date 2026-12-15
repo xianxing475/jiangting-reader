@@ -1,3 +1,4 @@
+import {velocity} from './presets.js';
 import {looks} from './palettes.js';
 import {look,clamp,byId,activeLook} from './state.js';
 import {node} from './ui.js';
@@ -90,7 +91,7 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
     }
     function paint(open=false){
         const p=prefs.get(),native=current(),b=measure();
-        const scheme=activeLook(p,new Date(),dark.matches)||prefs.scheme()||override||native.id;
+        const scheme=activeLook(p,new Date(),dark.matches)||look(p.tint)?.id||prefs.scheme()||override||native.id;
         const paperId=p.paper==='match'?scheme:p.paper,art=p.art==='match'?scheme:p.art;
         const palette=look(paperId),scene=look(art),narrow=compact.matches;
         const standard=!body.classList.contains('movingUI')&&!body.classList.contains('waifuMode');
@@ -109,7 +110,7 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
         const width=Math.round(Math.min(desired,space-right-reserve));
         const left=Math.max(0,Math.round(Math.min((innerWidth-width)/2,space-right-width)));
         const gutter=narrow?Math.min(p.margin??b.margin,innerWidth<420?36:56):Math.min(b.margin,Math.round(width*.093));
-        layout={scheme,art,paper:paperId,base:b,narrow,visibleWidth:width,font:fonts.name,
+        layout={scheme,art,paper:paperId,speed:velocity(p,b),base:b,narrow,visibleWidth:width,font:fonts.name,
             desktop,standard,side,night:palette.dark};
         const token=[paperId,art,scheme,native.id,p.grain].join('-');
         if(token!==applied){

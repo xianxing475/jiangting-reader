@@ -1,3 +1,4 @@
+import {rates} from './presets.js';
 import {byId,defaults,tools,ctx,clamp,generating} from './state.js';
 import {make,node,tool,icon,btn,text} from './ui.js';
 
@@ -20,28 +21,79 @@ export function createSurface({prefs,listen,enabled,route,notify,update}){
         btn('reading','阅读设置',icon('reading',17)+'<span>阅读</span>','jt2-mreading')+
         btn('focus','沉浸阅读',icon('focus',16)+'<span>沉浸</span>','jt2-mfocus')+
         '<div class="jt2-pace" role="group" aria-label="调节滚读速度">'+
-        btn('slower','减慢滚读',icon('minus',16))+'<output></output>'+btn('faster','加快滚读',icon('plus',16))+'</div>'+
+        btn('slower','减慢滚读',icon('minus',16))+btn('gears','选择滚读速度','<span></span><output></output>'+icon('up',13),'jt2-rate','aria-expanded="false"')+btn('faster','加快滚读',icon('plus',16))+'</div>'+
+        '<div class="jt2-gears" hidden>'+rates.map(([k,v])=>btn('gear-'+k,v,v)).join('')+btn('gears','收起调速',icon('check',16))+'</div>'+
         btn('auto','滚读',icon('auto',17),'jt2-roll')+
         btn('add-mark','添加书签',icon('bookmark',17),'jt2-quick')+
-        btn('bottom','跳到最新消息','<span>0%</span>'+icon('bottom',15),'jt2-pct')+
+        btn('bottom','跳到最新消息','<span>0%</span>'+icon('bottom',15)+'<b>最新</b>','jt2-pct')+
         btn('hub','书房功能',icon('hub',18)+'<span>更多</span>','jt2-morebar')+
         btn('write','展开或收起输入区',icon('write',18)+'<span>书写</span>','jt2-write'));
     foot.setAttribute('aria-label','阅读进度与快捷操作');
     const fold=make('button','jt2-fold',icon('up',15)+'<span></span>');fold.type='button';fold.dataset.jt='fold';
+    // Keep the shortcut away from both the story and the stop button.
+    const latest=make('button','jt2-latest',icon('bottom',16)+'<span>最新</span>');
+    latest.type='button';latest.dataset.jt='bottom';latest.title='跳到最新消息';
+    latest.setAttribute('aria-label',latest.title);
     const info=make('div','jt2-toast','');info.setAttribute('role','status');info.hidden=true;
     const loadLine=make('div','jt2-generating','<i></i>');loadLine.setAttribute('aria-hidden','true');
-    const returns=()=>[dock,foot,entrance,fold,loadLine,info];
+    const returns=()=>[dock,foot,entrance,fold,latest,loadLine,info];
     const badge=(k,night,auto)=>k==='night'&&night?'day':k==='focus'&&focused?'exit':k==='auto'&&auto?'pause':k;
     let focused=false,peek=false,native=false,desktop=false,running=false,available=false,
         generation=false,activePage='',lastTools='',lastFoot='',titlesList=[],lastAuto=null;
     let hoverTimer,toastTimer,refreshJob=0,down=null;
     let formObserver,chatObserver,generationObserver;
+    const picker=foot.querySelector('.jt2-gears'),speedBtn=foot.querySelector('.jt2-rate');
+    function showSpeeds(value){
+        picker.hidden=!value;foot.classList.toggle('jt2-tuning',value);
+        speedBtn.setAttribute('aria-expanded',String(value));
+    }
     const onTap=e=>{
         const b=e.target.closest('[data-jt]');
         if(!b||b.disabled||!enabled())return;
-        e.stopPropagation();route(b.dataset.jt);
+        e.stopPropagation();
+        const id=b.dataset.jt;
+        if(id==='gears'){
+            showSpeeds(picker.hidden);
+            if(e.detail===0)(picker.hidden?speedBtn:picker.querySelector('button')).focus({preventScroll:true});
+            return;
+        }
+        if(id.startsWith('gear-')){
+            showSpeeds(false);route('rate',id.slice(5));
+            if(e.detail===0)speedBtn.focus({preventScroll:true});
+            return;
+        }
+        route(id);
     };
-    for(const el of [dock,foot,entrance,fold])listen(el,'click',onTap);
+    for(const el of [dock,foot,fold,latest])listen(el,'click',onTap);
+    // A swipe-dismiss can suppress the following synthetic click on mobile.
+    // Limit the fallback to a short, stationary tap on the Aa entry itself.
+    let aaDown=null,aaTimer=0,suppressAa=0;
+    listen(entrance,'pointerdown',e=>{
+        clearTimeout(aaTimer);suppressAa=0;
+        aaDown=e.pointerType==='touch'&&e.isPrimary&&!desktop?
+            {id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now()}:null;
+    });
+    listen(entrance,'pointercancel',()=>{aaDown=null});
+    listen(entrance,'pointerup',e=>{
+        const start=aaDown;aaDown=null;
+        if(!start||start.id!==e.pointerId||performance.now()-start.time>500||
+            Math.hypot(e.clientX-start.x,e.clientY-start.y)>9)return;
+        const previous=activePage;
+        aaTimer=setTimeout(()=>{
+            if(!enabled()||desktop||activePage!==previous||!entrance.isConnected||document.querySelector('dialog[open]'))return;
+            suppressAa=performance.now()+380;route('reading');
+        },85);
+    });
+    listen(entrance,'click',e=>{
+        clearTimeout(aaTimer);
+        if(e.detail&&performance.now()<suppressAa){e.stopPropagation();return}
+        onTap(e);
+    });
+    listen(foot,'keydown',e=>{
+        if(e.key==='Escape'&&!picker.hidden){
+            e.preventDefault();e.stopPropagation();showSpeeds(false);speedBtn.focus({preventScroll:true});
+        }
+    });
     function message(str){
         if(!enabled())return;
         clearTimeout(toastTimer);info.textContent=str;info.hidden=false;
@@ -49,7 +101,7 @@ export function createSurface({prefs,listen,enabled,route,notify,update}){
     }
     function toolsView(page,layout){
         const p=prefs.get(),order=p.order||defaults;
-        const chosen=['art','rp','options','profiles','tools'].includes(page)?'reading':page;
+        const chosen=['plans','art','rp','options','profiles','tools'].includes(page)?'reading':page;
         const signature=[order.join(','),layout.night,running,focused].join('.');
         if(lastTools!==signature){
             lastTools=signature;
@@ -80,10 +132,13 @@ export function createSurface({prefs,listen,enabled,route,notify,update}){
         if(!enabled())return;
         const p=prefs.get();
         if(running!==s.auto){running=s.auto;toolsView(activePage,layout)}
-        if(lastAuto!==s.auto){
-            const roll=foot.querySelector('.jt2-roll');lastAuto=s.auto;
-            roll.innerHTML=icon(s.auto?'pause':'auto',17);
-            roll.title=s.auto?'暂停滚读':'开始滚读';roll.setAttribute('aria-label',roll.title);
+        const rollMode=s.auto?'running':s.paused&&!s.position.end?'paused':'idle';
+        if(lastAuto!==rollMode){
+            const roll=foot.querySelector('.jt2-roll');lastAuto=rollMode;
+            foot.classList.toggle('jt2-paused',rollMode==='paused');
+            if(!s.auto)showSpeeds(false);
+            roll.innerHTML=icon(s.auto?'pause':'auto',17)+'<b>'+(s.auto?'暂停':'继续')+'</b>';
+            roll.title=s.auto?'暂停滚读':s.paused?'继续滚读':'开始滚读';roll.setAttribute('aria-label',roll.title);
             roll.setAttribute('aria-pressed',String(s.auto));
         }
         available=s.available;
@@ -93,14 +148,20 @@ export function createSurface({prefs,listen,enabled,route,notify,update}){
         foot.classList.toggle('is-rolling',s.auto);
         if(s.auto){
             const output=foot.querySelector('.jt2-pace output');
-            if(output.textContent!==String(p.speed)){
-                output.textContent=String(p.speed);output.title='每秒 '+p.speed+' 像素';
-                foot.querySelector('[data-jt=slower]').disabled=p.speed<=6;
-                foot.querySelector('[data-jt=faster]').disabled=p.speed>=84;
+            if(output.textContent!==String(layout.speed)||speedBtn.dataset.rate!==p.pace){
+                speedBtn.dataset.rate=p.pace;
+                const title=rates.find(r=>r[0]===p.pace)?.[1]||'手动';
+                text('span',title,speedBtn);
+                speedBtn.setAttribute('aria-label',title+'，每秒 '+layout.speed+' 像素，选择滚读档位');
+                for(const b of picker.querySelectorAll('[data-jt^=gear-]'))b.setAttribute('aria-pressed',String(b.dataset.jt==='gear-'+p.pace));
+                output.textContent=String(layout.speed);output.title='每秒 '+layout.speed+' 像素';
+                foot.querySelector('[data-jt=slower]').disabled=layout.speed<=6;
+                foot.querySelector('[data-jt=faster]').disabled=layout.speed>=84;
             }
         }
         const hidden=!(focused||s.available&&(p.readout||s.restore||s.auto));
         if(foot.hidden!==hidden)foot.hidden=hidden;
+        chat.parentElement.classList.toggle('jt2-has-foot',!hidden);
         const resume=foot.querySelector('.jt2-continue');
         if(resume.hidden===Boolean(s.restore))resume.hidden=!s.restore;
         const percent=Math.round(s.position.ratio*100);
@@ -135,6 +196,13 @@ export function createSurface({prefs,listen,enabled,route,notify,update}){
             text('span',folded?'展开':'收起',fold);
         }
     }
+    // A freshly rendered paragraph can become Chromium's scroll anchor at
+    // the tail even with ST auto-scroll off. Exclude just this reply, never
+    // rewrite scrollTop or change the user's setting.
+    const autoScroll=byId('auto_scroll_chat_to_bottom');
+    if(autoScroll)listen(autoScroll,'input',()=>{
+        if(enabled()&&generation)chat.classList.toggle('jt2-manual-scroll',!autoScroll.checked);
+    });
     function gen(){
         if(!enabled())return;
         const now=Boolean(generating());
@@ -143,8 +211,10 @@ export function createSurface({prefs,listen,enabled,route,notify,update}){
         if(known)loadLine.style.setProperty('--generated',clamp(+match[1],0,100)+'%');
         body.classList.toggle('jt2-known',known);
         body.classList.toggle('jt2-working',now||known);
+        if(latest.hidden===now)latest.hidden=!now;
         if(now===generation)return;
         generation=now;
+        chat.classList.toggle('jt2-manual-scroll',now&&ctx().powerUserSettings?.auto_scroll_chat_to_bottom===false);
         if(now)route('generating');
     }
     // Resolve group members in their native order, including when the oldest messages
@@ -248,13 +318,34 @@ export function createSurface({prefs,listen,enabled,route,notify,update}){
     }
     listen(form,'pointerenter',()=>clearTimeout(hoverTimer));
     listen(foot,'pointerenter',e=>{
-        if(desktop&&focused&&e.pointerType==='mouse'&&!peek&&!activePage&&e.clientY>innerHeight-11)showForm(true);
+        if(desktop&&focused&&!generation&&e.pointerType==='mouse'&&!peek&&!activePage&&e.clientY>innerHeight-11)showForm(true);
     });
     listen(document,'pointermove',e=>{
         if(!enabled()||!focused||peek||!desktop||e.pointerType!=='mouse'||activePage||generation)return;
         if(e.clientY>innerHeight-7&&foot.contains(e.target))showForm(true);
     },{passive:true});
     listen(foot,'pointerleave',scheduleHide);listen(form,'pointerleave',scheduleHide);
+    // Fade controls without changing their geometry. A reading gesture is
+    // sufficient, so ordinary scrolling needs no additional per-frame listener.
+    let fadeTimer=0;
+    function readQuiet(){
+        clearTimeout(fadeTimer);
+        if(!enabled()||!prefs.get().softRead||generation||activePage||form.contains(document.activeElement))return;
+        fadeTimer=setTimeout(()=>{
+            if(!enabled()||!prefs.get().softRead||generation||activePage||form.contains(document.activeElement)||chat.scrollHeight<=chat.clientHeight+32)return;
+            body.classList.add('jt2-quiet-read');
+        },560);
+    }
+    function wake(){
+        clearTimeout(fadeTimer);body.classList.remove('jt2-quiet-read');
+    }
+    for(const name of ['wheel','touchmove'])listen(chat,name,readQuiet,{passive:true});
+    for(const el of [dock,foot,form,entrance]){
+        listen(el,'pointerenter',wake,{passive:true});
+        listen(el,'focusin',wake);
+    }
+    listen(document,'pointerdown',e=>{if(enabled()&&!chat.contains(e.target))wake()},{passive:true,capture:true});
+    listen(chat,'pointerdown',wake,{passive:true});
     listen(form,'focusout',scheduleHide);
     listen(area,'input',()=>{if(focused&&!peek&&area.value)showForm(true)});
     listen(chat,'pointerdown',e=>{
@@ -280,7 +371,7 @@ export function createSurface({prefs,listen,enabled,route,notify,update}){
     function mount(){
         native=prefs.get().dockNative;
         body.append(dock,info);byId('top-settings-holder').append(entrance);chat.after(foot);
-        byId('leftSendForm').after(fold);byId('send_form').append(loadLine);
+        byId('leftSendForm').after(fold,latest);byId('send_form').append(loadLine);
         formObserver=new MutationObserver(()=>{cancelAnimationFrame(refreshJob);refreshJob=requestAnimationFrame(updateExtras)});
         formObserver.observe(byId('send_form'),{childList:true,subtree:true});
         generationObserver=new MutationObserver(gen);
@@ -294,16 +385,20 @@ export function createSurface({prefs,listen,enabled,route,notify,update}){
         gen();
     }
     function clear(){
+        aaDown=null;clearTimeout(aaTimer);suppressAa=0;
+        wake();
         formObserver?.disconnect();generationObserver?.disconnect();chatObserver?.disconnect();
         clearTimeout(hoverTimer);clearTimeout(toastTimer);cancelAnimationFrame(refreshJob);
+        chat.parentElement.classList.remove('jt2-has-foot');
+        chat.classList.remove('jt2-manual-scroll');
         for(const e of returns())e.remove();
         for(const e of chat.querySelectorAll(':scope > .mes')){
             delete e.dataset.jt2Actor;e.classList.remove('jt2-reveal','jt2-arrived');
             e.querySelector(':scope > .jt2-folded')?.remove();
         }
         actorMap.clear();names.clear();actorGroup=null;
-        info.hidden=true;focused=peek=generation=running=available=false;lastView=lastTools=lastFoot=activePage='';
+        showSpeeds(false);lastAuto=null;info.hidden=true;focused=peek=generation=running=available=false;lastView=lastTools=lastFoot=activePage='';
     }
-    return {mount,clear,paint,sync,chapters,focus,nativeBar,message,decorate,reveal,gen,showForm,
+    return {mount,clear,paint,sync,chapters,focus,nativeBar,message,decorate,reveal,gen,showForm,wake,
         get focused(){return focused},get peek(){return peek},get desktop(){return desktop},get native(){return native},get running(){return running}};
 }

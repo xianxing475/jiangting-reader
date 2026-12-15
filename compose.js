@@ -186,21 +186,57 @@ export function createComposer(deps){
     // Keep geometry stable between pointerdown (which can blur the input)
     // and click. Otherwise the footer moves out from under the player's finger.
     let blurJob=0,pressing=false;
+    // ST keeps the bottom edge still when the input grows. While reading
+    // history, preserve the top line instead. Only reverse that exact adjustment.
+    const chat=byId('chat');
+    let before=null,oldHeight=0,oldWidth=0,adjustFrame=0,resize=null;
+    function pinWriting(){
+        if(!ready||!enabled()||journal.state().busy||surface.running||generating())return;
+        // Bind on first interaction, after ST has registered its scroll adjustment.
+        if(!resize){
+            resize=new ResizeObserver(resized);resize.observe(chat);
+            oldWidth=chat.offsetWidth;oldHeight=chat.offsetHeight;
+        }
+        const top=chat.scrollTop;
+        if(chat.scrollHeight-top-(oldHeight||chat.clientHeight)<4){before=null;return}
+        before={key:currentKey,top,until:performance.now()+850};
+    }
+    function resized(){
+        const height=chat.offsetHeight,width=chat.offsetWidth,delta=height-oldHeight;
+        const same=width===oldWidth;
+        oldWidth=width;oldHeight=height;
+        if(!before||!same||!ready||!enabled()||Math.abs(delta)<=1||performance.now()>before.until||
+            before.key!==currentKey||surface.running||journal.state().busy||generating())return;
+        const expected=before;
+        const correct=()=>{
+            if(!ready||before!==expected||currentKey!==expected.key||journal.state().busy||!enabled()||surface.running||generating())return;
+            if(Math.abs(chat.scrollTop+delta-expected.top)<1.5)chat.scrollTop=expected.top;
+        };
+        // Some ST builds register the host ResizeObserver after extensions.
+        // Recheck on the next frame only when the native shift has not run yet.
+        cancelAnimationFrame(adjustFrame);
+        if(Math.abs(chat.scrollTop-expected.top)<1.5)adjustFrame=requestAnimationFrame(correct);
+        else correct();
+    }
+    listen(area,'pointerdown',pinWriting,{passive:true});
+    listen(area,'input',pinWriting);
+    listen(area,'blur',pinWriting);
+    for(const ev of ['pointerdown','touchstart','wheel'])listen(chat,ev,()=>before=null,{passive:true});
     function writing(){
         clearTimeout(blurJob);
         if(!ready)return;
-        bar.classList.add('jt2-writing');hint();
+        pinWriting();bar.classList.add('jt2-writing');hint();
     }
     function endWriting(){
         clearTimeout(blurJob);
         blurJob=setTimeout(()=>{
             if(!ready||pressing||document.activeElement===area||bar.contains(document.activeElement))return;
-            bar.classList.remove('jt2-writing');cue.hidden=true;
+            pinWriting();bar.classList.remove('jt2-writing');cue.hidden=true;
         },100);
     }
     listen(document,'pointerdown',()=>{if(ready&&bar.classList.contains('jt2-writing'))pressing=true},{capture:true,passive:true});
     for(const ev of ['pointercancel','pointerup'])listen(document,ev,()=>{if(pressing){pressing=false;endWriting()}},{capture:true,passive:true});
-    listen(area,'focus',()=>{if(ready){journal.pause();writing()}});
+    listen(area,'focus',()=>{if(ready){journal.pause(true);writing()}});
     listen(bar,'focusin',writing);
     listen(form,'focusout',endWriting);
     for(const id of ['MESSAGE_SWIPED','CHARACTER_MESSAGE_RENDERED','GENERATION_ENDED'])on(id,()=>{if(ready)requestAnimationFrame(hint)});
@@ -224,6 +260,7 @@ export function createComposer(deps){
         if(document.activeElement===area)writing();
     }
     function clear(){
+        resize?.disconnect();resize=null;cancelAnimationFrame(adjustFrame);before=null;oldHeight=oldWidth=0;
         ready=false;observer?.disconnect();bar.remove();cancelAnimationFrame(job);job=0;
         pressing=false;clearTimeout(blurJob);bar.classList.remove('jt2-writing');
         for(const b of quick())b.classList.remove('jt2-pinned');
