@@ -8,6 +8,11 @@ import {createPanels} from './panels.js';
 import {createSurface} from './surface.js';
 import {journal} from './journal.js';
 import {createShelf} from './shelf.js';
+import {createDialog} from './dialogs.js';
+import {createFlow} from './flow.js';
+import {createComposer} from './compose.js';
+import {createExcerpts} from './excerpts.js';
+import {createCompare} from './compare.js';
 
 let cleanup=null,setup=null;
 const stampKey=()=>keyRoot+'.'+hash(getCurrentUserHandle())+'.installed';
@@ -50,6 +55,7 @@ export function activate(){
     }
     let active=false,disposed=false,switching=false,scheduled=0,resizeJob=0;
     let notebook,panels,surface,shelf,appearance,lastSlot,previousLayout;
+    let pop,composer,excerpts,flow,compare,autoFrame=0,autoOwned=false;
     const enabled=()=>active&&!disposed;
     function notify(message){
         if(!enabled())return;
@@ -69,9 +75,10 @@ export function activate(){
     function update(preserve=true){
         if(!enabled())return;
         const pin=preserve&&!notebook.state().busy?notebook.anchor(true):null;
-        if(prefs.slot()!==lastSlot){lastSlot=prefs.slot();surface.nativeBar(prefs.get().dockNative)}
+        if(prefs.slot()!==lastSlot){lastSlot=prefs.slot();prefs.loadRole();surface.nativeBar(prefs.get().dockNative)}
         const layout=appearance.paint(Boolean(panels.page()));
         panels.controls();surface.sync(panels.page(),layout,notebook.state());
+        composer.sync();excerpts.sync();flow.sync();
         if(pin)notebook.settle(pin);
         notebook.progress(false);
     }
@@ -82,6 +89,9 @@ export function activate(){
         if(known&&!respect){
             const slot=known.dark?'dark':'light';
             prefs.patch({paper:'match',art:'match',auto:'off',[slot]:known.id});
+        }
+        if(known&&prefs.linked()){
+            prefs.switchScheme(known.id);update();return;
         }
         switching=true;
         try{
@@ -98,13 +108,18 @@ export function activate(){
     function route(id,arg={}){
         if(!enabled())return;
         switch(id){
-            case 'reading':case 'toc':case 'marks':case 'art':case 'options':case 'tools':case 'profiles':case 'hub':
+            case 'reading':case 'toc':case 'marks':case 'art':case 'rp':case 'options':case 'tools':case 'profiles':case 'hub':
                 if(!arg.fromPanel&&panels.page()===id){panels.close();return}
                 if(generating()&&!appearance.get().side){notify('生成时保留停止按钮，完成后可打开面板。');return}
                 closeDrawers();
                 if(surface.desktop&&surface.native&&!prefs.get().dockNative)surface.nativeBar(false);
                 panels.open(id);break;
             case 'close':panels.close();break;
+            case 'review':void flow.review();break;
+            case 'compare':compare.open();break;
+            case 'custom-write':composer.configure();break;
+            case 'clear-drafts':composer.clearDrafts();break;
+            case 'note':excerpts.note(arg);break;
             case 'shelf':
                 if(generating()){notify('回复完成后可打开书架。');return}
                 closeDrawers();shelf.open();break;
@@ -116,7 +131,7 @@ export function activate(){
                 closeDrawers();panels.close();surface.nativeBar(false);break;
             case 'native-default':surface.nativeBar(Boolean(arg));break;
             case 'focus':
-                closeDrawers();panels.close();surface.focus(!surface.focused);break;
+                autoOwned=false;closeDrawers();panels.close();surface.focus(!surface.focused);break;
             case 'write':surface.showForm(!surface.peek,!surface.peek);break;
             case 'fold':prefs.patch({toolFold:!prefs.get().toolFold});update();break;
             case 'night':{
@@ -127,6 +142,9 @@ export function activate(){
                 if(notebook.state().auto)notebook.pause();
                 else{panels.close();notebook.auto()}
                 break;
+            case 'slower':case 'faster':
+                prefs.patch({speed:prefs.get().speed+(id==='faster'?2:-2)});
+                surface.paint(notebook.state(),appearance.get());panels.controls();break;
             case 'add-mark':panels.open('marks');panels.editor();break;
             case 'top':case 'bottom':{
                 const s=notebook.state();
@@ -140,16 +158,32 @@ export function activate(){
             }
             case 'jump':
                 if(generating()){notify('回复生成完毕后即可跳转。');return}
+                if(!arg.opts?.resume&&!arg.opts?.confirmed){
+                    if(arg.opts?.end)flow.clearTrip();
+                    else if(arg.id!==notebook.state().position.id)flow.remember();
+                }
                 panels.close();
                 void notebook.jump(arg.id,arg.opts);break;
             case 'generating':
-                notebook.pause();shelf.close();
+                notebook.pause();shelf.close();pop.close();
                 if(!appearance.get().side)panels.close();
                 break;
         }
     }
     appearance=createAppearance({prefs,compact,listen,enabled,update,fonts});
     surface=createSurface({prefs,listen,enabled,route,notify,update});
+    function applyRole(){
+        if(!enabled())return;
+        pop.close();prefs.loadRole();update(false);
+        cancelAnimationFrame(autoFrame);
+        autoFrame=requestAnimationFrame(()=>{
+            if(!enabled())return;
+            if(autoOwned&&!prefs.get().autoFocus){autoOwned=false;surface.focus(false)}
+            if(notebook.state().available&&prefs.get().autoFocus&&!surface.focused&&!generating()){
+                surface.focus(true);autoOwned=surface.focused;
+            }
+        });
+    }
     notebook=journal({
         prefs,listen,on,notify,enabled,showPlayer:el=>surface.reveal(el),
         paint:s=>{
@@ -159,6 +193,7 @@ export function activate(){
             if(!enabled())return;
             if(['indexed','change','saved'].includes(reason))surface.chapters(notebook.titles());
             if(reason==='change'){
+                applyRole();
                 surface.decorate();
                 if(!notebook.state().available&&surface.focused)surface.focus(false);
             }
@@ -174,13 +209,20 @@ export function activate(){
             const root=byId('rightNavHolder');
             if(!root?.querySelector('.openDrawer'))root?.querySelector('.drawer-toggle .drawer-icon')?.click();
         },notify});
+    const shared={prefs,listen,on,enabled,notify,route,surface,journal:notebook,closePanel:()=>panels.close()};
+    pop=createDialog(shared);
+    flow=createFlow(shared);
+    composer=createComposer({...shared,pop});
+    excerpts=createExcerpts({...shared,pop,composer});
+    compare=createCompare({...shared,pop});
     function leave(){
         if(!active)return;
         notebook.record();active=false;notebook.leave();
+        cancelAnimationFrame(autoFrame);pop.close();composer.clear();flow.clear();excerpts.clear();
         panels.close();shelf.close();surface.clear();appearance.clear();
         for(const el of [panels.panel,panels.font,panels.file,shelf.dialog])el.remove();
         for(const cl of [...body.classList])if(cl.startsWith('jt2-'))body.classList.remove(cl);
-        lastSlot='';
+        lastSlot='';autoOwned=false;
     }
     function sync(){
         if(disposed)return;
@@ -190,7 +232,7 @@ export function activate(){
             if(body.classList.contains('jtr-open'))byId('jt-reader-panel')?.querySelector('[data-action=close]')?.click();
             body.classList.add('jt2-active');
             body.append(panels.panel,panels.file,panels.font,shelf.dialog);
-            surface.mount();update(false);notebook.start();
+            prefs.loadRole();surface.mount();composer.mount();excerpts.mount();flow.mount();update(false);notebook.start();
         }else update();
     }
     function schedule(){
@@ -219,6 +261,15 @@ export function activate(){
     }
     listen(window,'resize',resize);listen(compact,'change',resize);
     listen(window.visualViewport,'resize',resize);
+    // The host listens for library swipe events anywhere inside #sheld.
+    // Keep horizontal tool scrolling and text selection from requesting a reply.
+    function safeSwipe(e){
+        if(!enabled()||!prefs.get().safeTouch||!e.target.closest?.('#sheld'))return;
+        const target=e.target,inside=target.closest('#chat>.mes');
+        if(target.closest('.jt2-ui,#form_sheld,.mes_edit_buttons,.mes_buttons,textarea,pre,code,table,details,[contenteditable]')||
+            inside&&(!inside.classList.contains('last_mes')||!getSelection()?.isCollapsed))e.stopPropagation();
+    }
+    for(const type of ['swiped-left','swiped-right'])listen(window,type,safeSwipe,{capture:true});
     listen(window.visualViewport,'scroll',()=>{if(body.classList.contains('jt2-keyboard'))resize()});
     listen(document,'focusout',()=>{if(body.classList.contains('jt2-keyboard'))resize()});
     listen(document,'keydown',e=>{
@@ -240,7 +291,7 @@ export function activate(){
         if(e.target.closest('#send_form,.mes_edit_buttons,.drawer-content'))panels.close();
     });
     on('APP_READY',()=>{schedule();if(!read(stampKey()))void install()});
-    on('GENERATION_STARTED',()=>{if(enabled())route('generating')});
+    on('GENERATION_STARTED',(type,options,dry)=>{if(enabled()&&!dry&&!['quiet','impersonate'].includes(type))route('generating')});
     on('GENERATION_ENDED',()=>{if(enabled())surface.gen()});
     cleanup=()=>{
         leave();disposed=true;controller.abort();

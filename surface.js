@@ -15,10 +15,16 @@ export function createSurface({prefs,listen,enabled,route,notify,update}){
         btn('focus','退出沉浸',icon('exit',16)+'<span>退出</span>','jt2-out')+
         btn('toc','查看目录',icon('toc',15)+'<span></span>','jt2-caption')+
         btn('resume','继续上次阅读',icon('pin',16)+'<span>接续</span>','jt2-continue')+
+        btn('review','回看上一轮',icon('review',16)+'<span>回看</span>','jt2-review')+
+        btn('compare','对照回复版本',icon('compare',16)+'<span>对照</span>','jt2-compare')+
+        btn('reading','阅读设置',icon('reading',17)+'<span>阅读</span>','jt2-mreading')+
+        btn('focus','沉浸阅读',icon('focus',16)+'<span>沉浸</span>','jt2-mfocus')+
+        '<div class="jt2-pace" role="group" aria-label="调节滚读速度">'+
+        btn('slower','减慢滚读',icon('minus',16))+'<output></output>'+btn('faster','加快滚读',icon('plus',16))+'</div>'+
         btn('auto','滚读',icon('auto',17),'jt2-roll')+
         btn('add-mark','添加书签',icon('bookmark',17),'jt2-quick')+
         btn('bottom','跳到最新消息','<span>0%</span>'+icon('bottom',15),'jt2-pct')+
-        btn('hub','书房功能',icon('settings',18),'jt2-morebar')+
+        btn('hub','书房功能',icon('hub',18)+'<span>更多</span>','jt2-morebar')+
         btn('write','展开或收起输入区',icon('write',18)+'<span>书写</span>','jt2-write'));
     foot.setAttribute('aria-label','阅读进度与快捷操作');
     const fold=make('button','jt2-fold',icon('up',15)+'<span></span>');fold.type='button';fold.dataset.jt='fold';
@@ -43,7 +49,7 @@ export function createSurface({prefs,listen,enabled,route,notify,update}){
     }
     function toolsView(page,layout){
         const p=prefs.get(),order=p.order||defaults;
-        const chosen=['art','options','profiles','tools'].includes(page)?'reading':page;
+        const chosen=['art','rp','options','profiles','tools'].includes(page)?'reading':page;
         const signature=[order.join(','),layout.night,running,focused].join('.');
         if(lastTools!==signature){
             lastTools=signature;
@@ -61,7 +67,7 @@ export function createSurface({prefs,listen,enabled,route,notify,update}){
         const mobile=byId('jt2-mobile-grid');
         if(page==='hub'&&mobile&&mobile.dataset.signature!==signature){
             mobile.dataset.signature=signature;
-            const all=[...order,...tools.filter(k=>!order.includes(k))].filter(k=>!['shelf','reading','toc','marks'].includes(k));
+            const all=[...new Set(['review','compare','auto','top','bottom','focus','night','shelf','bar',...tools])].filter(k=>!['reading','toc','marks','hub'].includes(k));
             mobile.innerHTML=all.map(k=>tool(k,badge(k,layout.night,running))).join('');
         }
         entrance.setAttribute('aria-expanded',String(Boolean(page)));
@@ -81,13 +87,26 @@ export function createSurface({prefs,listen,enabled,route,notify,update}){
             roll.setAttribute('aria-pressed',String(s.auto));
         }
         available=s.available;
+        const last=ctx().chat.at(-1),compare=foot.querySelector('.jt2-compare');
+        const canCompare=Boolean(s.available&&last&&!last.is_user&&!last.is_system&&last.swipes?.length>1);
+        if(compare.hidden===canCompare)compare.hidden=!canCompare;
+        foot.classList.toggle('is-rolling',s.auto);
+        if(s.auto){
+            const output=foot.querySelector('.jt2-pace output');
+            if(output.textContent!==String(p.speed)){
+                output.textContent=String(p.speed);output.title='每秒 '+p.speed+' 像素';
+                foot.querySelector('[data-jt=slower]').disabled=p.speed<=6;
+                foot.querySelector('[data-jt=faster]').disabled=p.speed>=84;
+            }
+        }
         const hidden=!(focused||s.available&&(p.readout||s.restore||s.auto));
         if(foot.hidden!==hidden)foot.hidden=hidden;
         const resume=foot.querySelector('.jt2-continue');
         if(resume.hidden===Boolean(s.restore))resume.hidden=!s.restore;
         const percent=Math.round(s.position.ratio*100);
-        const track=(s.position.ratio*100).toFixed(2)+'%';
-        if(foot.style.getPropertyValue('--progress')!==track)foot.style.setProperty('--progress',track);
+        const track='scaleX('+s.position.ratio.toFixed(4)+')';
+        const line=foot.querySelector('.jt2-under i');
+        if(line.style.transform!==track)line.style.transform=track;
         text('.jt2-pct span',percent+'%',foot);
         const key=[s.position.id,s.count,s.busy,s.available].join(',');
         if(lastFoot===key)return;

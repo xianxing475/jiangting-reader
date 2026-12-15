@@ -6,20 +6,24 @@ export const clamp = (n,min,max) => Math.max(min, Math.min(max,n));
 export const byId = id => document.getElementById(id);
 export const ctx = () => globalThis.SillyTavern.getContext();
 export const generating = () => document.body.dataset.generating === 'true' || (byId('mes_stop') && getComputedStyle(byId('mes_stop')).display !== 'none');
-export const tools = ['shelf','toc','marks','reading','night','focus','auto','top','bottom','bar'];
-export const defaults = ['shelf','toc','marks','reading','night','focus','top','bottom','bar'];
+export const tools = ['shelf','toc','marks','reading','night','focus','auto','top','bottom','review','compare','hub','bar'];
+export const defaults = ['shelf','toc','marks','reading','night','focus','hub','bar'];
 export const range = {
     size:[14,32,.5], line:[1.4,2.6,.05], gap:[0,2,.05], width:[560,1240,10], margin:[10,56,1],
     letter:[0,.18,.01], grain:[0,100,5], weight:[300,700,100], speed:[6,84,2]
 };
 const enums = {
+    mode:['novel','scene','talk'],follow:['smart','hold','follow'],shortcuts:['typing','always','off'],
     font:['song','sans','kai','local'], align:['justify','left'], title:['classic','simple','start'],
     player:['show','fold','hide'], auto:['off','system','clock'], hand:['left','right'],
     art:['match','plain','original',...looks.map(t=>t.id)], paper:['match',...looks.map(t=>t.id)],
     light:looks.filter(t=>!t.dark).map(t=>t.id), dark:looks.filter(t=>t.dark).map(t=>t.id)
 };
-const bools = ['indent','quote','aside','actors','motion','resume','dockNative','toolFold','readout'];
+const bools = ['indent','quote','aside','actors','motion','resume','dockNative','toolFold','readout',
+    'hints','drafts','selection','cardSafe','avatar','autoFocus','finish','quietMeta','safeTouch'];
 const actualDefault = {
+    mode:'scene',follow:'smart',shortcuts:'typing',hints:true,drafts:true,selection:true,
+    cardSafe:false,avatar:true,autoFocus:false,finish:true,quietMeta:true,safeTouch:true,
     font:'song',quote:true,aside:true,actors:false,grain:100,letter:.027,weight:500,title:'classic',
     align:'justify',art:'match',paper:'match',motion:false,light:'day',dark:'night',auto:'off',
     morning:'07:00',evening:'19:00',player:'show',speed:22,hand:'right',resume:true,readout:true,
@@ -80,19 +84,59 @@ export function preferenceStore(account, compact, warn){
     })):[];
     let profiles=sanitize(read(key,[]));
     const flush=(k,v)=>{if(!write(k,v))warn('浏览器未能保存，本次调整仅在本页有效。')};
-    const set=value=>{layouts[slot()]=normalize(value);flush(scope+'.'+slot(),layouts[slot()])};
-    return {scope,slot,
-        get:()=>layouts[slot()],
-        patch:partial=>set({...layouts[slot()],...partial}),
-        replace:set,
+    // A local role may override visual choices only. Privacy options, tool order,
+    // and input behavior remain per device. Never store the role's literal name.
+    const visual=new Set(['font','quote','aside','actors','grain','letter','weight','title','align','art','paper','motion',
+        'light','dark','auto','morning','evening','player','size','gap','line','margin','width','indent',
+        'avatar','mode','cardSafe','quietMeta','autoFocus','shortcuts']);
+    const subset=value=>Object.fromEntries(Object.entries(value).filter(([k])=>visual.has(k)));
+    let roleKey='',override=null,merged=null,scheme=null;
+    function loadRole(){
+        const c=ctx();
+        const actor=c.groupId!=null&&c.groupId!==''?'g:'+c.groupId:c.characters?.[c.characterId]?.avatar;
+        const next=actor?scope+'.role.'+hash(actor)+'.'+slot():'';
+        if(next===roleKey)return false;
+        roleKey=next;
+        const saved=roleKey&&read(roleKey);
+        override=saved?.layout?subset(normalize(saved.layout,false)):null;
+        scheme=override?look(saved.theme)?.id:null;
+        merged=null;return true;
+    }
+    const get=()=>override?(merged??={...layouts[slot()],...override}):layouts[slot()];
+    const saveRole=()=>{merged=null;flush(roleKey,{theme:scheme,layout:override})};
+    function link(value,theme){
+        if(!roleKey)return;
+        if(value){override=subset(get());scheme=look(theme)?.id;saveRole()}
+        else{
+            if(!forget(roleKey))warn('未能清除角色偏好。');
+            override=scheme=merged=null;
+        }
+    }
+    function set(value){
+        let v=normalize(value);
+        if(override){
+            override=subset(v);saveRole();
+            v={...Object.fromEntries(Object.entries(v).filter(([k])=>!visual.has(k))),...subset(layouts[slot()])};
+        }
+        layouts[slot()]=v;flush(scope+'.'+slot(),v);
+    }
+    // A visual preset must never turn draft retention back on.
+    const apply=v=>set({...v,drafts:get().drafts});
+    const shared=layout=>{const item={...layout};delete item.drafts;return item};
+    return {scope,slot,get,loadRole,link,
+        canLink:()=>Boolean(roleKey),linked:()=>Boolean(override),
+        scheme:()=>override&&scheme,
+        switchScheme(id){if(override&&look(id)){scheme=id;saveRole()}},
+        patch:partial=>set({...get(),...partial}),
+        replace:apply,
         resetType(){
-            const clean={...layouts[slot()]};
+            const clean={...get()};
             for(const k of ['font','size','line','gap','indent','width','margin','align','weight','letter','quote','aside','actors','title'])delete clean[k];
             set(clean);
         },
         list:()=>profiles,
         remember(name,theme){
-            const item={name:name.trim().slice(0,28),layout:{...layouts[slot()]},theme:look(theme)?.id};
+            const item={name:name.trim().slice(0,28),layout:{...get()},theme:look(theme)?.id};
             if(!item.name)throw Error('请填写方案名称。');
             if(profiles.some(e=>e.name===item.name))throw Error('已有同名方案，请换个名称。');
             if(profiles.length>=12)throw Error('最多保存 12 套方案，可先导出旧方案。');
@@ -100,7 +144,7 @@ export function preferenceStore(account, compact, warn){
         },
         remove(i){profiles.splice(i,1);flush(key,profiles)},
         pack(theme){
-            return {type:'jiangting-reading',version:2,theme:look(theme)?.id,layout:layouts[slot()],profiles};
+            return {type:'jiangting-reading',version:2,theme:look(theme)?.id,layout:shared(get()),profiles:profiles.map(v=>({...v,layout:shared(v.layout)}))};
         },
         unpack(payload){
             if(payload?.type!=='jiangting-reading'||payload.version!==2||!payload.layout||Array.isArray(payload.layout)||typeof payload.layout!=='object'||!Object.keys(normalize(payload.layout,false)).length)throw Error('请选择江汀书房导出的排版文件。');
@@ -109,7 +153,7 @@ export function preferenceStore(account, compact, warn){
             for(const item of extra){
                 if(!profiles.some(p=>p.name===item.name)&&profiles.length<12){profiles.push(item);count++}
             }
-            flush(key,profiles);set(payload.layout);
+            flush(key,profiles);apply(payload.layout);
             return {theme:look(payload.theme)?.id,count};
         }
     }

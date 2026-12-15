@@ -90,14 +90,14 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
     }
     function paint(open=false){
         const p=prefs.get(),native=current(),b=measure();
-        const scheme=activeLook(p,new Date(),dark.matches)||override||native.id;
+        const scheme=activeLook(p,new Date(),dark.matches)||prefs.scheme()||override||native.id;
         const paperId=p.paper==='match'?scheme:p.paper,art=p.art==='match'?scheme:p.art;
         const palette=look(paperId),scene=look(art),narrow=compact.matches;
         const standard=!body.classList.contains('movingUI')&&!body.classList.contains('waifuMode');
         const desktop=standard&&!narrow&&innerHeight>=600;
         const side=standard&&innerWidth>=790;
         const panelWidth=clamp(Math.round(innerWidth*.246),332,382);
-        const dock=desktop?clamp(Math.round(innerWidth*.044),57,72):0;
+        const dock=desktop?clamp(Math.round(innerWidth*.041),56,66):0;
         const air=desktop?clamp(Math.round(innerWidth*.0115),10,22):0;
         const right=desktop?dock+air+12:0;
         const panel=side&&open?panelWidth+(desktop?20:12):0;
@@ -136,10 +136,11 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
         set('letter',p.letter+'em');set('line',p.line??b.line);set('gap',(p.gap??b.gap)+'em');
         set('indent',(p.indent??b.indent)?'2em':'0');set('weight',p.weight);set('align',p.align);
         set('song','var(--jt-serif)');set('family',font);
-        const attrs={paper:paperId,art,title:p.title,hand:p.hand,player:p.player};
+        const attrs={paper:paperId,art,title:p.title,hand:p.hand,player:p.player,mode:p.mode,shortcuts:p.shortcuts};
         for(const [k,v] of Object.entries(attrs))if(body.getAttribute('data-jt2-'+k)!==v)body.setAttribute('data-jt2-'+k,v);
         for(const [k,v] of Object.entries({desk:desktop,standard,side:side&&open,dark:palette.dark,
-            actors:p.actors,quote:p.quote,aside:p.aside,fold:p.toolFold,open}))
+            actors:p.actors,quote:p.quote,aside:p.aside,fold:p.toolFold,open,
+            safe:p.cardSafe,'noavatar':!p.avatar,quiet:p.quietMeta}))
             body.classList.toggle('jt2-'+k,v);
         landscape(p.motion&&desktop&&!still.matches&&scene?scene.motion:'');
         previous=scheme;
@@ -156,7 +157,7 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
     function clear(){
         landscape('');color.remove();applied=override=previous=baseKey='';
         for(const k of css)body.style.removeProperty(k);
-        for(const a of ['art','paper','title','player','hand'])body.removeAttribute('data-jt2-'+a);
+        for(const a of ['art','paper','title','player','hand','mode','shortcuts'])body.removeAttribute('data-jt2-'+a);
     }
     return {paint,get:()=>layout,fallback:id=>{override=look(id)?.id||''},clear,
         destroy(){clearInterval(tick);clear();cache.clear()}

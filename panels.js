@@ -37,7 +37,7 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
             }));
             select.dataset.version=source.value;
         }
-        select.value=source.value;
+        select.value=prefs.linked()?look(appearance.get().scheme)?.name:source.value;
     }
     function schemes(){
         if(page()!=='profiles')return;
@@ -74,9 +74,9 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
             const r=hits[i],row=node('div','jt2-index-row'),lost=r.at<0;
             row.dataset.floor=String(r.at);
             const main=node('button','jt2-place');main.type='button';main.dataset.jt='go-'+i;main.disabled=lost;
-            main.title=lost?'原楼层已变动，请编辑重新定位。':r.title;
+            main.title=lost?'原楼层已变动，请编辑重新定位。':r.quote||r.title;
             const idx=node('small','',lost?'失效':'#'+r.at);
-            main.append(idx,node('span','',r.title));
+            main.append(idx,node('span','',r.quote?(r.note?'批注 · ':'摘录 · ')+r.title:r.title));
             row.append(main);
             row.insertAdjacentHTML('beforeend',btn('edit-'+i,r.uid?'修改':'自定章名',icon('edit',16),'jt2-icon')+
                 (r.uid?btn('remove-'+i,'删除',icon('trash',16),'jt2-icon'):''));
@@ -92,7 +92,7 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
         const marks=page()==='marks',s=journal.state(),box=q('#jt2-index');
         if(fresh)rows=marks?journal.resolveList('marks'):journal.titles();
         const query=q('#jt2-query').value.trim().toLocaleLowerCase();
-        hits=rows.filter(r=>!query||r.title.toLocaleLowerCase().includes(query)||'#'+r.at===query||String(r.at)===query);
+        hits=rows.filter(r=>!query||[r.title,r.note,r.quote].some(s=>typeof s==='string'&&s.toLocaleLowerCase().includes(query))||'#'+r.at===query||String(r.at)===query);
         const title=marks?'书签':'章节';
         text('#jt2-count',title+' · '+format(hits.length),panel);
         button('create').disabled=!s.available;
@@ -187,6 +187,11 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
     function controls(){
         if(!page())return;
         renderControls(panel,prefs.get(),appearance.get());nativeChoices();paint(journal.state());
+        const role=button('role');
+        if(role){
+            role.setAttribute('aria-checked',String(prefs.linked()));role.disabled=!prefs.canLink();
+            text('#jt2-role-state',prefs.linked()?'主题与排版已独立，关闭可恢复全局':prefs.canLink()?'当前跟随全局，群聊按群组保存':'打开一个角色或群聊后可用',panel);
+        }
     }
     function open(name){
         if(!enabled())return;
@@ -264,6 +269,7 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
         if(['go','edit','remove'].includes(action)){
             const r=hits[idx];if(!r)return;
             if(action==='go')jump(r.at,{fraction:r.fraction,segment:r.segment,part:r.part,title:r.title});
+            else if(action==='edit'&&r.quote&&r.at>=0)route('note',r);
             else if(action==='edit')editor(r);
             else{
                 const collection=type();
@@ -272,6 +278,11 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
             return;
         }
         switch(k){
+            case 'role':
+                if(prefs.linked())ask('恢复全局外观并清除这张卡的独立排版？',()=>{prefs.link(false);update()});
+                else{prefs.link(true,appearance.get().scheme);update();notify('此后外观调整只应用于当前角色或群聊。')}
+                break;
+            case 'clear-drafts':ask('清除这个浏览器中本账号的所有江汀草稿？当前输入框的文字会保留。',()=>route(k));break;
             case 'resize-sheet':{
                 const half=panel.dataset.sheet==='half';
                 panel.dataset.sheet=half?'full':'half';break;

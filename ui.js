@@ -2,6 +2,14 @@ import { looks } from './palettes.js';
 import { defaults,range,tools,look,clamp } from './state.js';
 
 export const glyphs={
+    hub:'M4 12h.2m7.8 0h.2m7.8 0h.2 M3 12a1 1 0 102 0 1 1 0 10-2 0M11 12a1 1 0 102 0 1 1 0 10-2 0 M19 12a1 1 0 102 0 1 1 0 10-2 0',
+    review:'M3 5v6h6M3.5 10a9 9 0 118.5 11a9 9 0 01-7-3M12 7v5l3 2',
+    compare:'M10 4H4a1 1 0 00-1 1v14a1 1 0 001 1h6zm4 0h6a1 1 0 011 1v14a1 1 0 01-1 1h-6z',
+    quote:'M10 5Q4 7 4 13v5h6v-6H7q0-3 3-4zM20 5q-6 2-6 8v5h6v-6h-3q0-3 3-4z',
+    big:'M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5M8 16l8-8M10 8h6v6',
+    copy:'M9 8h11v13H9zM5 16H3V3h11v2',
+    lock:'M5 10h14v11H5zM8 10V7a4 4 0 018 0v3M12 14v3',
+    reply:'M10 5l-7 6 7 6v-4q8-1 11 6 0-11-11-11z',
     brand:'M3 17Q7 12 11 15T21 14 M4 21Q8 17 12 19T21 18 M2 12L8 5L12 10L16 7L22 13 M17 3h.01',
     shelf:'M3 5h4v15H3z M9 3h4v17H9z M15 6l4-1 3 14-4 1z',
     toc:'M8 5h13M8 12h13M8 19h13 M3 5h.3M3 12h.3M3 19h.3',
@@ -41,6 +49,7 @@ export const glyphs={
     star:'M12 3l2.8 5.7 6.2.9-4.5 4.3 1.1 6.1-5.6-2.9L6.4 20l1.1-6.1L3 9.6l6.2-.9z'
 };
 export const titles={toc:'目录',marks:'书签',reading:'阅读',night:'夜间',day:'日间',focus:'沉浸',exit:'退出',top:'开篇',bottom:'最新',bar:'酒馆',shelf:'书架',auto:'滚读',pause:'暂停',options:'偏好',art:'纸笺',hub:'更多',tools:'工具栏',profiles:'我的方案'};
+Object.assign(titles,{review:'回看',compare:'对照',rp:'入戏'});
 export const icon=(name,size=20)=>'<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.76" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+glyphs[name]+'"/></svg>';
 export const btn=(id,label,inside,cl='',attrs='')=>'<button type="button" class="'+cl+'" data-jt="'+id+'" title="'+label+'" aria-label="'+label+'" '+attrs+'>'+inside+'</button>';
 export const tool=(name,badge=name,custom='')=>btn(name,custom||titles[badge],icon(badge,21)+'<span>'+(custom||titles[badge])+'</span>','jt2-tool');
@@ -72,7 +81,23 @@ const themeDeck=()=>'<div class="jt2-looks">'+looks.map(p=>btn('look-'+p.id,p.ti
     'jt2-look '+(p.dark?'is-evening':''),'data-look="'+p.id+'"')).join('')+'</div>';
 const fontList=segment('font',[['song','宋体'],['sans','黑体'],['kai','楷体'],['local','本地']],'正文字体');
 const lookOptions=looks.map(t=>[t.id,t.title]);
+const modeSwitch=segment('mode',[['novel','小说'],['scene','剧情'],['talk','对话']],'消息排版');
 const pages={
+ rp:sub('消息样式')+modeSwitch+
+    '<div class="jt2-pref"><div>单独记住这张卡<small id="jt2-role-state"></small></div>'+btn('role','单独记住这张卡','<span></span>','jt2-toggle','role="switch"')+'</div>'+
+    toggle('avatar','显示我的头像')+toggle('quietMeta','淡化时间与操作')+
+    toggle('autoFocus','进入聊天时自动沉浸')+toggle('cardSafe','卡片兼容','自带界面的楼层沿用基础排版')+
+    sub('回复与回看')+
+    choose('follow','生成时滚动',[['smart','上翻就停'],['hold','固定位置'],['follow','跟随末尾']])+
+    toggle('finish','回复完成提示','显示字数、用时和从头阅读入口')+
+    toggle('selection','选中文字时显示工具')+
+    toggle('safeTouch','防止误切回复','保护输入栏、选区与旧楼层的横滑操作')+
+    sub('输入辅助')+
+    choose('shortcuts','书写工具',[['typing','输入时显示'],['always','常驻'],['off','隐藏']])+
+    toggle('hints','输入时提示上句对白')+
+    toggle('drafts','本机草稿','按聊天保存，关闭后停止读写')+
+    btn('custom-write','设置书写工具',icon('write',17)+'符号、常用语与快捷回复'+icon('right',17),'jt2-navigate')+
+    setBtn('clear-drafts','清除本账号的本机草稿','trash'),
  reading:sub('主题','<label class="jt2-native">全部主题 '+icon('down',14)+'<select id="jt2-themes" aria-label="全部酒馆主题"></select></label>')+themeDeck()+
     sub('正文字体',setBtn('import-font','导入字体','load'))+fontList+
     '<div class="jt2-fontnote" hidden><small></small>'+setBtn('forget-font','移除','close')+'</div>'+
@@ -101,7 +126,7 @@ const pages={
     sub('个性化')+
     btn('tools','定制工具栏',icon('settings',17)+'定制工具栏'+icon('right',17),'jt2-navigate')+
     btn('profiles','保存与分享方案',icon('stack',17)+'保存与分享方案'+icon('right',17),'jt2-navigate')+
-    '<div class="jt2-note">江汀书房　2.0<small>书签与排版留在此浏览器。手机与电脑可分别设置。</small></div>',
+    '<div class="jt2-note">江汀书房　2.1 · 入戏<small>书签、摘录和排版留在此浏览器。手机与电脑可分别设置。</small></div>',
  tools:'<p class="jt2-help">用箭头排序，勾选要常驻的工具。阅读和酒馆入口始终保留。</p><div id="jt2-order"></div>'+
     toggle('dockNative','桌面默认显示酒馆工具')+
     setBtn('reset-tools','恢复工具栏','reset'),
@@ -121,7 +146,8 @@ const pages={
     '<label>#<input id="jt2-item-id" type="number" inputmode="numeric" min="0" aria-label="楼层号"></label></div>'+
     '<div class="jt2-end">'+btn('editor-cancel','取消','取消','jt2-link')+btn('editor-save','保存','保存','jt2-filled')+'</div></div>'+
     '<div id="jt2-index"></div>',
- hub:'<div id="jt2-mobile-grid"></div>'+sub('阅读节奏')+slider('speed','滚速')+choose('player','沉浸时的发言',[['show','显示'],['fold','折叠'],['hide','隐藏']])+
+ hub:'<div id="jt2-mobile-grid"></div>'+sub('消息样式',setBtn('rp','入戏设置','settings'))+modeSwitch+
+    sub('阅读节奏')+slider('speed','滚速')+choose('player','沉浸时的发言',[['show','显示'],['fold','折叠'],['hide','隐藏']])+
     toggle('readout','阅读进度栏')+choose('hand','手机操作侧',[['left','左手'],['right','右手']])
 };
 export function buildPanel(){
@@ -136,8 +162,9 @@ export function buildPanel(){
     return panel;
 }
 const paneLabel={reading:'阅读设置',art:'阅读设置',options:'阅读设置',hub:'书房',toc:'剧情目录',marks:'我的书签',profiles:'我的方案',tools:'定制工具栏'};
+paneLabel.rp='阅读设置';
 export function showPage(panel,name){
-    const entries=['toc','marks'].includes(name), settings=['reading','art','options'].includes(name);
+    const entries=['toc','marks'].includes(name), settings=['reading','art','rp','options'].includes(name);
     const back=['tools','profiles'].includes(name);
     panel.dataset.page=name;
     const changes=panel.querySelector('.jt2-content');
@@ -145,7 +172,7 @@ export function showPage(panel,name){
     panel.querySelector('header h2').innerHTML=(back?btn('options','返回偏好',icon('left',19),'jt2-icon'):'<i></i>')+paneLabel[name];
     panel.querySelector('[data-jt="reset"]').hidden=name!=='reading';
     const tabs=panel.querySelector('.jt2-tabs');
-    const names=settings?['reading','art','options']:entries?['toc','marks']:[];
+    const names=settings?['reading','art','rp','options']:entries?['toc','marks']:[];
     tabs.hidden=!names.length;
     tabs.innerHTML=names.map(k=>btn(k,titles[k],k==='reading'?'排版':k==='art'?'外观':titles[k],'','aria-pressed="'+(name===k)+'"')).join('');
     panel.querySelector('#jt2-mobile-nav').innerHTML=['toc','marks','reading','shelf','hub'].map(k=>btn(k,titles[k],icon(k==='hub'?'settings':k,18)+titles[k],'','aria-pressed="'+((settings||back)?k==='reading':name===k)+'"')).join('');
@@ -192,6 +219,7 @@ export function renderControls(panel,p,{art,paper,scheme,base,font,narrow,visibl
         for(const input of all('[data-time]'))if(document.activeElement!==input)input.value=p[input.dataset.time];
     }
     if(page==='tools')showOrder(q('#jt2-order'),p);
+    for(const b of all('[data-seg=mode]'))b.setAttribute('aria-pressed',String(b.dataset.choice===p.mode));
     for(const select of all('[data-select]'))select.value=p[select.dataset.select];
     for(const toggle of all('[data-toggle]'))toggle.setAttribute('aria-checked',String(Boolean(p[toggle.dataset.toggle]??base[toggle.dataset.toggle])));
     for(const el of all('[data-range]')){

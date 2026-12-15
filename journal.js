@@ -23,6 +23,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,showPlayer
     let tick=0,indexJob=0,recordJob=0,autoId=0,progressJob=0,arrival=0,saveJob=0;
     let busy=false,dirty=false,destroyed=false,canRecord=false,touched=0,time=performance.now(),idle=time;
     let epoch=0,jumpToken=0,blocked=false,scrollTarget=0,previousTime=0;
+    let lastProgress=0,lastCheck=0,lastRecord=0,originalShift='',smooth=false;
     const item=id=>chat.querySelector(':scope > .mes[mesid="'+Number(id)+'"]');
     const available=()=>Boolean(enabled()&&key&&ctx().chat?.length);
     const getKey=()=>bookKey(prefs.scope,ctx());
@@ -48,7 +49,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,showPlayer
         const overrides=new Set(custom.filter(r=>r.at>=0).map(r=>r.at));
         return [...headings.filter(r=>!overrides.has(r.id)).map(r=>({...r,at:r.id})),...custom].sort((a,b)=>(a.at<0?Infinity:a.at)-(b.at<0?Infinity:b.at)||(a.part||0)-(b.part||0));
     }
-    function edit(type,title,uid=null,requested=position.id){
+    function edit(type,title,uid=null,requested=position.id,extra=null){
         if(!available()||key!==getKey())throw Error('打开一段聊天后就能保存。');
         const data=ctx().chat,idx=Number(requested);
         if(!Number.isInteger(idx)||!data[idx])throw Error('请输入 0 至 '+(data.length-1)+' 之间的楼层号。');
@@ -62,6 +63,12 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,showPlayer
         const ref=prev&&locate(data,prev)===idx?prev:type==='marks'&&isHere?here:null;
         const record={uid:prev?.uid||hash(Date.now()+'-'+Math.random()),id:idx,title:label,stamp:stamp(data[idx]),
             fraction:ref?.fraction||0,segment:ref?.segment};
+        if(type==='marks'&&(extra?.quote||prev?.quote)){
+            const copy=extra||prev;
+            record.quote=String(copy.quote).slice(0,4000);record.note=String(copy.note||'').slice(0,1200);
+            if(extra?.segment)record.segment=extra.segment;
+            if(Number.isFinite(extra?.fraction))record.fraction=limit(extra.fraction);
+        }
         const old=list.slice();
         if(prev)list.splice(list.indexOf(prev),1,record);else list.push(record);
         if(!flush(true)){book[type]=old;throw Error('这次保存没有成功。')}
@@ -102,6 +109,12 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,showPlayer
     // Find the first readable floor without forcing layout for every message.
     const sections='.mes_text > :is(h1,h2,h3,h4,p,blockquote,ul,ol):not([class],[style])';
     const signature=el=>hash(el.tagName+'#'+el.textContent.trim().slice(0,80));
+    function selectedAt(message,el){
+        const p=el.closest(sections),r=message.getBoundingClientRect();
+        if(!p||!message.contains(p))return {fraction:0};
+        const i=Array.prototype.indexOf.call(p.parentElement.children,p);
+        return {fraction:limit((p.getBoundingClientRect().top-r.top)/Math.max(1,r.height)),segment:{i,key:signature(p),offset:0}};
+    }
     function segmentAt(message,y){
         const text=message.querySelector(':scope > .mes_block > .mes_text');
         if(!text||!text.children.length)return;
@@ -175,23 +188,50 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,showPlayer
         }
     }
     function queueProgress(){
-        if(!progressJob)progressJob=requestAnimationFrame(()=>{progressJob=0;progress()});
+        if(autoId||progressJob)return;
+        progressJob=requestAnimationFrame(()=>{progressJob=0;if(!autoId)progress()});
     }
     function pause(){
-        if(autoId){cancelAnimationFrame(autoId);autoId=0;paint(state())}
+        if(!autoId)return;
+        cancelAnimationFrame(autoId);autoId=0;
+        if(smooth)chat.style.translate=originalShift;
+        chat.classList.remove('jt2-rolling');
+        if(enabled()&&!destroyed)progress();
     }
     function auto(){
         if(autoId){pause();return false}
         if(!available()){notify('先打开一段聊天。');return false}
         if(generating()||busy){notify('请等待当前回复或跳转完成。');return false}
         if(chat.scrollTop+chat.clientHeight>=chat.scrollHeight-2){notify('已到末尾。');return false}
-        previousTime=0;scrollTarget=chat.scrollTop;
+        previousTime=lastProgress=lastCheck=0;scrollTarget=chat.scrollTop;lastRecord=performance.now();
+        originalShift=chat.style.translate;
+        smooth='translate' in chat.style&&getComputedStyle(chat).translate==='none';
+        if(smooth)chat.classList.add('jt2-rolling');
+        // Native scrollTop is rounded by the browser. Compensate only the measured
+        // fractional remainder, keeping DOM positions, selection and scroll events native.
+        let lastTop=scrollTarget,limit=chat.scrollHeight-chat.clientHeight;
         const move=t=>{
-            if(!enabled()||document.hidden||generating()||busy||destroyed||key!==getKey()||document.querySelector('dialog[open]')){pause();return}
-            if(previousTime)scrollTarget+=Math.min(85,t-previousTime)*prefs.get().speed/1000;
+            if(!enabled()||document.hidden||busy||destroyed){pause();return}
+            if(t-lastCheck>=220||!lastCheck){
+                lastCheck=t;
+                if(generating()||key!==getKey()||document.querySelector('dialog[open]')){pause();return}
+                limit=chat.scrollHeight-chat.clientHeight;
+            }
+            const now=chat.scrollTop;
+            if(Math.abs(now-lastTop)>1)scrollTarget=now;
+            if(previousTime)scrollTarget+=Math.min(44,Math.max(0,t-previousTime))*prefs.get().speed/1000;
             previousTime=t;
-            chat.scrollTop=scrollTarget;
-            if(chat.scrollTop+chat.clientHeight>=chat.scrollHeight-2){pause();progress();return}
+            if(scrollTarget>=limit-.1){
+                limit=chat.scrollHeight-chat.clientHeight;
+                if(scrollTarget>=limit-.1){chat.scrollTop=limit;pause();return}
+            }
+            if(t-lastProgress>=140){
+                lastProgress=t;progress(false);
+                if(t-lastRecord>10000){lastRecord=t;record()}
+            }
+            if(Math.abs(scrollTarget-now)>=.5){chat.scrollTop=scrollTarget;lastTop=chat.scrollTop}
+            else lastTop=now;
+            if(smooth)chat.style.translate='0 '+(lastTop-scrollTarget).toFixed(4)+'px';
             autoId=requestAnimationFrame(move);
         };
         autoId=requestAnimationFrame(move);paint(state());return true;
@@ -234,6 +274,9 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,showPlayer
             const target=item(id);
             if(!target){notify('没有找到该楼层。');return false}
             if(target.getAttribute('is_user')==='true')showPlayer(target);
+            // The host adjusts scrollTop in ResizeObserver if the composer or the
+            // status strip just changed height. Let it finish before positioning.
+            await frame();if(!current())return false;
             await frame();if(!current())return false;
             const scroll=()=>{
                 const part=options.part;
@@ -310,7 +353,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,showPlayer
     for(const name of ['MESSAGE_SENT','MESSAGE_RECEIVED','MESSAGE_DELETED','MESSAGE_UPDATED','MESSAGE_EDITED','MESSAGE_SWIPED','MESSAGE_SWIPE_DELETED','GENERATION_ENDED','GENERATION_STOPPED','USER_MESSAGE_RENDERED','CHARACTER_MESSAGE_RENDERED'])on(name,event);
     on('CHAT_CHANGED',start);
     on('MORE_MESSAGES_LOADED',queueProgress);
-    on('GENERATION_STARTED',()=>{pause();restore=null});
+    on('GENERATION_STARTED',(type,options,dry)=>{if(!dry&&type!=='quiet'){pause();restore=null}});
     on('CHAT_RENAMED',dataEvent=>{
         const before=dataEvent?.oldFileName?.replace(/\.jsonl$/i,''),after=dataEvent?.newFileName?.replace(/\.jsonl$/i,'');
         if(typeof before!=='string'||typeof after!=='string')return;
@@ -334,6 +377,8 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,showPlayer
     listen(document,'keydown',e=>{if(enabled()){idle=performance.now();if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.key))interrupt()}});
     listen(document,'pointerdown',()=>{idle=performance.now()},{passive:true});
     listen(window,'resize',queueProgress);
+    listen(document,'focusin',e=>{if(autoId&&e.target.closest('textarea,[contenteditable=true]'))pause()});
+    listen(document,'toggle',e=>{if(autoId&&e.target.matches?.('dialog[open]'))pause()},{capture:true});
     listen(document,'visibilitychange',()=>{time=idle=performance.now();if(document.hidden){pause();record();flush()}});
     listen(window,'pagehide',()=>{pause();record();flush()});
     tick=setInterval(()=>{
@@ -343,7 +388,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,showPlayer
         if(Math.floor(book.seconds)%15===0)flush();
         paint(state());
     },1000);
-    return {state,edit,remove,resolveList,titles,progress,anchor,settle,start,leave,auto,pause,jump,index,ignoreRestore,flush,record,
+    return {state,edit,remove,resolveList,titles,progress,anchor,selectedAt,settle,start,leave,auto,pause,jump,index,ignoreRestore,flush,record,
        destroy(){record();destroyed=true;clearInterval(tick);leave()}
     }
 }

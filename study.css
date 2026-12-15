@@ -912,3 +912,371 @@ body.jt2-active.jt2-keyboard #jt2-shelf[open] { top:var(--jt2-visual-top); botto
 }
 
 
+
+/* 江汀书房 2.1 · 入戏 — Keep the paper still, leave controls at the edge. */
+body.jt2-active.jt2-desk:not(.jt2-native) #jt2-dock {
+    --rim:color-mix(in srgb,var(--jt-bronze) 26%,transparent);
+    gap:2px;padding:6px 4px;align-items:center;
+    border-radius:19px;
+    background:var(--jt-paper),color-mix(in srgb,var(--jt-rail) 96%,transparent);
+    border:1px solid var(--rim);box-shadow:0 6px 26px var(--jt-shadow),inset 0 1px #fff3;
+    transition:opacity .24s,box-shadow .24s;
+}
+body.jt2-active.jt2-desk #jt2-dock>.jt2-tool {
+    width:100%;min-width:0;border:0;box-shadow:none;background:transparent;gap:5px;
+    border-radius:12px;flex:0 1 clamp(51px,7.25dvh,69px);min-height:35px;
+}
+body.jt2-active.jt2-desk #jt2-dock>.jt2-tool span {font-size:12px;letter-spacing:.09em}
+body.jt2-active.jt2-desk #jt2-dock>.jt2-tool:is(:hover,:focus-visible,[aria-pressed=true]){
+    color:var(--jt-accent);background:var(--jt2-focus);
+}
+body.jt2-active.jt2-desk #jt2-dock>.jt2-tool[aria-pressed=true]::before {left:-5px;top:30%;bottom:30%}
+body.jt2-active #jt2-dock>i {width:70%;min-height:1px;flex:0 1 1px;margin:3px auto;background:var(--rim)}
+@media (hover:hover) and (pointer:fine) {
+    body.jt2-active.jt2-desk:not(.jt2-open,.jt2-focus) #jt2-dock:not(:hover,:focus-within){opacity:.83}
+    body.jt2-active.jt2-quiet #chat>.mes[is_system=false]:not(:hover,:focus-within,.jt2-actions,.selected,.last_mes)>.mes_block>.ch_name .mes_buttons {opacity:.18}
+    body.jt2-active.jt2-quiet #chat>.mes[is_system=false]:not(:hover,:focus-within,.jt2-actions,.selected)>.mes_block>.ch_name .timestamp {opacity:.5}
+    body.jt2-active.jt2-quiet #chat>.mes[is_system=false]:not(:hover,:focus-within,.jt2-actions,.selected)>.mesAvatarWrapper>:is(.tokenCounterDisplay,.mes_timer,.mesIDDisplay){opacity:.5}
+}
+body.jt2-active:not(.jt2-focus) #chat>.mes[is_system=false]:not(.smallSysMes)>.mesAvatarWrapper>.avatar {
+    outline-color:color-mix(in srgb,var(--actor,var(--jt-bronze)) 58%,transparent);
+    box-shadow:0 0 0 2px var(--jt-page),0 2px 7px var(--jt-shade);
+}
+body.jt2-active #chat>.mes[is_system=false]>.mes_block>.ch_name :is(.timestamp,.mes_buttons){transition:opacity .16s}
+body.jt2-active #chat>.mes[is_system=false]>.mes_block>.ch_name .timestamp {font-size:11.5px;letter-spacing:.015em}
+body.jt2-active #chat>.mes[is_system=false]>.mes_block>.ch_name .name_text {letter-spacing:.07em;font-weight:650}
+body.jt2-active.jt2-noavatar #sheld #chat>.mes[is_user=true] {--jt-reserve:0px}
+body.jt2-active.jt2-noavatar #sheld #chat>.mes[is_user=true]>.mesAvatarWrapper>.avatar {display:none}
+body.jt2-active:not(.jt2-focus) #chat>.mes[is_user=false][is_system=false]+.mes[is_user=false][is_system=false]{
+    background:linear-gradient(90deg,transparent,var(--jt-line) 24% 76%,transparent) center top/82% 1px no-repeat;
+}
+body.jt2-active:not(.jt2-focus)[data-jt2-mode=scene] #sheld #chat>.mes:not(.smallSysMes,.selected)[is_user=true][is_system=false]{
+    background:linear-gradient(94deg,transparent,color-mix(in srgb,var(--jt-note) 78%,transparent) 14% 86%,transparent);
+    border-block:1px solid color-mix(in srgb,var(--jt-line) 36%,transparent);
+}
+body.jt2-active:not(.jt2-focus)[data-jt2-mode=scene] #sheld #chat>.mes[is_user=true][is_system=false]>.mes_block>.mes_text{
+    border-color:var(--jt-bronze);padding-inline-start:.95em;
+}
+body.jt2-active #chat>.mes.jt2-actions>.mes_block>.ch_name .mes_buttons {opacity:1;color:var(--jt-accent)}
+body.jt2-active #chat>.mes.jt2-actions>.mes_block>.ch_name .mes_button {background:var(--jt2-soft);color:var(--jt-accent)}
+/* Continuous reading keeps names and the host's editing controls reachable. */
+body.jt2-active:not(.jt2-focus)[data-jt2-mode=novel] #sheld #chat>.mes[is_system=false]:not(.selected,.smallSysMes) {
+    --jt-top:7px;--jt-reserve:0px;--jt-head:30px;min-height:0;padding-block:6px 0;background:none;
+}
+body.jt2-active:not(.jt2-focus)[data-jt2-mode=novel] #sheld #chat>.mes[is_system=false]>.mesAvatarWrapper>.avatar,
+body.jt2-active:not(.jt2-focus)[data-jt2-mode=novel] #sheld #chat>.mes[is_system=false]::before {display:none}
+body.jt2-active:not(.jt2-focus)[data-jt2-mode=novel] #chat>.mes[is_system=false] .ch_name .name_text {font:600 13px/1.5 var(--jt-sans);color:var(--actor,var(--jt-sub))}
+body.jt2-active:not(.jt2-focus)[data-jt2-mode=novel] #chat>.mes[is_system=false]:not(:hover,:focus-within,.jt2-actions) :is(.timestamp,.mes_timer,.tokenCounterDisplay,.mesIDDisplay) {opacity:0}
+body.jt2-active:not(.jt2-focus)[data-jt2-mode=novel] #sheld #chat>.mes[is_user=true][is_system=false]>.mes_block>.mes_text {background:var(--jt2-soft);padding:.5em 1em;border-radius:0 8px 8px 0}
+body.jt2-active:not(.jt2-focus)[data-jt2-mode=novel] #sheld #chat>.mes[is_user=false][is_system=false]>.mes_block>.mes_text {padding-block:.3em}
+/* Short-turn conversations, with the line length constrained on wide screens. */
+body.jt2-active:not(.jt2-focus)[data-jt2-mode=talk] #sheld #chat>.mes[is_system=false]:not(.smallSysMes,.selected) {
+    --jt-top:12px;--jt-gap:.44em;--jt-head:34px;--jt-face:28px;--jt-indent:0;
+    padding-block:12px 5px;background:transparent;
+}
+body.jt2-active:not(.jt2-focus)[data-jt2-mode=talk] #sheld #chat>.mes[is_system=false]:not(.smallSysMes,.selected)::before{display:none}
+body.jt2-active:not(.jt2-focus)[data-jt2-mode=talk] #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text:not(:has(iframe,canvas,video,table,details,pre,div[style],div[class])) {
+    width:fit-content;max-width:94%;margin:7px 0 1px;min-height:0;line-height:clamp(1.45,var(--jt2-line),1.86);
+    padding:.56em .96em;border:1px solid var(--jt2-edge);border-radius:3px 15px 15px 15px;
+    background:color-mix(in srgb,var(--jt-field) 84%,transparent);
+    box-shadow:0 2px 5px var(--jt-shade);overflow-wrap:anywhere;
+}
+body.jt2-active:not(.jt2-focus)[data-jt2-mode=talk] #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text>p:not([class],[style]){text-indent:0;text-align:start}
+body.jt2-active:not(.jt2-focus)[data-jt2-mode=talk] #sheld #chat>.mes[is_system=false][is_user=true]>.mes_block>.mes_text:not(:has(iframe,canvas,video,table,details,pre,div[style],div[class])) {
+    margin-inline:auto 0;background:color-mix(in srgb,var(--jt-note) 93%,var(--jt-accent));
+    border-radius:15px 3px 15px 15px;border-color:color-mix(in srgb,var(--jt-bronze) 28%,transparent);
+}
+body.jt2-active:not(.jt2-focus)[data-jt2-mode=talk] #sheld #chat>.mes[is_system=false][is_user=true]>.mes_block>.ch_name{
+    padding:0 var(--jt-reserve) 0 0;flex-direction:row-reverse;
+}
+body.jt2-active:not(.jt2-focus)[data-jt2-mode=talk] #sheld #chat>.mes[is_user=true]>.mesAvatarWrapper>.avatar {left:auto;right:var(--jt-margin)}
+body.jt2-active:not(.jt2-focus)[data-jt2-mode=talk] #chat>.mes[is_user=true]>.mes_block>.ch_name>.flex-container:first-child {justify-content:flex-end}
+body.jt2-active:not(.jt2-focus)[data-jt2-mode=talk] #chat>.mes[is_user=true]>.mes_block>.ch_name .mes_buttons {margin-inline:0 auto}
+body.jt2-active.jt2-safe #sheld #chat>.mes[is_system=false]:has(.mes_text :is(iframe,canvas,div[class],div[style]))>.mes_block>.mes_text {
+    text-indent:0;letter-spacing:normal;line-height:normal;font:400 var(--mainFontSize)/1.5 var(--jt-sans);
+    padding:0;border:none;background:transparent;max-width:100%;width:100%;
+}
+body.jt2-active.jt2-safe #sheld #chat>.mes[is_system=false]:has(.mes_text :is(iframe,canvas,div[class],div[style]))>.mes_block>.mes_text>p:not([class],[style]){
+    text-indent:0;text-align:start;letter-spacing:normal;
+}
+@media (pointer:coarse){
+    body.jt2-active.jt2-quiet #chat>.mes[is_system=false]:not(:focus-within,.jt2-actions,.selected,.last_mes)>.mes_block>.ch_name .mes_buttons {opacity:.58}
+    body.jt2-active #chat>.mes>.mes_block>.ch_name .mes_button {min-width:36px;min-height:36px}
+}
+@media (max-width:600px){
+    body.jt2-active:not(.jt2-focus)[data-jt2-mode=talk] #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text:not(:has(iframe,canvas,video,table,details,pre,div[style],div[class])) {max-width:100%;padding:.55em .78em}
+    body.jt2-active #chat>.mes[is_system=false]>.mes_block>.ch_name .timestamp {font-size:10.5px}
+}
+@media (prefers-reduced-motion:reduce){
+    body.jt2-active :is(#jt2-dock,.jt2-ui button,#jt2-panel,#chat>.mes .ch_name .mes_buttons) {transition:none!important;animation:none!important}
+}
+
+body.jt2-active #jt2-pop[open]{
+    position:fixed;inset:0;display:flex;flex-direction:column;gap:0;
+    padding:0;margin:auto;min-width:0;width:min(502px,calc(100dvw - 26px));
+    height:fit-content;max-width:calc(100dvw - 16px);max-height:calc(100dvh - 36px);
+    background:var(--jt-paper),var(--jt-panel);border:1px solid var(--jt-line);border-radius:18px;
+    box-shadow:0 18px 62px #1113,0 6px 15px var(--jt-shadow);overflow:hidden;
+    color:var(--jt-ink);font-family:var(--jt-sans);text-align:left;
+}
+body.jt2-active #jt2-pop::backdrop{background:#0c111763}
+#jt2-pop>header,#jt2-pop>footer {display:flex;align-items:center;gap:10px;flex:none;padding:13px 18px 12px 23px;border-bottom:1px solid var(--jt-line)}
+#jt2-pop>header h2 {font:650 21px/1.4 var(--jt2-song);letter-spacing:.06em;margin:0 auto 0 0;color:var(--jt-ink)}
+#jt2-pop>header h2::before {content:'';display:inline-block;width:4px;height:17px;vertical-align:-1px;margin-right:10px;border-radius:4px;background:var(--jt-seal)}
+#jt2-pop>section {display:block;flex:1 1 auto;min-width:0;min-height:0;padding:18px 22px 20px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#jt2-pop>footer{justify-content:flex-end;border-top:1px solid var(--jt-line);border-bottom:none;background:var(--jt2-soft)}
+#jt2-pop>footer small {margin-right:auto}
+#jt2-pop>section h3{font:600 14px/1.5 var(--jt-sans);margin:18px 0 6px;color:var(--jt-ink)}
+#jt2-pop>section h3:first-child {margin-top:0}
+#jt2-pop>section p{margin:0 0 10px}
+#jt2-pop>section blockquote {font:500 16px/1.9 var(--jt2-family);padding:8px 15px;margin:12px 0;background:var(--jt2-soft);border-left:2px solid var(--jt-bronze);overflow-wrap:anywhere;white-space:pre-wrap;max-height:28dvh;overflow:auto}
+body.jt2-active #jt2-pop :is(textarea,input,select){
+    display:block;min-width:0;width:100%;min-height:37px;box-sizing:border-box;box-shadow:none;
+    font:400 14px/1.5 var(--jt-sans);padding:8px 10px;margin:0;color:var(--jt-ink);
+    border:1px solid var(--jt-line);border-radius:8px;background:var(--jt-field);
+}
+body.jt2-active #jt2-pop textarea {height:116px;resize:vertical;line-height:1.8;max-height:45dvh}
+body.jt2-active #jt2-pop .jt2-pick select {appearance:auto;cursor:pointer}
+body.jt2-active #jt2-pop .jt2-pick select option {background:var(--jt-field);color:var(--jt-ink)}
+#jt2-pop .jt2-symbols{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:7px}
+body.jt2-active #jt2-pop button.jt2-saying{
+    display:flex;width:100%;min-height:41px;white-space:pre-wrap;padding:8px 10px;overflow-wrap:anywhere;
+    text-align:start;justify-content:flex-start;border-radius:6px;line-height:1.7;border-bottom:1px solid var(--jt-line);
+}
+#jt2-pop .jt2-pinlist,#jt2-pop .jt2-large-pairs{display:flex;flex-wrap:wrap;gap:7px}
+body.jt2-active #jt2-pop .jt2-chipbtn{color:var(--jt-sub);padding:5px 10px;min-height:36px;border:1px solid var(--jt-line);overflow-wrap:anywhere;white-space:normal}
+body.jt2-active #jt2-pop .jt2-chipbtn[aria-pressed=true]{color:var(--jt-accent);background:var(--jt2-focus);border-color:var(--jt-bronze)}
+body.jt2-active #jt2-pop[open][data-name=large]{width:min(800px,95dvw);height:min(800px,87dvh)}
+body.jt2-active #jt2-pop[data-name=large]>section {display:flex;flex-direction:column;gap:9px;padding-top:6px}
+body.jt2-active #jt2-pop[data-name=large] textarea{max-height:none;min-height:90px;flex:1 1 auto;resize:none;font:500 clamp(16px,var(--jt2-size),22px)/1.85 var(--jt2-family);padding:14px 18px}
+body.jt2-active #jt2-pop[open][data-name=compare]{width:min(1060px,95dvw);height:min(760px,84dvh)}
+body.jt2-active #jt2-pop[data-name=compare]>section {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:15px}
+#jt2-pop .jt2-version {display:flex;flex-direction:column;min-width:0;min-height:0;border:1px solid var(--jt2-edge);border-radius:12px;background:color-mix(in srgb,var(--jt-field) 65%,transparent)}
+#jt2-pop .jt2-pick {display:flex;gap:8px;justify-content:space-between;align-items:center;padding:10px 14px;flex:none}
+#jt2-pop .jt2-version-text {padding:16px 20px;border-block:1px solid var(--jt-line);font:500 clamp(16px,var(--jt2-size),21px)/1.9 var(--jt2-family);overflow-wrap:anywhere;white-space:pre-wrap;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;user-select:text}
+body.jt2-active #jt2-pop .jt2-star[aria-pressed=true] svg{color:var(--jt-accent);fill:currentColor}
+body.jt2-active #jt2-excerpt{
+    position:fixed;z-index:4008;display:flex;justify-content:center;align-items:stretch;gap:3px;
+    max-width:calc(100vw - 16px);padding:5px;border-radius:12px;border:1px solid var(--jt-line);
+    box-shadow:0 6px 21px var(--jt-shadow),0 1px 5px var(--jt-shade);
+    background:var(--jt-paper),var(--jt-panel);
+}
+body.jt2-active #jt2-excerpt button{font-size:13px;padding:6px 10px;min-height:34px;gap:5px}
+body.jt2-active #jt2-excerpt button[data-jt=quote]{background:var(--jt2-focus);color:var(--jt-accent)}
+@media(max-width:740px) {
+    body.jt2-active #jt2-pop[open] {max-height:calc(100dvh - env(safe-area-inset-top,0px) - 18px);width:calc(100dvw - 18px)}
+    #jt2-pop>header,#jt2-pop>footer {padding:9px 13px 9px 16px}
+    #jt2-pop>section{padding:12px 14px 14px}
+    body.jt2-active #jt2-pop :is(input,textarea,select) {font-size:16px}
+    body.jt2-active #jt2-pop[open][data-name=compare]{width:calc(100vw - 12px);height:92dvh}
+    body.jt2-active #jt2-pop[data-name=compare]>section {grid-template-columns:1fr;grid-template-rows:repeat(2,minmax(0,1fr));gap:9px;padding:10px}
+    #jt2-pop .jt2-version-text{font-size:16px;line-height:1.72;padding:10px 12px}
+    #jt2-pop .jt2-pick{padding:5px 9px}
+    body.jt2-active #jt2-pop .jt2-pick select{padding:3px 7px;min-height:34px}
+    body.jt2-active #jt2-pop>footer button{font-size:13px}
+    body.jt2-active #jt2-excerpt button {font-size:13px;padding:6px 8px;min-height:38px}
+}
+@media(max-height:545px) {
+    body.jt2-active #jt2-pop[open][data-name=compare]{height:95dvh;max-height:95dvh}
+    body.jt2-active #jt2-pop[data-name=compare]>section{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:8px;padding:7px}
+    #jt2-pop .jt2-pick{padding:4px 7px}
+    #jt2-pop>header,#jt2-pop>footer{padding:4px 12px}
+    #jt2-pop>header h2{font-size:17px}
+}
+body.jt2-active.jt2-keyboard #jt2-pop[open][data-name]{
+    top:calc(var(--jt2-visual-top) + 4px);height:calc(var(--jt2-visual-height) - 8px);
+    max-height:calc(var(--jt2-visual-height) - 8px);bottom:auto;margin-block:0;
+}
+
+/* The writing strip is a sibling of the host's row. No extra actions are injected into the native send group. */
+body.jt2-active #send_form #jt2-composer {
+    flex:0 0 auto;width:100%;min-width:0;
+    border-bottom:1px solid var(--jt2-edge);
+    margin:0 0 3px;padding:0 4px 4px;
+    color:var(--jt-sub);
+}
+body.jt2-active[data-jt2-shortcuts=off] #jt2-composer,
+body.jt2-active[data-jt2-shortcuts=typing] #send_form #jt2-composer:not(.jt2-writing),
+body.jt2-active.jt2-working #send_form #jt2-composer {display:none}
+body.jt2-active #send_form #jt2-composer :is(.jt2-penrow,.jt2-pairs,.jt2-penops,.jt2-cue){
+    display:flex;align-items:center;min-width:0;gap:4px;
+}
+body.jt2-active #jt2-composer .jt2-pairs {
+    flex:1 1 0;white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+    overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch;
+}
+#jt2-composer .jt2-pairs::-webkit-scrollbar{display:none}
+body.jt2-active #send_form #jt2-composer .jt2-penops {flex:none;border-left:1px solid var(--jt2-edge);padding-inline-start:6px;gap:2px}
+body.jt2-active #send_form #jt2-composer button {font-weight:500;font-size:13px;min-height:31px;height:auto;min-width:31px;padding:4px 8px;gap:5px;color:var(--jt-sub);touch-action:manipulation}
+body.jt2-active #send_form #jt2-composer button:hover {background:var(--jt2-focus);color:var(--jt-accent)}
+body.jt2-active #send_form #jt2-composer .jt2-penops button{padding-inline:4px}
+body.jt2-active #send_form #jt2-composer .jt2-cue {
+    padding:0 0 0 12px;margin:0 0 3px;line-height:1.6;border-radius:6px;
+    box-shadow:inset 2px 0 var(--jt-bronze);background:var(--jt2-soft);
+    font-size:13px;color:var(--jt-sub);
+}
+#jt2-composer .jt2-cue span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1 1 0}
+body.jt2-active #send_form #jt2-composer .jt2-cue button {min-height:28px}
+body.jt2-active #send_form>#qr--bar :is(.qr--button,.qr--button-label) {
+    white-space:normal;word-break:normal;overflow-wrap:anywhere;writing-mode:horizontal-tb;
+}
+body.jt2-active #sheld #send_form>#qr--bar .qr--button {
+    flex:0 0 auto;width:max-content;max-width:100%;min-width:0;min-height:33px;
+    align-items:center;justify-content:center;
+    padding:5px 12px;border-radius:8px;background:var(--jt2-soft);border:1px solid var(--jt2-edge);
+}
+body.jt2-active #sheld #send_form>#qr--bar .qr--button-label {min-width:0;max-width:100%}
+body.jt2-active #sheld #send_form>#qr--bar .qr--button.jt2-pinned {order:-1;background:var(--jt2-focus);color:var(--jt-accent)}
+body.jt2-active #sheld #send_form>#qr--bar .qr--button:hover {border-color:var(--jt-bronze);color:var(--jt-accent)}
+body.jt2-active.jt2-fold #sheld #send_form>#qr--bar:has(.jt2-pinned) {display:flex!important}
+body.jt2-active.jt2-fold #sheld #send_form>#qr--bar:has(.jt2-pinned) .qr--button:not(.jt2-pinned),
+body.jt2-active.jt2-fold #sheld #send_form>#qr--bar:has(.jt2-pinned)>:not(.jt2-pinned):not(:has(.jt2-pinned)){display:none!important}
+body.jt2-active #sheld #send_form #pelican-bar {padding:4px 8px;color:var(--jt-sub)}
+body.jt2-active #sheld #send_form #pelican-bar .p-status{align-items:center}
+body.jt2-active #sheld #send_form #jt2-fold {min-height:34px}
+body.jt2-active #sheld #form_sheld #send_form{border-radius:15px;box-shadow:0 3px 13px var(--jt-shade)}
+body.jt2-active #sheld #form_sheld #send_form:has(#send_textarea:focus) {
+    border-color:var(--jt-bronze);box-shadow:0 0 0 2px var(--jt2-soft),0 5px 14px var(--jt-shade);
+}
+body.jt2-active #sheld #jt2-flow {
+    display:flex;align-items:center;justify-content:center;min-height:34px;flex:none;gap:6px;
+    padding:2px max(12px,calc(var(--jt2-margin)*.68));background:var(--jt2-soft);
+    border-top:1px solid var(--jt2-edge);color:var(--jt-sub);font-size:12px;
+}
+body.jt2-active #jt2-flow>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:auto;font-variant-numeric:tabular-nums}
+body.jt2-active #sheld #jt2-flow button{min-height:31px;padding:3px 9px;font-size:12.5px}
+body.jt2-active #sheld #jt2-flow [data-jt=head],body.jt2-active #sheld #jt2-flow [data-jt=back],
+body.jt2-active #sheld #jt2-flow [aria-pressed=true] {background:var(--jt2-focus);color:var(--jt-accent);font-weight:600}
+body.jt2-active #sheld #jt2-foot :is(.jt2-mreading,.jt2-mfocus){display:none}
+body.jt2-active #sheld #jt2-foot .jt2-pct{min-width:54px}
+body.jt2-active #sheld #jt2-foot .jt2-caption{flex:1 1 auto}
+body.jt2-active:not(.jt2-desk) #sheld #jt2-foot .jt2-compare {display:none}
+body.jt2-active:not(.jt2-desk) #sheld #jt2-foot .jt2-morebar span {display:none}
+body.jt2-active:not(.jt2-desk,.jt2-focus) #sheld #jt2-foot :is(.jt2-mreading,.jt2-mfocus,.jt2-morebar span){display:inline-flex}
+body.jt2-active:not(.jt2-desk,.jt2-focus) #sheld #jt2-foot>.jt2-caption span{display:none}
+body.jt2-active:not(.jt2-desk,.jt2-focus) #sheld #jt2-foot>.jt2-caption::after{content:'目录'}
+body.jt2-active:not(.jt2-desk,.jt2-focus) #sheld #jt2-foot>button:not(.jt2-continue,.jt2-out,.jt2-write){
+    flex:1 1 0;justify-content:center;margin:0;padding:2px;gap:4px;min-width:0;
+}
+body.jt2-active:not(.jt2-desk,.jt2-focus) #sheld #jt2-foot{min-height:42px;padding:3px 8px}
+body.jt2-active:not(.jt2-desk,.jt2-focus) #sheld #jt2-foot:not(.is-rolling) .jt2-roll {display:none}
+body.jt2-active:not(.jt2-desk,.jt2-focus) #sheld #jt2-foot.is-rolling .jt2-mfocus {display:none}
+body.jt2-active:not(.jt2-desk,.jt2-focus) #sheld #jt2-foot .jt2-pct {display:none}
+@media(max-width:640px) {
+    body.jt2-active #sheld #send_form>#qr--bar .qr--button {padding-inline:9px;min-height:33px}
+    body.jt2-active #send_form #jt2-composer {padding-inline:1px;padding-bottom:2px}
+    body.jt2-active #send_form #jt2-composer .jt2-penops{padding-inline-start:3px}
+    body.jt2-active #send_form #jt2-composer .jt2-pairs {gap:1px}
+    body.jt2-active #send_form #jt2-composer .jt2-pairs button {font-size:13px;padding:5px 6px;min-height:33px}
+    body.jt2-active #send_form #jt2-composer .jt2-pairs button svg {display:none}
+    body.jt2-active #sheld #jt2-flow {gap:1px;padding:1px 7px}
+    body.jt2-active #sheld #jt2-flow button {padding-inline:6px;font-size:12px}
+    body.jt2-active:not(.jt2-focus).jt2-working #sheld #jt2-flow {min-height:42px}
+    body.jt2-active #chat>.mes .mes_edit_buttons .mes_edit_delete {margin-inline-start:9px;min-width:37px}
+    body.jt2-active #chat>.mes .mes_edit_buttons {row-gap:7px}
+    body.jt2-active:not(.jt2-desk,.jt2-focus) #sheld #jt2-foot .jt2-quick{display:none}
+    body.jt2-active.jt2-focus #sheld #jt2-foot :is(.jt2-review,.jt2-compare) {display:none}
+    body.jt2-active:not(.jt2-desk) #sheld #jt2-foot:has(.jt2-continue:not([hidden])) .jt2-review{display:none}
+}
+@media(max-width:359px) {
+    body.jt2-active:not(.jt2-desk,.jt2-focus) #sheld #jt2-foot>button:not(.jt2-continue,.jt2-out,.jt2-write){font-size:11.5px;gap:2px}
+    body.jt2-active #send_form #jt2-composer .jt2-pairs button {padding-inline:5px}
+}
+@media(max-height:485px){
+    body.jt2-active #send_form #jt2-composer>.jt2-cue{display:none}
+    body.jt2-active #sheld #send_form #send_textarea{max-height:25dvh}
+    body.jt2-active #sheld #jt2-flow{min-height:26px}
+    body.jt2-active #sheld #jt2-flow button{min-height:26px;height:26px}
+}
+@media(max-height:430px) {
+    body.jt2-active:not(.jt2-focus) #sheld:has(#send_textarea:focus) #jt2-foot{display:none}
+}
+
+/* Match the host's panels to the current paper. No restructuring or hiding host controls. */
+body.jt2-active :is(#top-settings-holder>.drawer>.drawer-content,#character_popup,dialog.popup,#options,#extensionsMenu,.select2-dropdown,.ui-autocomplete) {
+    --jt2-rule:color-mix(in srgb,var(--jt-sub) 22%,transparent);
+    color:var(--jt-ink);border-color:var(--jt2-rule);background-color:var(--jt-panel);
+    background-image:var(--jt-paper);background-size:144px;
+    box-shadow:0 10px 38px var(--jt-shadow);scrollbar-color:var(--jt-smoke) transparent;scrollbar-width:thin;
+}
+body.jt2-active #top-settings-holder>.drawer>.drawer-content:not(.fillLeft,.fillRight),
+body.jt2-active :is(#character_popup,dialog.popup,#options,#extensionsMenu,.select2-dropdown,.ui-autocomplete){border-radius:13px}
+body.jt2-active :is(#top-settings-holder>.drawer>.drawer-content,#character_popup,dialog.popup) :is(hr,.inline-drawer-header) {border-color:var(--jt2-rule)}
+body.jt2-active :is(#left-nav-panel,#right-nav-panel,#WI-SP-button,#extensions-settings-button,#user-settings-button,#advanced-formatting-button) .inline-drawer-header {
+    border:1px solid var(--jt2-edge);border-radius:8px;box-shadow:0 1px 2px var(--jt-shade);
+    background:color-mix(in srgb,var(--jt-field) 79%,transparent);
+}
+body.jt2-active :is(#left-nav-panel,#right-nav-panel,#WI-SP-button,#extensions-settings-button,#user-settings-button,#advanced-formatting-button) .inline-drawer-header:is(:hover,:focus-within) {
+    background:var(--jt2-focus);border-color:var(--jt-bronze);
+}
+body.jt2-active :is(#left-nav-panel,#right-nav-panel,#WI-SP-button,#extensions-settings-button,#user-settings-button,#advanced-formatting-button,#sys-settings-button) :is(select,input.text_pole:not([type=color]),textarea.text_pole,.select2-selection),
+body.jt2-active dialog.popup .popup-content :is(select,input.text_pole,textarea.text_pole){
+    border-radius:7px;border-color:var(--jt-line);color:var(--jt-ink);background-color:var(--jt-field);caret-color:var(--jt-accent);
+}
+body.jt2-active :is(#left-nav-panel,#right-nav-panel,#WI-SP-button,#extensions-settings-button,#user-settings-button,#advanced-formatting-button,#sys-settings-button) :is(input.text_pole,textarea.text_pole,select):focus {
+    box-shadow:0 0 0 2px var(--jt2-soft);outline:1px solid var(--jt-bronze);outline-offset:0;
+}
+body.jt2-active :is(.drawer-content,dialog.popup) :is(input,textarea)::placeholder {color:var(--jt-sub);opacity:.78}
+body.jt2-active #rm_print_characters_block :is(.character_select,.group_select):not(.selected) {
+    border-radius:10px;border:1px solid var(--jt2-edge);
+    color:var(--jt-ink);background:color-mix(in srgb,var(--jt-field) 68%,transparent);box-shadow:none;
+}
+body.jt2-active #rm_print_characters_block :is(.character_select,.group_select):is(:hover,:focus-within,.selected) {
+    color:var(--jt-accent);border-color:var(--jt-bronze);background-color:var(--jt2-focus);
+}
+body.jt2-active #rm_print_characters_block .avatar img{border-radius:9px;box-shadow:0 1px 3px var(--jt-shadow)}
+body.jt2-active :is(#right-nav-panel-tabs,#world_info_pagination) {color:var(--jt-sub);border-color:var(--jt-line)}
+body.jt2-active #world_popup_entries_list .world_entry_form {
+    border-color:var(--jt2-edge);background-color:var(--jt2-back);border-radius:9px;
+}
+body.jt2-active :is(#world_popup_entries_list,#left-nav-panel,#right-nav-panel,dialog.popup) :is(.select2-selection__choice,.tag:not([style])) {
+    color:var(--jt-accent);border-color:var(--jt-line);background-color:var(--jt-note);text-shadow:none;
+}
+body.jt2-active :is(#options,#extensionsMenu,.ui-autocomplete) :is(.options-content,li:not(.disabled)>a,.list-group-item) {
+    border-color:var(--jt2-edge);box-shadow:none;color:var(--jt-ink);
+}
+body.jt2-active :is(#options,#extensionsMenu,.ui-autocomplete) :is(.list-group-item,a):is(:hover,:focus-visible),
+body.jt2-active .select2-container .select2-results__option--highlighted[aria-selected] {background:var(--jt2-focus);color:var(--jt-accent)}
+body.jt2-active #toast-container>.toast {
+    border-radius:11px;box-shadow:0 5px 20px var(--jt-shadow);opacity:.98;
+    border:1px solid var(--jt2-edge);border-inline-start:4px solid var(--jt-bronze);
+    background-color:var(--jt-panel);color:var(--jt-ink);text-shadow:none;
+}
+body.jt2-active #toast-container>.toast:not(:has(.toast-icon)) {background-image:none;padding-inline-start:16px}
+body.jt2-active #toast-container>.toast-success {border-inline-start-color:var(--jt-jade)}
+body.jt2-active #toast-container>.toast-error {border-inline-start-color:var(--jt-red)}
+body.jt2-active #toast-container .toast-close-button{color:var(--jt-sub);text-shadow:none}
+body.jt2-active #toast-container .toast-progress{background:var(--jt-accent)}
+body.jt2-active :is(.drawer-content,.popup-content,#world_popup_entries_list,#rm_print_characters_block,.select2-results__options,#jt2-pop>section,#jt2-pop textarea,.jt2-version-text) {
+    scrollbar-color:var(--jt-smoke) transparent;scrollbar-width:thin;
+}
+body.jt2-active dialog.popup::backdrop {background:#111c2352}
+@media(max-width:700px){
+    body.jt2-active #top-settings-holder>.drawer>.drawer-content:not(.fillLeft,.fillRight) {border-radius:0 0 12px 12px}
+    body.jt2-active :is(#options,#extensionsMenu) :is(.list-group-item,a) {min-height:36px}
+}
+
+/* Compensate fractional pixels on one composited viewport. No wrappers around messages. */
+body.jt2-active #sheld #chat.jt2-rolling {
+    will-change:translate;scroll-behavior:auto!important;overflow-anchor:none;
+    transition:none!important;
+}
+body.jt2-active #jt2-foot .jt2-under i {width:100%;transform-origin:left center}
+body.jt2-active #sheld #chat.jt2-held {overflow-anchor:none;scroll-behavior:auto!important}
+body.jt2-active #sheld #jt2-foot .jt2-pace {display:none}
+body.jt2-active #sheld #jt2-foot.is-rolling .jt2-pace{
+    display:flex;align-items:center;gap:1px;white-space:nowrap;flex:0 0 auto;
+    font-size:12px;color:var(--jt-accent);font-variant-numeric:tabular-nums;
+}
+body.jt2-active #sheld #jt2-foot .jt2-pace output{min-width:21px;color:inherit;text-align:center}
+body.jt2-active #sheld #jt2-foot .jt2-pace button {min-width:31px;padding:3px 6px;color:inherit}
+body.jt2-active #sheld #jt2-foot.is-rolling .jt2-roll {background:var(--jt2-focus);color:var(--jt-accent)}
+body.jt2-active:not(.jt2-desk) #sheld #jt2-foot.is-rolling :is(.jt2-review,.jt2-mreading,.jt2-quick,.jt2-continue,.jt2-pct){display:none}
+body.jt2-active:not(.jt2-desk).jt2-focus #sheld #jt2-foot.is-rolling .jt2-caption {margin-right:auto}
+@media(max-width:400px){
+    body.jt2-active:not(.jt2-desk).jt2-focus #sheld #jt2-foot.is-rolling .jt2-caption {display:none}
+    body.jt2-active:not(.jt2-desk).jt2-focus #sheld #jt2-foot.is-rolling {justify-content:space-between}
+}
+@media (max-height:710px){
+    body.jt2-active.jt2-desk #jt2-dock:has(.jt2-tool:nth-of-type(11)) .jt2-tool {min-height:31px;gap:1px}
+}
