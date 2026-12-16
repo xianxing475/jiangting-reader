@@ -32,7 +32,7 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
     probe.setAttribute('aria-hidden','true');
     const dark=matchMedia('(prefers-color-scheme: dark)'),still=matchMedia('(prefers-reduced-motion: reduce)');
     const silk=new Image(),canvas=node('canvas'),cache=new Map();
-    let layout={},applied='',override='',weather='',previous='',baseKey='',base;
+    let layout={},applied='',weather='',previous='',baseKey='',base;
     const css=new Set();
     function set(k,v){
         k='--jt2-'+k;
@@ -40,8 +40,8 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
         if(body.style.getPropertyValue(k)!==String(v))body.style.setProperty(k,String(v));
     }
     function paper(grain){
+        if(!grain||compact.options.lite)return 'none';
         if(grain===100||!silk.naturalWidth)return 'url("'+url('silk.png')+'")';
-        if(!grain)return 'none';
         if(!cache.has(grain)){
             canvas.width=silk.naturalWidth;canvas.height=silk.naturalHeight;
             const gc=canvas.getContext('2d');gc.globalAlpha=grain/100;
@@ -91,60 +91,60 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
     }
     function paint(open=false){
         const p=prefs.get(),native=current(),b=measure();
-        const scheme=activeLook(p,new Date(),dark.matches)||look(p.tint)?.id||prefs.scheme()||override||native.id;
+        const scheme=activeLook(p,new Date(),dark.matches)||look(p.tint)?.id||prefs.scheme()||native.id;
         const paperId=p.paper==='match'?scheme:p.paper,art=p.art==='match'?scheme:p.art;
-        const palette=look(paperId),scene=look(art),narrow=compact.matches;
-        const standard=!body.classList.contains('movingUI')&&!body.classList.contains('waifuMode');
-        const desktop=standard&&!narrow&&innerHeight>=600;
-        const side=standard&&innerWidth>=790;
-        const panelWidth=clamp(Math.round(innerWidth*.246),332,382);
-        const dock=desktop?clamp(Math.round(innerWidth*.041),56,66):0;
-        const air=desktop?clamp(Math.round(innerWidth*.0115),10,22):0;
-        const right=desktop?dock+air+12:0;
-        const panel=side&&open?panelWidth+(desktop?20:12):0;
-        const space=innerWidth-panel;
-        const desired=narrow?innerWidth:clamp(p.width??b.width,560,innerWidth-216);
-        // Keep the sun and boat together on normal laptop screens. Give a narrow desktop
-        // the full remaining width first, without reducing the readable column further.
-        const reserve=open&&desktop?Math.max(0,Math.min(innerHeight*.18,innerWidth*.14,space-right-Math.max(636,innerWidth*.47))):0;
-        const width=Math.round(Math.min(desired,space-right-reserve));
-        const left=Math.max(0,Math.round(Math.min((innerWidth-width)/2,space-right-width)));
-        const gutter=narrow?Math.min(p.margin??b.margin,innerWidth<420?36:56):Math.min(b.margin,Math.round(width*.093));
+        const palette=look(paperId),scene=look(art);
+        const {desktop,narrow,standard,side,panelWidth,dock,air,width,left,gutter,icons}=compact.geometry(p,b,open);
+        const {lite,pin}=compact.options;
+        // Snapshot visualViewport before writing any CSS variables. On Android
+        // even a single scale/offset read can flush a full style recalculation.
+        const view=window.visualViewport,screenHeight=innerHeight,screenWidth=innerWidth;
+        const keyboard=Boolean(view&&document.activeElement?.matches('input,textarea,[contenteditable=true]')&&
+            view.scale<=1.02&&screenHeight-view.height>80);
+        const visualHeight=Math.floor(keyboard?view.height:screenHeight);
+        const visualTop=Math.floor(keyboard?view.offsetTop:0);
+        const ratio=left/screenHeight;
         layout={scheme,art,paper:paperId,speed:velocity(p,b),base:b,narrow,visibleWidth:width,font:fonts.name,
-            desktop,standard,side,night:palette.dark};
-        const token=[paperId,art,scheme,native.id,p.grain].join('-');
-        if(token!==applied){
-            applied=token;
-            const vars=Object.entries(palette.vars).map(([k,v])=>k+':'+v).join(';');
-            const sideArt=scene||palette;
-            // Only bundled palette values and trusted local asset paths enter CSS.
-            color.textContent='body.jt2-active{'+vars+';--jt-paper:var(--jt2-paper);--jt-west:url("'+url(sideArt.id+'L.webp')+'");--jt-east:url("'+url(sideArt.id+'R.webp')+'");--jt2-desk:'+sideArt.desk+';--jt2-light:'+(palette.dark?'#f1d8ad':'#fffcf1')+';color-scheme:'+(palette.dark?'dark':'light')+';}';
-            if(!color.isConnected)document.head.append(color);
-            set('paper',paper(p.grain));
+            desktop,standard,side,icons,lite,screenWidth,screenHeight,night:palette.dark};
+        // Prepare the bundled palettes once. Changing a preset then only selects
+        // tokens already present, without replacing a stylesheet mid-interaction.
+        if(!color.isConnected){
+            color.textContent=looks.map(theme=>{
+                const vars=Object.entries(theme.vars).map(([k,v])=>k+':'+v).join(';');
+                const paper='body.jt2-active[data-jt2-paper="'+theme.id+'"]{'+vars+';--jt-paper:var(--jt2-paper);--jt2-light:'+(theme.dark?'#f1d8ad':'#fffcf1')+';color-scheme:'+(theme.dark?'dark':'light')+';}';
+                const sides='body.jt2-active[data-jt2-art="'+theme.id+'"],body.jt2-active[data-jt2-paper="'+theme.id+'"]:is([data-jt2-art="plain"],[data-jt2-art="original"]){--jt-west:url("'+url(theme.id+'L.webp')+'");--jt-east:url("'+url(theme.id+'R.webp')+'");--jt2-desk:'+theme.desk+';}';
+                return paper+sides;
+            }).join('\n');
+            document.head.append(color);
         }
+        const token=p.grain+'-'+lite;
+        if(token!==applied){applied=token;set('paper',paper(p.grain))}
         const font=p.font==='local'&&fonts.name?'"JiangtingStudyLocal", var(--jt2-song)':p.font==='kai'?'"STKaiti","KaiTi","Kaiti SC","BiauKai",var(--jt2-song)':p.font==='sans'?'var(--jt-sans)':'var(--jt2-song)';
         const setpx=(k,v)=>set(k,v+'px');
         setpx('width',width);setpx('left',left);setpx('panel',panelWidth);setpx('margin',gutter);
-        const view=window.visualViewport;
-        const keyboard=Boolean(view&&view.scale<=1.02&&innerHeight-view.height>80&&
-            document.activeElement?.matches('input,textarea,[contenteditable=true]'));
         body.classList.toggle('jt2-keyboard',keyboard);
-        setpx('visual-height',Math.floor(keyboard?view.height:innerHeight));
-        setpx('visual-top',Math.floor(keyboard?view.offsetTop:0));
-        const ratio=left/innerHeight;
+        setpx('visual-height',visualHeight);setpx('visual-top',visualTop);
         set('west-pos',(art==='day'||art==='night')&&ratio<.16?clamp(27+ratio*75,28,39)+'%':'39%');
         setpx('air',air);setpx('dock',dock);setpx('size',p.size??b.size);
         set('letter',p.letter+'em');set('line',p.line??b.line);set('gap',(p.gap??b.gap)+'em');
         set('indent',(p.indent??b.indent)?'2em':'0');set('weight',p.weight);set('align',p.align);
         set('song','var(--jt-serif)');set('family',font);
-        const attrs={paper:paperId,art,title:p.title,hand:p.hand,player:p.player,mode:p.mode,shortcuts:p.shortcuts};
+        const hostLayout=compact.current;
+        if(body.dataset.jt3Layout!==hostLayout)body.dataset.jt3Layout=hostLayout;
+        body.classList.toggle('jt3-icons',icons);
+        body.classList.toggle('jt3-pin',desktop&&pin);
+        body.classList.toggle('jt3-lite',lite);
+        body.classList.toggle('jt3-sheet',!side);
+        const attrs={paper:paperId,art,prose:p.prose,title:p.title,hand:p.hand,player:p.player,mode:p.mode,shortcuts:p.shortcuts};
         for(const [k,v] of Object.entries(attrs))if(body.getAttribute('data-jt2-'+k)!==v)body.setAttribute('data-jt2-'+k,v);
         for(const [k,v] of Object.entries({desk:desktop,standard,side:side&&open,dark:palette.dark,
-            actors:p.actors,quote:p.quote,aside:p.aside,fold:p.toolFold,open,
-            safe:p.cardSafe,'noavatar':!p.avatar,quiet:p.quietMeta}))
+            actors:p.actors,quote:p.quote,aside:p.aside,fold:p.toolFold,open:desktop&&open,
+            safe:p.prose==='card','noavatar':!p.avatar,quiet:p.quietMeta}))
             body.classList.toggle('jt2-'+k,v);
-        landscape(p.motion&&desktop&&!still.matches&&scene?scene.motion:'');
+        landscape(!lite&&p.motion&&desktop&&!still.matches&&scene?scene.motion:'');
         previous=scheme;
+        if(p.auto==='clock'&&!tick)tick=setInterval(resync,30000);
+        if(p.auto!=='clock'&&tick){clearInterval(tick);tick=0}
         return layout;
     }
     const resync=()=>{
@@ -152,15 +152,18 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
         const change=activeLook(prefs.get(),new Date(),dark.matches);
         if(change&&change!==previous)update();
     };
-    const tick=setInterval(resync,15000);
+    let tick=0;
     listen(dark,'change',resync);listen(still,'change',()=>{if(enabled())update()});
     listen(document,'visibilitychange',()=>{if(!document.hidden)resync()});
     function clear(){
-        landscape('');color.remove();applied=override=previous=baseKey='';
+        clearInterval(tick);tick=0;
+        for(const cl of ['jt3-icons','jt3-pin','jt3-lite','jt3-sheet','jt3-tools-away'])body.classList.remove(cl);
+        delete body.dataset.jt3Layout;
+        landscape('');color.remove();applied=previous=baseKey='';
         for(const k of css)body.style.removeProperty(k);
-        for(const a of ['art','paper','title','player','hand','mode','shortcuts'])body.removeAttribute('data-jt2-'+a);
+        for(const a of ['art','paper','prose','title','player','hand','mode','shortcuts'])body.removeAttribute('data-jt2-'+a);
     }
-    return {paint,get:()=>layout,fallback:id=>{override=look(id)?.id||''},clear,
+    return {paint,get:()=>layout,clear,
         destroy(){clearInterval(tick);clear();cache.clear()}
     };
 }

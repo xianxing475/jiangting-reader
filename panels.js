@@ -6,7 +6,7 @@ import {elapsed} from './journal.js';
 const isList=name=>name==='toc'||name==='marks';
 const format=n=>Number(n).toLocaleString('zh-CN');
 const asPercent=r=>Math.round(r*100)+'%';
-export function createPanels({prefs,fonts,listen,enabled,journal,appearance,update,route,theme,notify}){
+export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,journal,appearance,update,route,theme,notify}){
     const panel=buildPanel();
     const font=make('input','jt2-font-upload',''),file=make('input','jt2-profile-upload','');
     for(const input of [font,file]){input.type='file';input.hidden=true}
@@ -15,6 +15,8 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
     const page=()=>panel.hidden?'':panel.dataset.page;
     const content=q('.jt2-content'),callout=q('#jt2-confirm'),alert=q('.jt2-alert');
     const type=()=>page()==='marks'?'marks':'chapters';
+    let scrolled=false;
+    listen(content,'scroll',()=>{scrolled=content.scrollTop>0},{passive:true});
     let confirm=null,editing=null,rows=[],hits=[],max=0,alertTimer=0,scrubbing=false,selected=-2;
     function flash(str){
         clearTimeout(alertTimer);
@@ -52,7 +54,7 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
         }
         select.value=prefs.linked()?look(appearance.get().scheme)?.name:source.value;
     }
-    const plans=createPlans({prefs,fonts,appearance,panel,update,notify,route,open,ask,file,flash});
+    const plans=createPlans({prefs,fonts,appearance,panel,update,notify,open,ask,file,flash});
     function more(){
         const box=q('#jt2-index');
         if(!box)return;
@@ -175,16 +177,16 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
     }
     function controls(){
         if(!page())return;
-        if(page()==='hub'){
+        if(isList(page())){
             const section=q('#jt2-last'),long=journal.longReply();
-            section.hidden=!long;
+            section.hidden=!long||page()!=='toc';
             if(long){
                 section.dataset.reply=long.code;
                 button('reply-resume').disabled=!long.cursor;
                 text('small',long.cursor?'上次读到 '+asPercent(long.cursor.fraction):'#'+long.id,section);
             }
         }
-        renderControls(panel,prefs.get(),appearance.get());plans.controls(page());nativeChoices();paint(journal.state());
+        renderControls(panel,prefs.get(),appearance.get(),compact.options);plans.controls(page());nativeChoices();paint(journal.state());
         const role=button('role');
         if(role){
             role.setAttribute('aria-checked',String(prefs.linked()));role.disabled=!prefs.canLink();
@@ -193,12 +195,16 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
     }
     function open(name){
         if(!enabled())return;
-        const previous=page();plans.clear();
+        if(editValue)applyRange();
+        const previous=page();
+        if(previous&&scrolled)content.scrollTop=0;
+        scrolled=false;
+        plans.clear();
         panel.hidden=false;flash('');confirm=null;editing=null;scrubbing=false;
-        showPage(panel,name);
+        showPage(panel,name,compact.matches,compact.touch);
         plans.page(name,previous);
         if(isList(name))renderIndex();
-        update();
+        panelChange();
         if(name==='toc'){
             const row=q('.is-current');
             if(row&&row.offsetTop>content.clientHeight){
@@ -209,11 +215,12 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
     }
     function close(){
         if(panel.hidden)return;
+        if(editValue)applyRange();
         plans.clear();delete panel.dataset.sheet;
-        panel.hidden=true;confirm=null;editing=null;rows=[];hits=[];scrubbing=false;drag=null;
+        panel.hidden=true;confirm=null;editing=null;rows=[];hits=[];scrubbing=false;
         panel.style.removeProperty('translate');
         content.replaceChildren();flash('');
-        if(enabled())update();
+        if(enabled())panelChange();
     }
     function refresh(reason,arg){
         if(reason==='large'){
@@ -244,6 +251,7 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
         const [action,key]=k.split('-'),idx=Number(key);
         if(k==='confirm'||k==='decline'){const yes=confirm;ask();if(k==='confirm')yes?.();return}
         if(k==='close'||k==='done'){close();return}
+        if(b.dataset.device){compact.set(b.dataset.device,!compact.options[b.dataset.device]);return}
         if(b.dataset.toggle){
             const value=b.getAttribute('aria-checked')!=='true';
             prefs.patch({[b.dataset.toggle]:value});
@@ -263,7 +271,6 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
             if(!long||long.code!==q('#jt2-last').dataset.reply){controls();notify('回复已变动，请重新选择。');return}
             if(key==='resume'&&long.cursor)jump(long.id,{...long.cursor,resume:true});
             else if(key==='head')jump(long.id);
-            else if(key==='tail')route('bottom');
             return;
         }
         if(['go','edit','remove'].includes(action)){
@@ -284,7 +291,7 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
                 break;
             case 'clear-drafts':ask('清除这个浏览器中本账号的所有江汀草稿？当前输入框的文字会保留。',()=>route(k));break;
             case 'resize-sheet':{
-                const half=panel.dataset.sheet==='half';
+                const half=['half','preview'].includes(panel.dataset.sheet);
                 panel.dataset.sheet=half?'full':'half';break;
             }
             case 'smaller':case 'bigger':prefs.patch({size:(p.size??appearance.get().base.size)+(k==='smaller'?-.5:.5)});update();break;
@@ -302,45 +309,31 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
             default:route(k,{fromPanel:true});
         }
     }
-    // The heading is a grip on phones. Never take a gesture from a slider or a text field.
-    const header=q('header');
-    let drag=null,suppress=0;
-    listen(header,'pointerdown',e=>{
-        if(innerWidth>=790||innerHeight<=480||!e.isPrimary||e.button!==0)return;
-        if(e.target.closest('button:not(.jt2-handle)'))return;
-        drag={id:e.pointerId,x:e.clientX,y:e.clientY};
-        const grip=e.target.closest('.jt2-handle')||header;
-        grip.setPointerCapture(e.pointerId);
-    });
-    listen(header,'pointermove',e=>{
-        if(!drag||drag.id!==e.pointerId)return;
-        const delta=e.clientY-drag.y;
-        if(Math.abs(delta)>6)panel.style.translate='0 '+clamp(delta*.45,-22,90)+'px';
-    });
-    const release=e=>{
-        if(!drag||drag.id!==e.pointerId)return;
-        panel.style.removeProperty('translate');
-        const dy=e.clientY-drag.y,dx=e.clientX-drag.x;
-        drag=null;
-        if(e.type==='pointercancel'||Math.abs(dx)>Math.abs(dy)||Math.abs(dy)<28)return;
-        suppress=performance.now()+380;
-        if(dy>100||dy>40&&panel.dataset.sheet==='half')close();
-        else panel.dataset.sheet=dy>0?'half':'full';
-    };
-    listen(header,'pointerup',release);listen(header,'pointercancel',release);
+    let pendingRange=0,editValue=null;
+    function applyRange(){
+        cancelAnimationFrame(pendingRange);pendingRange=0;
+        if(editValue&&enabled()&&editValue.target===prefs.target()){
+            const {k,value}=editValue;editValue=null;
+            prefs.patch({[k]:value,...(k==='speed'?{pace:'manual'}:{})});update(k!=='speed');
+        }
+    }
     listen(panel,'click',e=>{
         const b=e.target.closest('button[data-jt]');if(!b||b.disabled)return;
-        if(b.dataset.jt==='resize-sheet'&&suppress>performance.now())return;
         e.stopPropagation();perform(b);
     });
     listen(panel,'input',e=>{
         const el=e.target,k=el.dataset.range;
-        if(k){prefs.patch({[k]:+el.value,...(k==='speed'?{pace:'manual'}:{})});update()}
+        if(k){
+            if(editValue?.k&&editValue.k!==k)applyRange();
+            editValue={k,value:+el.value,target:prefs.target()};
+            if(!pendingRange)pendingRange=requestAnimationFrame(applyRange);
+        }
         if(el.id==='jt2-query')renderIndex(false);
         if(el.id==='jt2-progress')scrub(el,false);
     });
     listen(panel,'change',e=>{
         const el=e.target,k=el.dataset.select||el.dataset.time;
+        if(el.dataset.interface){compact.set(el.dataset.interface,el.value);return}
         if(el.id==='jt2-themes'){theme(el.value);return}
         if(k&&el.value){
             if(el.dataset.time&&el.value===prefs.get()[k==='morning'?'evening':'morning']){
@@ -366,5 +359,5 @@ export function createPanels({prefs,fonts,listen,enabled,journal,appearance,upda
     });
     listen(file,'change',()=>{const item=file.files[0];file.value='';void plans.inspect(item)});
     return {panel,font,file,page,open,close,controls,paint,refresh,editor,flash,
-        destroy(){clearTimeout(alertTimer);panel.remove();font.remove();file.remove()}};
+        destroy(){cancelAnimationFrame(pendingRange);clearTimeout(alertTimer);panel.remove();font.remove();file.remove()}};
 }

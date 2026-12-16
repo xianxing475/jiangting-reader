@@ -1,37 +1,44 @@
 import {look,read,write,normalize} from './state.js';
 import {icon,btn,node,text} from './ui.js';
-import {catalog,kept,recipe,spaces,labels,nearestSpace} from './presets.js';
+import {catalog,kept,recipe,planState,spaces,labels,nearestSpace} from './presets.js';
 import {looks} from './palettes.js';
 
 const art=id=>new URL('art/'+id+'-mini.webp',import.meta.url).href;
 const color=(id,name)=>look(id).vars['--jt-'+name];
 const paper=item=>look(item.layout.paper)||look(item.layout.tint)||look(item.theme)||looks[0];
 const style=id=>'--sheet:'+color(id,'page')+';--ink:'+color(id,'ink')+';--mark:'+color(id,'accent');
-const card=item=>btn('plan-'+item.id,item.name+'，'+item.caption,
-    '<img alt="" draggable="false" src="'+art(item.theme)+'"><span><strong>'+item.name+'</strong><small>'+item.caption+'</small></span>'+
-    '<i>'+icon('check',13)+'</i>'+(item.id==='story'?'<b>荐</b>':''),
-    'jt2-plan','data-plan="'+item.id+'" style="'+style(item.theme)+'"');
+function card(item,small){
+    const p=recipe(item,small),mode=labels[p.mode],face=labels[p.font];
+    const caption=mode+' · '+face+' '+p.size;
+    const view=p.mode==='talk'?'<i>过江吗？</i><i>等一等。</i>':
+        (p.mode==='scene'?'<b>沈砚舟</b>':'')+'<span>雨停在酉时三刻。</span><em>“过江吗？”</em>';
+    return btn('plan-'+item.id,item.name+'，'+caption,
+        '<strong>'+item.name+'</strong><small>'+item.caption+'</small>'+
+        '<span class="jt3-mini" aria-hidden="true">'+view+'</span><i>'+icon('check',12)+'</i>',
+        'jt2-plan jt3-'+p.mode+' jt3-'+p.font,'data-plan="'+item.id+'" style="'+style(item.theme)+
+        ';--sample:'+Math.min(14,p.size*.66)+'px;--sample-line:'+p.line+';--shift:'+(p.indent?'1em':'0')+
+        ';--field:'+color(item.theme,'field')+';--note:'+color(item.theme,'note')+';"');
+}
 const smallButton=(k,title,key)=>btn(k,title,icon(key,17),'jt2-icon');
 const group=(prefix,choices,title)=>'<div class="jt2-segment" role="group" aria-label="'+title+'">'+choices.map(([id,name])=>
     btn(prefix+'-'+id,name,name,'','data-choice="'+id+'" data-pick="'+prefix+'"')).join('')+'</div>';
 const coverMenu='<label class="jt2-coverpick">封面<select id="jt2-cover" aria-label="选择方案封面">'+
     '<option value="">跟随纸色</option>'+looks.map(l=>'<option value="'+l.id+'">'+l.title+'</option>').join('')+'</select></label>';
-const intro='<div class="jt2-first"><span>推荐「沉浸剧情」</span>'+btn('skip','跳过引导','跳过','jt2-link')+'</div>';
 const row=(name,body)=>'<div class="jt2-fast"><span>'+name+'</span>'+body+'</div>';
 const schemelink=btn('profiles','我的方案',icon('stack',16)+'我的方案'+icon('right',14),'jt2-link');
-function home(first){
-    return '<div class="jt2-plan-head">'+(first?intro:'')+'<strong>一键搭配</strong><small class="jt2-scope"></small>'+schemelink+'</div>'+
-        '<div id="jt2-plans">'+catalog.map(card).join('')+'</div>'+
+function home(small){
+    return '<div class="jt2-plan-head"><strong id="jt3-current"></strong><small class="jt2-scope"></small>'+schemelink+'</div>'+
+        '<div id="jt2-plans">'+catalog.map(item=>card(item,small)).join('')+'</div>'+
         '<div id="jt2-favorites" hidden></div>'+
         '<div class="jt2-adjust">'+
         row('字号','<div class="jt2-size-step">'+btn('smaller','缩小字号',icon('minus',18))+'<output id="jt2-spec"></output>'+btn('bigger','放大字号',icon('plus',18))+'</div>')+
         row('间距',group('space',spaces,'段落间距'))+
         row('日夜',group('period',[['light','日间'],['dark','夜间'],['system','自动']],'日夜切换'))+'</div>'+
+        '<details class="jt2-more"><summary>搭配选项<small id="jt3-keep-note"></small>'+icon('down',16)+'</summary>'+
         '<div class="jt2-keep-row"><span>切换时保留</span>'+[['color','主题'],['font','字体'],['size','字号']].map(([k,t])=>
             btn('pinchoice-'+k,'保留'+t,icon('check',13)+t,'','data-pin="'+k+'"')).join('')+'</div>'+
-        '<div class="jt2-pref"><div>单独记住这张卡<small id="jt2-role-state"></small></div>'+btn('role','单独记住这张卡','<span></span>','jt2-toggle','role="switch"')+'</div>'+
-        '<div class="jt2-pref"><div>卡片兼容<small>保留卡片自带的状态栏和图文布局</small></div>'+btn('toggle-cardSafe','卡片兼容','<span></span>','jt2-toggle','role="switch" data-toggle="cardSafe"')+'</div>'+
-        '<div class="jt2-pair">'+btn('newplan','保存当前搭配',icon('plus',16)+'保存当前搭配','jt2-link')+btn('import','导入预览',icon('load',16)+'导入预览','jt2-link')+'</div>';
+        '<div class="jt2-pref"><div>单独记住这张卡<small id="jt2-role-state"></small></div>'+btn('role','单独记住这张卡','<span></span>','jt2-toggle','role="switch"')+'</div></details>'+
+        '<div class="jt2-pair">'+btn('newplan','保存当前搭配',icon('plus',16)+'保存搭配','jt2-link')+btn('import','导入预览',icon('load',16)+'导入方案','jt2-link')+'</div>';
 }
 function preview(item){
     const info=node('section','jt2-sample'),l=item.layout,m=paper(item);
@@ -49,21 +56,17 @@ function preview(item){
     return info;
 }
 
-export function createPlans({prefs,fonts,appearance,panel,update,notify,route,open,ask,file,flash}){
+export function createPlans({prefs,fonts,appearance,panel,update,notify,open,ask,file,flash}){
     const q=s=>panel.querySelector(s);
-    const pinsKey=()=>prefs.scope+'.keep.'+prefs.slot(),seen=prefs.scope+'.intro22';
-    const pins=()=>read(pinsKey())||{font:prefs.get().font==='local'};
+    const pinsKey=()=>prefs.scope+'.keep3.'+prefs.slot();
+    const pins=()=>read(pinsKey())||{};
     let undo=null,pending=null,editing=null,ticket=0,savedFrom='plans';
     const names=()=>prefs.list().map((s,i)=>({s,i})).sort((a,b)=>Number(b.s.star)-Number(a.s.star));
     const clean=()=>{pending=null;editing=null;ticket++};
-    function finishIntro(){
-        if(!read(seen))write(seen,true);
-        q('.jt2-first')?.remove();
-    }
     function page(name,previous){
         clean();
         if(name==='plans'){
-            q('.jt2-content').innerHTML=home(!read(seen));
+            q('.jt2-content').innerHTML=home(prefs.slot()==='small');
             const list=q('#jt2-favorites');
             for(const {s,i} of names().filter(v=>v.s.star)){
                 const b=node('button','',s.name);b.type='button';b.dataset.jt='apply-'+i;
@@ -85,7 +88,14 @@ export function createPlans({prefs,fonts,appearance,panel,update,notify,route,op
         if(name!=='plans')return;
         const p=prefs.get(),l=appearance.get(),b=l.base,locks=pins(),size=p.size??b.size;
         text('.jt2-scope',prefs.linked()?'本卡':'通用',panel);
-        for(const el of panel.querySelectorAll('[data-plan]'))el.setAttribute('aria-pressed',String(el.dataset.plan===p.plan));
+        const state=planState(p,prefs.slot()==='small');
+        text('#jt3-current',state.name+(state.id&&state.modified?' · 已修改':''),panel);
+        const retained=[locks.color?'主题':'',locks.font?'字体':'',locks.size?'字号':''].filter(Boolean);
+        text('#jt3-keep-note',retained.length?'保留'+retained.join('、'):'整套应用',panel);
+        for(const el of panel.querySelectorAll('[data-plan]')){
+            el.setAttribute('aria-pressed',String(el.dataset.plan===state.id&&!state.modified));
+            el.classList.toggle('is-base',el.dataset.plan===state.id&&state.modified);
+        }
         for(const el of panel.querySelectorAll('[data-pin]'))el.setAttribute('aria-pressed',String(!!locks[el.dataset.pin]));
         const values={period:p.auto==='off'?(l.night?'dark':'light'):'system',space:nearestSpace(p,b)};
         for(const el of panel.querySelectorAll('[data-pick]'))el.setAttribute('aria-pressed',String(values[el.dataset.pick]===el.dataset.choice));
@@ -97,10 +107,11 @@ export function createPlans({prefs,fonts,appearance,panel,update,notify,route,op
         delete patch.drafts;
         const original=Object.fromEntries(Object.keys(patch).map(k=>[k,before[k]]));
         undo={target:prefs.target(),original,name};
-        prefs.patch(patch);finishIntro();
-        if('dockNative' in patch)route('native-default',prefs.get().dockNative);
+        prefs.patch(patch);
         update();
-        notify('已应用「'+name+'」'+(patch.font==='local'&&!fonts.name?'，请另行导入字体':''));
+        const state=planState(prefs.get(),prefs.slot()==='small');
+        const local=patch.font==='local'&&!fonts.name;
+        notify(local?'请另行导入本地字体':state.modified&&state.id?'已应用并保留偏好':'已应用「'+name+'」');
     }
     function use(item){
         const patch={...item.layout};
@@ -176,6 +187,7 @@ export function createPlans({prefs,fonts,appearance,panel,update,notify,route,op
             const item=catalog.find(s=>s.id===key);if(!item)return;
             const layout=recipe(item,prefs.slot()==='small');
             apply(kept(layout,p,pins(),appearance.get().base),item.name);
+            panel.dispatchEvent(new Event('jt3preset'));
         }else if(action==='pinchoice'){
             const v=pins();v[key]=!v[key];
             if(!write(pinsKey(),v))notify('未能保存保留选项。');
@@ -187,11 +199,10 @@ export function createPlans({prefs,fonts,appearance,panel,update,notify,route,op
             const auto=key==='system'?(p.auto==='clock'?'clock':'system'):'off';
             prefs.patch({auto,paper:'match',art:'match',...(auto==='off'?{tint:p[key]}:{})});update();
             if(auto==='clock')notify('沿用你设置的日夜时间。');
-        }else if(k==='skip')finishIntro();
-        else if(k==='undo'){
+        }else if(k==='undo'){
             if(!undo||undo.target!==prefs.target()){undo=null;update();return}
             const patch=undo.original;undo=null;prefs.patch(patch);
-            if('dockNative' in patch)route('native-default',prefs.get().dockNative);
+            if(panel.dataset.sheet==='preview')delete panel.dataset.sheet;
             update();notify('已恢复切换前的设置。');
         }else if(k==='newplan'){
             open('profiles');q('#jt2-scheme-name').focus({preventScroll:true});

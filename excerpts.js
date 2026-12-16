@@ -13,7 +13,7 @@ export function createExcerpts({prefs,listen,enabled,pop,composer,journal,notify
     let showing=null,job=0,long=0,pressed=null,active=null,lastKey='';
     const banned='iframe,script,style,video,audio,canvas,svg,pre,code,a,textarea,button,label,summary,input,details,[contenteditable],[hidden],[aria-hidden=true],.interactable,.mes_buttons,.mes_edit_buttons';
     const parent=n=>n?.nodeType===1?n:n?.parentElement;
-    function hide(){showing=null;menu.hidden=true;clearTimeout(job)}
+    function hide(){showing=null;if(!menu.hidden)menu.hidden=true;clearTimeout(job)}
     function select(){
         if(!enabled()||!prefs.get().selection||pop.active()||generating()||!key())return hide();
         const sel=getSelection();if(!sel||sel.isCollapsed||!sel.rangeCount)return hide();

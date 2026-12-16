@@ -3,16 +3,18 @@ import { looks } from './palettes.js';
 export const keyRoot = 'jiangting.study.v2';
 export const look = id => looks.find(p => p.id === id);
 export const clamp = (n,min,max) => Math.max(min, Math.min(max,n));
-export const byId = id => document.getElementById(id);
+export let byId = id => document.getElementById(id);
+export function bindHost(lookup){byId=lookup}
 export const ctx = () => globalThis.SillyTavern.getContext();
 export const generating = () => document.body.dataset.generating === 'true' || (byId('mes_stop') && getComputedStyle(byId('mes_stop')).display !== 'none');
-export const tools = ['shelf','toc','marks','reading','night','focus','auto','top','bottom','review','compare','hub','bar'];
-export const defaults = ['shelf','toc','marks','reading','night','focus','hub','bar'];
+export const tools = ['shelf','toc','marks','reading','night','auto','focus','bar'];
+export const defaults = ['shelf','toc','marks','reading','auto','focus','bar'];
 export const range = {
     size:[14,32,.5], line:[1.4,2.6,.05], gap:[0,2,.05], width:[560,1240,10], margin:[10,56,1],
     letter:[0,.18,.01], grain:[0,100,5], weight:[300,700,100], speed:[6,84,2]
 };
 const enums = {
+    prose:['smart','book','card'],
     tint:['native',...looks.map(t=>t.id)],
     plan:['custom','classic','story','chat','write','dusk','clean'],
     pace:['manual','slow','steady','brisk','quick'],
@@ -23,11 +25,11 @@ const enums = {
     light:looks.filter(t=>!t.dark).map(t=>t.id), dark:looks.filter(t=>t.dark).map(t=>t.id)
 };
 const bools = ['indent','quote','aside','actors','motion','resume','dockNative','toolFold','readout',
-    'hints','drafts','selection','cardSafe','avatar','autoFocus','finish','quietMeta','safeTouch','softRead'];
+    'hints','drafts','selection','avatar','autoFocus','finish','quietMeta','safeTouch','softRead'];
 const actualDefault = {
     tint:'native',plan:'custom',pace:'manual',softRead:true,
     mode:'scene',shortcuts:'typing',hints:true,drafts:true,selection:true,
-    cardSafe:false,avatar:true,autoFocus:false,finish:true,quietMeta:true,safeTouch:true,
+    prose:'smart',avatar:true,autoFocus:false,finish:true,quietMeta:true,safeTouch:true,
     font:'song',quote:true,aside:true,actors:false,grain:100,letter:.027,weight:500,title:'classic',
     align:'justify',art:'match',paper:'match',motion:false,light:'day',dark:'night',auto:'off',
     morning:'07:00',evening:'19:00',player:'show',speed:22,hand:'right',resume:true,readout:true,
@@ -40,11 +42,14 @@ export function normalize(v={}, full=true) {
         if(Number.isFinite(v[k]))out[k]=clamp(+v[k].toFixed(3),lo,hi);
     }
     for(const [k,allowed] of Object.entries(enums))if(allowed.includes(v[k]))out[k]=v[k];
+    // Import both global and per-character switches from 2.2.1.
+    if(!enums.prose.includes(v.prose)&&typeof v.cardSafe==='boolean')out.prose=v.cardSafe?'card':'smart';
     for(const k of bools)if(typeof v[k]==='boolean')out[k]=v[k];
     for(const k of ['morning','evening'])if(typeof v[k]==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v[k]))out[k]=v[k];
     if(Array.isArray(v.order)){
         const order=[...new Set(v.order.filter(k=>tools.includes(k)))];
         for(const k of ['reading','bar'])if(!order.includes(k))order.push(k);
+        if(v.order.includes('hub')&&!order.includes('auto'))order.splice(order.indexOf('bar'),0,'auto');
         out.order=order;
     }
     return out;
@@ -84,18 +89,19 @@ export function preferenceStore(account, compact, warn){
     }
     const key=scope+'.profiles';
     const sanitize=arr=>Array.isArray(arr)?arr.filter(item=>typeof item?.name==='string'&&item.name.trim()&&validLayout(item.layout)).slice(0,12).map(item=>({
-        name:item.name.trim().slice(0,28),layout:normalize(item.layout),theme:look(item.theme)?.id,
+        name:item.name.trim().slice(0,28),layout:subset(normalize(item.layout,false)),theme:look(item.theme)?.id,
         cover:look(item.cover)?.id,star:item.star===true
     })):[];
-    let profiles=sanitize(read(key,[]));
+
     const flush=(k,v)=>{if(!write(k,v))warn('浏览器未能保存，本次调整仅在本页有效。')};
     // Keep only reading and writing choices per role. Privacy and device controls
     // always remain per browser. Never store the role's literal name.
     const visual=new Set(['font','quote','aside','actors','grain','letter','weight','title','align','art','paper','motion',
         'light','dark','auto','morning','evening','player','size','gap','line','margin','width','indent',
-        'avatar','mode','cardSafe','quietMeta','autoFocus','shortcuts','tint','plan',
+        'avatar','mode','prose','quietMeta','autoFocus','shortcuts','tint','plan',
         'finish','hints','speed','pace','softRead']);
     const subset=value=>Object.fromEntries(Object.entries(value).filter(([k])=>visual.has(k)));
+    let profiles=sanitize(read(key,[]));
     let roleKey='',override=null,merged=null,scheme=null;
     function loadRole(){
         const c=ctx();
@@ -127,8 +133,8 @@ export function preferenceStore(account, compact, warn){
         layouts[slot()]=v;flush(scope+'.'+slot(),v);
     }
     // A visual preset must never turn draft retention back on.
-    const apply=v=>set({...v,drafts:get().drafts});
-    const shared=layout=>{const item={...layout};delete item.drafts;return item};
+    const apply=v=>set({...get(),...subset(v)});
+    const shared=layout=>subset(layout);
     function validLayout(v){
         if(!v||typeof v!=='object'||Array.isArray(v))return false;
         const keys=Object.keys(normalize(v,false));
@@ -141,7 +147,7 @@ export function preferenceStore(account, compact, warn){
         const name=one&&typeof payload.name==='string'?payload.name.trim().slice(0,28):'';
         if(one&&(!name||!Object.keys(subset(normalize(payload.layout,false))).length))throw Error('这份方案缺少名称或排版内容。');
         return {one,name:name||'排版与方案合集',theme:look(payload.theme)?.id,cover:look(payload.cover)?.id,
-            layout:one?subset(normalize(payload.layout,false)):shared(normalize(payload.layout)),
+            layout:one?subset(normalize(payload.layout,false)):shared(normalize(payload.layout,false)),
             profiles:one?[]:sanitize(payload.profiles)};
     }
     function saveProfiles(list){

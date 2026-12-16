@@ -1,3 +1,4 @@
+import {createScroller} from './scroll.js';
 import {byId,ctx,bookKey,stamp,locate,analyze,clamp,read,write,forget,hash,generating} from './state.js';
 
 const frame=()=>new Promise(done=>requestAnimationFrame(done));
@@ -17,18 +18,24 @@ function getBook(key){
         seen:Number(v.seen)||0
     };
 }
-export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,showPlayer}){
+export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,showPlayer,device,refreshTime}){
     const chat=byId('chat');
     let book=empty(),key='',count=0,words=0,headings=[],measurements=[];
     let position={id:0,fraction:0,end:false,ratio:0}, restore=null;
-    let tick=0,indexJob=0,recordJob=0,autoId=0,progressJob=0,arrival=0,saveJob=0;
+    let tick=0,indexJob=0,recordJob=0,progressJob=0,arrival=0,saveJob=0;
     let busy=false,dirty=false,destroyed=false,canRecord=false,touched=0,time=performance.now(),idle=time;
-    let epoch=0,jumpToken=0,blocked=false,scrollTarget=0,previousTime=0;
-    let paused=false,lastProgress=0,lastCheck=0,lastRecord=0,originalShift='',smooth=false;
+    let epoch=0,jumpToken=0,blocked=false;
+    let paused=false;
+    const scroller=createScroller(chat,{
+        speed,alive:()=>enabled()&&!busy&&!destroyed,
+        blocked:()=>generating()||key!==getKey(),
+        heartbeat:store=>{progress(false);if(store)record()},
+        done:()=>pause()
+    });
     const item=id=>chat.querySelector(':scope > .mes[mesid="'+Number(id)+'"]');
     const available=()=>Boolean(enabled()&&key&&ctx().chat?.length);
     const getKey=()=>bookKey(prefs.scope,ctx());
-    const state=()=>({book,count,words,position,headings,busy,paused,auto:Boolean(autoId),available:available(),restore});
+    const state=()=>({book,count,words,position,headings,busy,paused,auto:scroller.active,available:available(),restore});
     function flush(force=false){
         if(!key||(!dirty&&!force))return true;
         const ok=write(key,book);
@@ -201,9 +208,9 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         const cursor=prefs.get().resume?book.cursors.find(r=>r.code===code):null;
         return {id,code,cursor};
     }
-    function record(){
-        if(!canRecord||busy||!key||key!==getKey()||!available()||restore||generating())return;
-        const current=anchor(true);
+    function record(at=null){
+        if(!chat.isConnected||!canRecord||busy||!key||key!==getKey()||!available()||restore||generating())return;
+        const current=at?.id!=null?at:anchor(true);
         if(!current)return;
         book.position={...current,stamp:stamp(ctx().chat[current.id])};
         keepCursor(current);
@@ -217,55 +224,34 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
             clearTimeout(recordJob);recordJob=setTimeout(record,330);
         }
     }
+    // Read the visible message only after native momentum stops. During a drag
+    // no message is queried and no synchronous storage operation is performed.
+    function finishScroll(){
+        progressJob=0;
+        if(scroller.active||!enabled()||destroyed||busy||!key||generating())return;
+        const at=anchor(true);if(!at)return;
+        position=at;paint(state());
+        clearTimeout(recordJob);
+        if(canRecord)record(at);
+    }
     function queueProgress(){
-        if(autoId||progressJob)return;
-        progressJob=requestAnimationFrame(()=>{progressJob=0;if(!autoId)progress()});
+        if(scroller.active||!enabled()||destroyed)return;
+        clearTimeout(progressJob);progressJob=setTimeout(finishScroll,280);
     }
     function pause(remember=false){
-        if(!autoId)return;
+        if(!scroller.active)return;
         paused=remember===true;
-        cancelAnimationFrame(autoId);autoId=0;
-        if(smooth)chat.style.translate=originalShift;
-        chat.classList.remove('jt2-rolling');
+        scroller.stop();
         if(enabled()&&!destroyed)progress();
     }
     function auto(){
-        if(autoId){pause();return false}
+        if(scroller.active){pause();return false}
         if(!available()){notify('先打开一段聊天。');return false}
         if(generating()||busy){notify('请等待当前回复或跳转完成。');return false}
         if(chat.scrollTop+chat.clientHeight>=chat.scrollHeight-2){notify('已到末尾。');return false}
-        paused=false;previousTime=lastProgress=lastCheck=0;scrollTarget=chat.scrollTop;lastRecord=performance.now();
-        originalShift=chat.style.translate;
-        smooth='translate' in chat.style&&getComputedStyle(chat).translate==='none';
-        if(smooth)chat.classList.add('jt2-rolling');
-        // Native scrollTop is rounded by the browser. Compensate only the measured
-        // fractional remainder, keeping DOM positions, selection and scroll events native.
-        let lastTop=scrollTarget,limit=chat.scrollHeight-chat.clientHeight;
-        const move=t=>{
-            if(!enabled()||document.hidden||busy||destroyed){pause();return}
-            if(t-lastCheck>=220||!lastCheck){
-                lastCheck=t;
-                if(generating()||key!==getKey()||document.querySelector('dialog[open]')){pause();return}
-                limit=chat.scrollHeight-chat.clientHeight;
-            }
-            const now=chat.scrollTop;
-            if(Math.abs(now-lastTop)>1)scrollTarget=now;
-            if(previousTime)scrollTarget+=Math.min(44,Math.max(0,t-previousTime))*speed()/1000;
-            previousTime=t;
-            if(scrollTarget>=limit-.1){
-                limit=chat.scrollHeight-chat.clientHeight;
-                if(scrollTarget>=limit-.1){chat.scrollTop=limit;pause();return}
-            }
-            if(t-lastProgress>=140){
-                lastProgress=t;progress(false);
-                if(t-lastRecord>10000){lastRecord=t;record()}
-            }
-            if(Math.abs(scrollTarget-now)>=.5){chat.scrollTop=scrollTarget;lastTop=chat.scrollTop}
-            else lastTop=now;
-            if(smooth)chat.style.translate='0 '+(lastTop-scrollTarget).toFixed(4)+'px';
-            autoId=requestAnimationFrame(move);
-        };
-        autoId=requestAnimationFrame(move);paint(state());return true;
+        clearTimeout(recordJob);clearTimeout(progressJob);progressJob=0;
+        paused=false;scroller.start(device.options.lite);
+        paint(state());return true;
     }
     function settle(request,block=0){
         if(!request||!key||!enabled())return;
@@ -324,10 +310,14 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
                 }else settle({...options,id},options.fraction?0:6);
             };
             scroll();
-            if(options.resume){
+            // The first visible frame resolves deferred row heights. A second
+            // alignment is limited to this explicit navigation and is cancelled
+            // immediately by any new touch, wheel or keyboard gesture.
+            if(options.resume||chat.classList.contains('jt3-long')){
                 const before=touched;
-                await new Promise(ok=>setTimeout(ok,95));
-                if(before===touched&&current())scroll();
+                if(options.resume)await new Promise(ok=>setTimeout(ok,95));
+                else{await frame();await frame()}
+                if(before===touched&&current()&&!generating())scroll();
             }
             if(!current())return false;
             restore=null;canRecord=true;
@@ -373,7 +363,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
     function leave(){
         paused=false;pause();epoch++;jumpToken++;busy=false;
         clearTimeout(indexJob);clearTimeout(recordJob);clearTimeout(arrival);clearTimeout(saveJob);
-        cancelAnimationFrame(progressJob);progressJob=0;
+        clearTimeout(progressJob);progressJob=0;
         flush();book=empty();key='';words=count=0;measurements=[];headings=[];restore=null;canRecord=false;
     }
     function event(){
@@ -400,8 +390,10 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
             forget(oldKey);
         }
     });
-    listen(chat,'scroll',queueProgress,{passive:true});
+    if('onscrollend' in chat)listen(chat,'scrollend',queueProgress,{passive:true});
+    else listen(chat,'scroll',queueProgress,{passive:true});
     function interrupt(){
+        clearTimeout(progressJob);progressJob=0;
         idle=performance.now();touched++;pause(true);
         if(busy){jumpToken++;busy=false;paint(state())}
     }
@@ -409,16 +401,16 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
     listen(document,'keydown',e=>{if(enabled()){idle=performance.now();if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.key))interrupt()}});
     listen(document,'pointerdown',()=>{idle=performance.now()},{passive:true});
     listen(window,'resize',queueProgress);
-    listen(document,'focusin',e=>{if(autoId&&e.target.closest('textarea,[contenteditable=true]'))pause(true)});
-    listen(document,'toggle',e=>{if(autoId&&e.target.matches?.('dialog[open]'))pause()},{capture:true});
+    listen(document,'focusin',e=>{if(scroller.active&&e.target.closest('textarea,[contenteditable=true]'))pause(true)});
+    listen(document,'toggle',e=>{if(scroller.active&&e.target.matches?.('dialog[open]'))pause()},{capture:true});
     listen(document,'visibilitychange',()=>{time=idle=performance.now();if(document.hidden){pause(true);record();flush()}});
     listen(window,'pagehide',()=>{pause();record();flush()});
     tick=setInterval(()=>{
         const t=performance.now(),dt=t-time;time=t;
-        if(!enabled()||!key||document.hidden||(!autoId&&t-idle>120000)||dt>9000||key!==getKey())return;
+        if(!enabled()||!key||document.hidden||(!scroller.active&&t-idle>120000)||dt>9000||key!==getKey())return;
         book.seconds+=dt/1000;dirty=true;
         if(Math.floor(book.seconds)%15===0)flush();
-        paint(state());
+        refreshTime?.(state);
     },1000);
     return {state,edit,remove,resolveList,titles,progress,anchor,selectedAt,settle,start,leave,auto,pause,jump,index,ignoreRestore,flush,record,keepCursor,longReply,
        destroy(){record();destroyed=true;clearInterval(tick);leave()}

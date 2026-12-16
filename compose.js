@@ -15,8 +15,9 @@ const config=v=>({
 });
 const fancy='iframe,button,details,pre,code,canvas,svg,textarea,input,video,audio,script,style,[hidden],[aria-hidden="true"]';
 export function latestSpeech(){
-    const rows=byId('chat').querySelectorAll(':scope>.mes[is_user="false"][is_system="false"]:not(.smallSysMes)');
-    const el=rows[rows.length-1];if(!el)return null;
+    let el=byId('chat').lastElementChild;
+    while(el&&!el.matches('.mes[is_user="false"][is_system="false"]:not(.smallSysMes)'))el=el.previousElementSibling;
+    if(!el)return null;
     const text=el.querySelector(':scope>.mes_block>.mes_text');
     if(!text)return null;
     const speaker=el.getAttribute('ch_name')||el.querySelector('.name_text')?.textContent||'对方';
@@ -24,8 +25,8 @@ export function latestSpeech(){
         const p=text.children[i];
         if(!p.matches('p:not([style],[class],[hidden])')||p.querySelector(fancy))continue;
         const q=[...p.querySelectorAll('q:not([class],[style])')].pop();
-        let line=q?.innerText?.trim();
-        if(!line)line=[...p.innerText.matchAll(/[“「『"]([^“”「」『』"\n]{1,600})[”」』"]/gu)].pop()?.[1]?.trim();
+        let line=q?.textContent?.trim();
+        if(!line)line=[...p.textContent.matchAll(/[“「『"]([^“”「」『』"\n]{1,600})[”」』"]/gu)].pop()?.[1]?.trim();
         if(line)return {speaker,line:line.replace(/^[“「『"]|[”」』"]$/g,'').slice(0,600)};
     }
     return null;
@@ -49,8 +50,8 @@ export function createComposer(deps){
             btn('phrases','常用语',icon('star',14)+'常用语'));
     }
     function hint(){
-        if(!ready||!enabled()||!prefs.get().hints||generating()||
-            !(document.activeElement===area||bar.contains(document.activeElement))){cue.hidden=true;return}
+        if(!ready||!enabled()||!prefs.get().hints||
+            !(document.activeElement===area||bar.contains(document.activeElement))||generating()){if(!cue.hidden)cue.hidden=true;return}
         const last=latestSpeech(),key=last?last.speaker+last.line:'';
         cue.hidden=!key||muted===key;
         if(!cue.hidden){
@@ -190,15 +191,17 @@ export function createComposer(deps){
     // history, preserve the top line instead. Only reverse that exact adjustment.
     const chat=byId('chat');
     let before=null,oldHeight=0,oldWidth=0,adjustFrame=0,resize=null;
-    function pinWriting(){
+    function pinWriting(previousHeight=0){
         if(!ready||!enabled()||journal.state().busy||surface.running||generating())return;
         // Bind on first interaction, after ST has registered its scroll adjustment.
         if(!resize){
             resize=new ResizeObserver(resized);resize.observe(chat);
             oldWidth=chat.offsetWidth;oldHeight=chat.offsetHeight;
         }
+        const adjusted=typeof previousHeight==='number'&&previousHeight>0;
+        if(adjusted){oldHeight=previousHeight;oldWidth=chat.offsetWidth}
         const top=chat.scrollTop;
-        if(chat.scrollHeight-top-(oldHeight||chat.clientHeight)<4){before=null;return}
+        if(chat.scrollHeight-top-chat.clientHeight<4){before=null;return}
         before={key:currentKey,top,until:performance.now()+850};
     }
     function resized(){
@@ -218,6 +221,8 @@ export function createComposer(deps){
         if(Math.abs(chat.scrollTop-expected.top)<1.5)adjustFrame=requestAnimationFrame(correct);
         else correct();
     }
+    const releasePin=()=>{before=null;cancelAnimationFrame(adjustFrame)};
+    for(const name of ['pointerdown','wheel','touchstart'])listen(chat,name,releasePin,{passive:true});
     listen(area,'pointerdown',pinWriting,{passive:true});
     listen(area,'input',pinWriting);
     listen(area,'blur',pinWriting);
@@ -266,5 +271,5 @@ export function createComposer(deps){
         for(const b of quick())b.classList.remove('jt2-pinned');
         drafts.leave();role=currentKey=signature=muted='';pins=[];
     }
-    return {mount,clear,sync,configure,quote,large,clearDrafts:drafts.clearAll};
+    return {mount,clear,sync,pinWriting,configure,quote,large,clearDrafts:drafts.clearAll};
 }
