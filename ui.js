@@ -42,6 +42,7 @@ export const glyphs={
     settings:'M4 7h7M15 7h5M4 17h3M11 17h9M11 7a2 2 0 104 0 2 2 0 10-4 0M7 17a2 2 0 104 0 2 2 0 10-4 0',
     stack:'M3 8l9-5 9 5-9 5zM3 13l9 5 9-5M3 17l9 5 9-5',
     leaf:'M4 16Q2 5 21 3Q21 22 7 19M3 21L15 9',
+    activity:'M2 12h5l3-8 4 16 3-8h5',
     star:'M12 3l2.8 5.7 6.2.9-4.5 4.3 1.1 6.1-5.6-2.9L6.4 20l1.1-6.1L3 9.6l6.2-.9z'
 };
 export const titles={toc:'目录',marks:'书签',reading:'阅读',night:'夜间',day:'日间',focus:'沉浸',exit:'退出',bar:'酒馆',shelf:'书架',auto:'滚读',pause:'暂停',options:'偏好',art:'外观',tools:'工具栏',profiles:'我的方案',plans:'搭配'};
@@ -89,6 +90,8 @@ const desktop=deviceToggle('pin','保持侧栏展开')+deviceToggle('icons','工
     toggle('dockNative','默认显示酒馆工具')+btn('tools','定制工具栏',icon('settings',17)+'定制工具栏'+icon('right',17),'jt2-navigate')+
     '<p class="jt2-help jt3-keys">Alt + R 阅读设置　Alt + I 沉浸　Alt + B 书签</p>';
 const layoutSwitch=choose('layout','界面布局',[['auto','自动识别'],['mobile','手机'],['desktop','电脑']]).replace('data-select','data-interface');
+const frameSwitch=choose('frames','深色卡片底色',[['auto','智能适配'],['light','兼容透明'],['off','保持原样']]).replace('data-select','data-interface')+
+    '<p class="jt2-help">状态栏四周仍有白底时，试试「兼容透明」。卡片自带夜间配色时可选「保持原样」。</p>';
 const recent='<section id="jt2-last" hidden>'+sub('最近的长回复','<small></small>')+
     '<div class="jt2-segment">'+btn('reply-head','从这条回复开头读','从头读')+btn('reply-resume','接着上次的位置阅读','接着读')+'</div></section>';
 const rp=choose('shortcuts','书写工具',[['typing','输入时显示'],['always','常驻'],['off','隐藏']])+
@@ -124,10 +127,11 @@ const options=(mobile,touch)=>group('阅读习惯',
     group('角色扮演与书写',rp)+
     group('自动滚读',paceSettings+btn('auto','自动滚读',icon('auto',16)+'开始滚读','jt2-wide jt2-autobtn'))+
     (mobile?touch?group('手机操作',handset):'':group('电脑操作',desktop))+
-    group('兼容与性能',proseChoice+deviceToggle('lite','轻量渲染')+layoutSwitch+
+    group('兼容与性能',proseChoice+frameSwitch+deviceToggle('lite','轻量渲染')+layoutSwitch+
         '<p class="jt2-help">轻量渲染会省去纸纹和动态装饰。过窄的窗口会自动使用紧凑布局。</p>')+
+    btn('diagnose','诊断中心与运行日志',icon('activity',18)+'诊断中心<span class="jt3-log-link">'+(document.body.classList.contains('jt3-notice')?'建议检查':'自检与日志')+'</span>'+icon('right',17),'jt2-navigate')+
     btn('profiles','保存与分享方案',icon('stack',17)+'我的方案'+icon('right',17),'jt2-navigate')+
-    '<div class="jt2-note">江汀书房　3.0 · 轻盈<small>阅读偏好与草稿仅保存在本机。</small></div>';
+    '<div class="jt2-note">江汀书房　3.1.0<small>阅读偏好与草稿仅保存在本机。</small></div>';
 const pages={plans:'',reading,art:appearance,options,
  tools:'<p class="jt2-help">调整常驻工具及顺序。阅读和酒馆入口始终保留。</p><div id="jt2-order"></div>'+setBtn('reset-tools','恢复工具栏','reset'),
  profiles:sub('我的方案','<span class="jt2-muted" id="jt2-slots"></span>')+

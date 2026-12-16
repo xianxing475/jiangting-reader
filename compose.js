@@ -191,6 +191,12 @@ export function createComposer(deps){
     // history, preserve the top line instead. Only reverse that exact adjustment.
     const chat=byId('chat');
     let before=null,oldHeight=0,oldWidth=0,adjustFrame=0,resize=null;
+    const nativeMobile=()=>document.body.dataset.jt3Layout==='mobile'&&
+        Boolean(globalThis.__TAURITAVERN__||globalThis.__TAURITAVERN_MAIN_READY__);
+    // TT resizes its WebView several times for one IME transition. Back can
+    // hide the keyboard without blurring the editor, even minutes later.
+    const holding=()=>Boolean(before?.native&&before.key===currentKey&&
+        (document.activeElement===area||bar.contains(document.activeElement)||performance.now()<before.until));
     function pinWriting(previousHeight=0){
         if(!ready||!enabled()||journal.state().busy||surface.running||generating())return;
         // Bind on first interaction, after ST has registered its scroll adjustment.
@@ -199,34 +205,83 @@ export function createComposer(deps){
             oldWidth=chat.offsetWidth;oldHeight=chat.offsetHeight;
         }
         const adjusted=typeof previousHeight==='number'&&previousHeight>0;
+        if(holding()&&nativeMobile()&&chat.offsetWidth===before.width){
+            // Preserve the position observed *before* revealing the composer.
+            // A resize/update callback may already see TT's offset.
+            if(!adjusted)before.until=performance.now()+1000;
+            return;
+        }
         if(adjusted){oldHeight=previousHeight;oldWidth=chat.offsetWidth}
         const top=chat.scrollTop;
         if(chat.scrollHeight-top-chat.clientHeight<4){before=null;return}
-        before={key:currentKey,top,until:performance.now()+850};
+        before={key:currentKey,top,until:performance.now()+850,native:!adjusted&&nativeMobile(),
+            width:chat.offsetWidth,height:chat.offsetHeight};
     }
     function resized(){
         const height=chat.offsetHeight,width=chat.offsetWidth,delta=height-oldHeight;
         const same=width===oldWidth;
         oldWidth=width;oldHeight=height;
-        if(!before||!same||!ready||!enabled()||Math.abs(delta)<=1||performance.now()>before.until||
-            before.key!==currentKey||surface.running||journal.state().busy||generating())return;
+        if(!before||!ready||!enabled())return;
+        if(!same||before.key!==currentKey||surface.running||journal.state().busy||generating()||
+            (!holding()&&performance.now()>before.until)){releasePin();return}
+        if(Math.abs(delta)<=1)return;
+        stopFollowing();
         const expected=before;
         const correct=()=>{
             if(!ready||before!==expected||currentKey!==expected.key||journal.state().busy||!enabled()||surface.running||generating())return;
+            if(expected.native&&nativeMobile()){
+                const to=Math.min(expected.top,Math.max(0,chat.scrollHeight-chat.clientHeight));
+                const shift=Math.abs(chat.scrollTop-to);
+                // Reject changes exceeding the measured viewport movement.
+                // Small intermediate IME steps can arrive in a single frame.
+                if(shift>.5&&shift<=Math.max(Math.abs(height-expected.height),Math.abs(delta))+2)chat.scrollTop=to;
+                return;
+            }
             if(Math.abs(chat.scrollTop+delta-expected.top)<1.5)chat.scrollTop=expected.top;
         };
         // Some ST builds register the host ResizeObserver after extensions.
         // Recheck on the next frame only when the native shift has not run yet.
         cancelAnimationFrame(adjustFrame);
-        if(Math.abs(chat.scrollTop-expected.top)<1.5)adjustFrame=requestAnimationFrame(correct);
+        if(expected.native){correct();adjustFrame=requestAnimationFrame(correct)}
+        else if(Math.abs(chat.scrollTop-expected.top)<1.5)adjustFrame=requestAnimationFrame(correct);
         else correct();
     }
-    const releasePin=()=>{before=null;cancelAnimationFrame(adjustFrame)};
-    for(const name of ['pointerdown','wheel','touchstart'])listen(chat,name,releasePin,{passive:true});
+    // While an Android keyboard is open the reader may move to another
+    // paragraph. Capture just the native scroll offset until the gesture ends.
+    // Changing height is the start of a resize, not more manual travel.
+    let following=false;
+    function stopFollowing(){
+        if(!following)return;
+        following=false;
+        chat.removeEventListener('scroll',follow);
+        chat.removeEventListener('scrollend',stopFollowing);
+    }
+    function follow(){
+        if(!before||before.key!==currentKey||chat.offsetHeight!==before.height){stopFollowing();return}
+        before.top=chat.scrollTop;
+    }
+    function releasePin(){
+        stopFollowing();before=null;cancelAnimationFrame(adjustFrame);
+    }
+    function handoff(){
+        releasePin();
+        if(!ready||!enabled()||document.activeElement!==area||!document.body.classList.contains('jt3-typing'))return;
+        pinWriting();
+        if(!before?.native)return;
+        following=true;
+        chat.addEventListener('scroll',follow,{passive:true});
+        chat.addEventListener('scrollend',stopFollowing,{passive:true});
+    }
+    for(const name of ['pointerdown','wheel','touchstart'])listen(chat,name,handoff,{passive:true});
+    on('CHAT_CHANGED',releasePin);
+    on('GENERATION_STARTED',releasePin);
+    listen(document,'keydown',e=>{
+        if(['PageUp','PageDown'].includes(e.key)||!form.contains(e.target)&&['Home','End','ArrowUp','ArrowDown'].includes(e.key))releasePin();
+    });
+    listen(document,'visibilitychange',()=>{if(document.hidden)releasePin()});
     listen(area,'pointerdown',pinWriting,{passive:true});
     listen(area,'input',pinWriting);
     listen(area,'blur',pinWriting);
-    for(const ev of ['pointerdown','touchstart','wheel'])listen(chat,ev,()=>before=null,{passive:true});
     function writing(){
         clearTimeout(blurJob);
         if(!ready)return;
@@ -265,11 +320,11 @@ export function createComposer(deps){
         if(document.activeElement===area)writing();
     }
     function clear(){
-        resize?.disconnect();resize=null;cancelAnimationFrame(adjustFrame);before=null;oldHeight=oldWidth=0;
+        resize?.disconnect();resize=null;releasePin();oldHeight=oldWidth=0;
         ready=false;observer?.disconnect();bar.remove();cancelAnimationFrame(job);job=0;
         pressing=false;clearTimeout(blurJob);bar.classList.remove('jt2-writing');
         for(const b of quick())b.classList.remove('jt2-pinned');
         drafts.leave();role=currentKey=signature=muted='';pins=[];
     }
-    return {mount,clear,sync,pinWriting,configure,quote,large,clearDrafts:drafts.clearAll};
+    return {mount,clear,sync,pinWriting,releasePin,holding,configure,quote,large,clearDrafts:drafts.clearAll};
 }

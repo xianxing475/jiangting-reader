@@ -1,4 +1,4 @@
-import {ctx,bookKey,read,write,byId,generating,hash} from './state.js';
+import {ctx,bookKey,read,write,byId,generating,hash,readingPercent} from './state.js';
 import {node,icon,btn,make} from './ui.js';
 import {looks} from './palettes.js';
 
@@ -32,7 +32,7 @@ export function createShelf({scope,listen,onOpen,afterClose,notify}){
             const thumb=img&&img!=='none'?c.getThumbnailUrl('avatar',img):'';
             const last=Number(x.date_last_chat)||Number(x.last_chat)||0;
             const current=group?c.groupId===x.id:!c.groupId&&String(c.characterId)===String(id);
-            const pct=v?.position?.ratio!=null?Math.round(v.position.ratio*100):null;
+            const pct=v?.position?.ratio!=null?readingPercent(v.position.ratio):null;
             const note=current?'正在阅读':group?'群聊 · '+(x.members?.length||0)+' 人':pct!=null?'读至 '+pct+'%':last?'继续阅读':'打开故事';
             const liked=isFav(x.fav)||isFav(x.data?.extensions?.fav);
             all.push({id,group,token,avatar:x.avatar,name:x.name,current,thumb,note,liked,when:Math.max(last,Number(v?.seen)||0),tag:looks[parseInt(token.split('.')[0],36)%looks.length]});

@@ -1,8 +1,9 @@
-import {byId,bookKey,ctx,read,write,forget} from './state.js';
+import {byId,bookKey,renamedBooks,ctx,read,write,forget} from './state.js';
 
 export function createDrafts({prefs,listen,on,enabled,notify}){
     const area=byId('send_textarea'),prefix=prefs.scope+'.draft.';
-    const keyFor=()=>{const k=bookKey('',ctx());return k?prefix+k.slice(6):''};
+    const draftKey=k=>k?prefix+k.slice('.book.'.length):'';
+    const keyFor=()=>draftKey(bookKey('',ctx()));
     let key='',job=0,pending=null,previous='',restoring=false,enabledHere=false,warned=false,ready=false;
     const warn=()=>{if(!warned)notify('本地空间不足，草稿暂未保存。');warned=true};
     const allowed=s=>Boolean(s.trim()&&!s.trimStart().startsWith('/')&&s.length<=120000);
@@ -57,6 +58,23 @@ export function createDrafts({prefs,listen,on,enabled,notify}){
     listen(area,'input',changed);
     listen(window,'pagehide',flush);
     listen(document,'visibilitychange',()=>{if(document.hidden)flush()});
+    on('CHAT_RENAMED',event=>{
+        if(!enabled()||!prefs.get().drafts)return;
+        const pair=renamedBooks('',event);
+        if(!pair)return;
+        const old=draftKey(pair.from),next=draftKey(pair.to);
+        if(pending?.key===old)flush();
+        const original=read(old);
+        if(original?.v!==1||typeof original.body!=='string'||!allowed(original.body))return;
+        // Never overwrite a newer draft, or discard the only saved copy on
+        // quota failure. Existing text supplied by another extension wins.
+        if(pending?.key===next||read(next)!==null){
+            notify('新名称下已有草稿，原草稿仍保留在旧名称下。');return;
+        }
+        if(!write(next,original)){warn();return}
+        if(!forget(old))notify('草稿已迁移，旧副本未能移除。');
+        if(keyFor()===next){ready=false;sync()}
+    });
     on('MESSAGE_SENT',()=>{
         if(!enabled()||!key||!enabledHere||key!==keyFor())return;
         if(area.value===''){previous='';pending=null;clearTimeout(job);forget(key)}

@@ -7,6 +7,20 @@ export function attach({panel,foot,entrance,form,listen,route,view,tap,wake,hide
     const footer=document.createElement('footer');
     footer.innerHTML='<small id="jt2-hint"></small>'+btn('done','完成','完成','jt2-filled');
     panel.append(footer);
+    const expand=document.createElement('button');
+    expand.className='jt3-expand';expand.type='button';
+    expand.innerHTML=icon('up',16)+'展开设置';
+    panel.querySelector('header').append(expand);
+    let overlays=false;
+    const restore=()=>{if(panel.dataset.sheet==='preview')delete panel.dataset.sheet};
+    listen(expand,'click',restore);
+    listen(panel,'jt3expand',restore);
+    listen(panel,'jt3preset',()=>{
+        if(overlays&&panel.dataset.page==='plans'){
+            panel.dataset.sheet='preview';
+            panel.querySelector('.jt2-content').scrollTop=0;
+        }
+    });
     entrance.innerHTML=icon('reading',20)+'<span>书房</span>';entrance.dataset.jt='return';
     entrance.title='返回书房工具';entrance.setAttribute('aria-label',entrance.title);
     document.body.append(dock);
@@ -26,6 +40,8 @@ export function attach({panel,foot,entrance,form,listen,route,view,tap,wake,hide
     });
     let signature='',highlight='';
     function render(page,layout,p){
+        overlays=!layout.side&&layout.standard&&layout.screenHeight>=360;
+        if(!overlays||page!=='plans')restore();
         const order=p.order||defaults,v=view();
         const sig=[...order,layout.night,v.running,v.focused,layout.icons].join('.');
         if(sig!==signature){
@@ -44,5 +60,5 @@ export function attach({panel,foot,entrance,form,listen,route,view,tap,wake,hide
             b.setAttribute('aria-pressed',String(id===chosen||id==='focus'&&v.focused||id==='auto'&&v.running));
         }
     }
-    return {render,dispose(){dock.remove();footer.remove()}};
+    return {render,dispose(){restore();expand.remove();dock.remove();footer.remove()}};
 }

@@ -1,4 +1,4 @@
-import {velocity} from './presets.js';
+import {velocity,catalog} from './presets.js';
 import {looks} from './palettes.js';
 import {look,clamp,byId,activeLook} from './state.js';
 import {node} from './ui.js';
@@ -32,10 +32,17 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
     probe.setAttribute('aria-hidden','true');
     const dark=matchMedia('(prefers-color-scheme: dark)'),still=matchMedia('(prefers-reduced-motion: reduce)');
     const silk=new Image(),canvas=node('canvas'),cache=new Map();
+    let warming=0,warmed=false,textureStyle;
     let layout={},applied='',weather='',previous='',baseKey='',base;
+    let restingWidth=0,restingHeight=0,restingHeader='';
     const css=new Set();
     function set(k,v){
         k='--jt2-'+k;
+        // A PNG can be tens of kilobytes. Keep it off the host's inline
+        // style attribute, which other extensions observe on every resize.
+        if(k==='--jt2-paper'&&textureStyle){
+            textureStyle.setProperty(k,v);return;
+        }
         css.add(k);
         if(body.style.getPropertyValue(k)!==String(v))body.style.setProperty(k,String(v));
     }
@@ -47,9 +54,22 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
             const gc=canvas.getContext('2d');gc.globalAlpha=grain/100;
             gc.drawImage(silk,0,0);
             cache.set(grain,'url("'+canvas.toDataURL('image/png')+'")');
-            if(cache.size>5)cache.delete(cache.keys().next().value);
+            if(cache.size>8)cache.delete(cache.keys().next().value);
         }
         return cache.get(grain);
+    }
+    // Five small 144px textures. Only warm them when a reader actually opens
+    // the presets. Skip idle preparation on lightweight and unsupported hosts.
+    function warm(){
+        if(warming||warmed||compact.options.lite||!silk.naturalWidth||!window.requestIdleCallback)return;
+        const steps=catalog.map(item=>item.options.grain).filter(n=>n&&n<100&&!cache.has(n));
+        const pass=()=>{
+            warming=0;
+            if(!enabled()||compact.options.lite)return;
+            if(steps.length)paper(steps.shift());
+            if(steps.length)warming=requestIdleCallback(pass);else warmed=true;
+        };
+        if(steps.length)warming=requestIdleCallback(pass);
     }
     listen(silk,'load',()=>{if(enabled())set('paper',paper(prefs.get().grain))});
     silk.src=url('silk.png');
@@ -101,6 +121,15 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
         const view=window.visualViewport,screenHeight=innerHeight,screenWidth=innerWidth;
         const keyboard=Boolean(view&&document.activeElement?.matches('input,textarea,[contenteditable=true]')&&
             view.scale<=1.02&&screenHeight-view.height>80);
+        // TT gives the WebView the space *above* its IME. visualViewport and
+        // innerHeight then shrink together. Keep the native insets untouched.
+        const typing=narrow&&document.activeElement===byId('send_textarea');
+        if(restingWidth!==screenWidth||!typing){
+            restingWidth=screenWidth;restingHeight=screenHeight;
+            restingHeader=narrow?getComputedStyle(root).getPropertyValue('--jt-height').trim():'';
+        }
+        const nativeTyping=typing&&!keyboard&&restingHeight-screenHeight>96&&
+            Boolean(globalThis.__TAURITAVERN__||globalThis.__TAURITAVERN_MAIN_READY__);
         const visualHeight=Math.floor(keyboard?view.height:screenHeight);
         const visualTop=Math.floor(keyboard?view.offsetTop:0);
         const ratio=left/screenHeight;
@@ -109,13 +138,16 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
         // Prepare the bundled palettes once. Changing a preset then only selects
         // tokens already present, without replacing a stylesheet mid-interaction.
         if(!color.isConnected){
-            color.textContent=looks.map(theme=>{
+            color.textContent='body.jt2-active{}\n'+looks.map(theme=>{
                 const vars=Object.entries(theme.vars).map(([k,v])=>k+':'+v).join(';');
                 const paper='body.jt2-active[data-jt2-paper="'+theme.id+'"]{'+vars+';--jt-paper:var(--jt2-paper);--jt2-light:'+(theme.dark?'#f1d8ad':'#fffcf1')+';color-scheme:'+(theme.dark?'dark':'light')+';}';
                 const sides='body.jt2-active[data-jt2-art="'+theme.id+'"],body.jt2-active[data-jt2-paper="'+theme.id+'"]:is([data-jt2-art="plain"],[data-jt2-art="original"]){--jt-west:url("'+url(theme.id+'L.webp')+'");--jt-east:url("'+url(theme.id+'R.webp')+'");--jt2-desk:'+theme.desk+';}';
                 return paper+sides;
             }).join('\n');
             document.head.append(color);
+            textureStyle=color.sheet?.cssRules[0]?.style;
+            if(textureStyle&&css.delete('--jt2-paper'))body.style.removeProperty('--jt2-paper');
+            applied='';
         }
         const token=p.grain+'-'+lite;
         if(token!==applied){applied=token;set('paper',paper(p.grain))}
@@ -123,6 +155,10 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
         const setpx=(k,v)=>set(k,v+'px');
         setpx('width',width);setpx('left',left);setpx('panel',panelWidth);setpx('margin',gutter);
         body.classList.toggle('jt2-keyboard',keyboard);
+        // A small WebView during IME animation is not a landscape phone.
+        // Use the real toolbar height measured before typing.
+        if(nativeTyping&&restingHeader)set('resting-header',restingHeader);
+        body.classList.toggle('jt3-typing',nativeTyping);
         setpx('visual-height',visualHeight);setpx('visual-top',visualTop);
         set('west-pos',(art==='day'||art==='night')&&ratio<.16?clamp(27+ratio*75,28,39)+'%':'39%');
         setpx('air',air);setpx('dock',dock);setpx('size',p.size??b.size);
@@ -156,14 +192,17 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
     listen(dark,'change',resync);listen(still,'change',()=>{if(enabled())update()});
     listen(document,'visibilitychange',()=>{if(!document.hidden)resync()});
     function clear(){
+        if(warming)window.cancelIdleCallback?.(warming);
+        warming=0;
         clearInterval(tick);tick=0;
-        for(const cl of ['jt3-icons','jt3-pin','jt3-lite','jt3-sheet','jt3-tools-away'])body.classList.remove(cl);
+        restingWidth=restingHeight=0;
+        for(const cl of ['jt3-icons','jt3-pin','jt3-lite','jt3-sheet','jt3-tools-away','jt3-typing'])body.classList.remove(cl);
         delete body.dataset.jt3Layout;
-        landscape('');color.remove();applied=previous=baseKey='';
+        landscape('');color.remove();textureStyle=null;applied=previous=baseKey='';
         for(const k of css)body.style.removeProperty(k);
         for(const a of ['art','paper','prose','title','player','hand','mode','shortcuts'])body.removeAttribute('data-jt2-'+a);
     }
-    return {paint,get:()=>layout,clear,
+    return {paint,get:()=>layout,clear,warm,
         destroy(){clearInterval(tick);clear();cache.clear()}
     };
 }

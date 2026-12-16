@@ -16,6 +16,7 @@ import {createExcerpts} from './excerpts.js';
 import {createPlatform} from './platform.js';
 
 import {createProse} from './prose.js';
+import {createFrames} from './frames.js';
 
 let setup=null;
 const saved=new WeakMap();
@@ -56,15 +57,19 @@ export function install(){
     if(!setup)setup=provision().finally(()=>{setup=null});
     return setup;
 }
-export function ensureThemes(){
-    if(!read(stampKey()))void install();
+export function ensureThemes(audit){
+    if(!read(stampKey()))void install().then(n=>{
+        if(n==null)audit?.log('未能补齐主题','warn');
+        else if(n>0)audit?.log('已补齐 '+n+' 套主题');
+    });
 }
-export function createReader(stateChanged,lookup){
+export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagnose(){globalThis.toastr?.warning('请刷新页面，让书房各组件更新到同一版本。')}}){
     bindHost(lookup);
     const chat=byId('chat'),prose=createProse(chat,()=>byId('chat'));
     const body=document.body;
     const controller=new AbortController(),off=[];
     const listen=(el,name,fn,options={})=>el?.addEventListener(name,fn,{...options,signal:controller.signal});
+    const frames=createFrames(chat,listen);
     function on(name,fn){
         const c=ctx(),event=c.eventTypes[name];if(!event)return;
         c.eventSource.on(event,fn);off.push(()=>c.eventSource.removeListener(event,fn));
@@ -91,12 +96,47 @@ export function createReader(stateChanged,lookup){
         for(const el of document.querySelectorAll('#top-settings-holder > .drawer > .drawer-content.openDrawer:not(.pinnedOpen)'))
             el.parentElement.querySelector(':scope > .drawer-toggle')?.click();
     }
-    function update(preserve=true){
+    // Let the chosen card respond in the first frame. Font reflow in an
+    // existing chat, especially with embedded cards, can occupy a whole frame.
+    // All other updates consume the saved choice immediately. Never apply a
+    // delayed patch to the next role, device or page.
+    let planFrame=0,planJob=0,lastLook='';
+    function inspect(){
         if(!enabled())return;
+        const layout=appearance.get(),p=prefs.get();
+        return {paper:look(layout.paper)?.title||'自定',layout:layout.narrow?'手机':'电脑',
+            mode:({novel:'小说',talk:'对话',scene:'剧情'})[p.mode],
+            frames:({auto:'智能适配',light:'兼容透明',off:'保持原样'})[compact.options.frames],
+            lite:!!layout.lite};
+    }
+    function clearPlan(){
+        if(!planFrame&&!planJob)return;
+        cancelAnimationFrame(planFrame);clearTimeout(planJob);
+        planFrame=planJob=0;
+        panels.panel.removeAttribute('aria-busy');
+    }
+    function update(preserve=true){
+        clearPlan();
+        if(!enabled())return;
+        if(preserve==='preset'){
+            panels.panel.setAttribute('aria-busy','true');
+            planFrame=requestAnimationFrame(()=>{
+                planJob=setTimeout(()=>update(),0);
+            });
+            return;
+        }
         const pin=preserve&&!notebook.state().busy&&!generating()?notebook.anchor(true):null;
         const previousHeight=pin&&!pin.end?chat.offsetHeight:0;
         if(prefs.slot()!==lastSlot){lastSlot=prefs.slot();prefs.loadRole();surface.nativeBar(prefs.get().dockNative)}
         const layout=appearance.paint(Boolean(panels.page()));
+        frames.sync(layout.night,compact.options.frames);
+        const signature=[layout.paper,layout.narrow,layout.lite,prefs.get().mode,compact.options.frames].join('/');
+        if(lastLook!==signature){
+            lastLook=signature;
+            const s=inspect();
+            audit.log([s.layout,s.paper,s.mode,s.frames,s.lite?'轻量':'标准'].join(' · '));
+            audit.probe();
+        }
         prose.sync(prefs.get().prose);
         panels.controls();surface.sync(panels.page(),layout,notebook.state());
         composer.sync();excerpts.sync();flow.sync();
@@ -133,6 +173,9 @@ export function createReader(stateChanged,lookup){
     function route(id,arg={}){
         if(!enabled())return;
         switch(id){
+            case 'diagnose':
+                if(notebook.state().auto)notebook.pause(true);
+                void audit.diagnose();break;
             case 'plans':case 'reading':case 'toc':case 'marks':case 'art':case 'options':case 'tools':case 'profiles':
                 if(id==='reading'&&!arg.fromPanel)id='plans';
                 if(!arg.fromPanel&&(panels.page()===id||id==='plans'&&['reading','art','options','profiles','tools'].includes(panels.page()))){panels.close();return}
@@ -157,13 +200,16 @@ export function createReader(stateChanged,lookup){
             case 'native-default':surface.nativeBar(Boolean(arg));break;
             case 'focus':
                 autoOwned=false;closeDrawers();panels.close();surface.focus(!surface.focused);break;
-            case 'write':surface.showForm(!surface.peek,!surface.peek);break;
+            case 'write':
+                composer.pinWriting();
+                surface.showForm(!surface.peek,!surface.peek);break;
             case 'fold':prefs.patch({toolFold:!prefs.get().toolFold});update();break;
             case 'night':{
                 const p=prefs.get(),target=appearance.get().night?p.light:p.dark;
                 theme(target);break;
             }
             case 'auto':
+                composer.releasePin();
                 if(notebook.state().auto)notebook.pause(true);
                 else{panels.close();notebook.auto()}
                 break;
@@ -180,6 +226,7 @@ export function createReader(stateChanged,lookup){
             }
             case 'jump':
                 if(generating()){notify('回复生成完毕后即可跳转。');return}
+                composer.releasePin();
                 panels.close();
                 void notebook.jump(arg.id,arg.opts);break;
             case 'generating':
@@ -203,7 +250,7 @@ export function createReader(stateChanged,lookup){
         });
     }
     notebook=journal({
-        prefs,listen,on,notify,enabled,device:compact,refreshTime:state=>{
+        prefs,listen,on,notify,enabled,device:compact,typing:()=>composer?.holding()&&body.classList.contains('jt3-typing'),refreshTime:state=>{
             if(panels?.page()==='toc'||panels?.page()==='marks')panels.paint(state());
         },speed:()=>appearance.get().speed,showPlayer:el=>surface.reveal(el),
         paint:s=>{
@@ -223,8 +270,17 @@ export function createReader(stateChanged,lookup){
     // Opening a bottom sheet or changing tabs must not remeasure the story.
     function panelChange(){
         const layout=appearance.get(),open=Boolean(panels.page());
-        if(layout.narrow!==compact.matches||layout.side&&open!==body.classList.contains('jt2-side')){
+        if(planFrame||layout.narrow!==compact.matches){
             update();return;
+        }
+        if(layout.side&&open!==body.classList.contains('jt2-side')){
+            // The desktop rail only moves the existing column horizontally.
+            // It cannot change wrapping and needs no vertical anchor.
+            if(layout.desktop){
+                const next=appearance.paint(open);
+                panels.controls();surface.panelPage(panels.page(),next);
+            }else update();
+            return;
         }
         panels.controls();surface.panelPage(panels.page(),layout);
     }
@@ -242,9 +298,10 @@ export function createReader(stateChanged,lookup){
     composer=createComposer({...shared,pop});
     excerpts=createExcerpts({...shared,pop,composer});
     function leave(){
+        clearPlan();
         if(!active){compact.clear();return}
         if(chat.isConnected)notebook.record();
-        active=false;prose.clear();notebook.leave();
+        active=false;frames.clear();lastLook='';prose.clear();notebook.leave();
         cancelAnimationFrame(autoFrame);pop.close();composer.clear();flow.clear();excerpts.clear();
         panels.close();shelf.close();surface.clear();appearance.clear();compact.clear();
         for(const el of [panels.panel,panels.font,panels.file,shelf.dialog])el.remove();
@@ -253,6 +310,7 @@ export function createReader(stateChanged,lookup){
     }
     function layoutError(error){
         layoutFailed=true;
+        audit.log('设备布局未能载入','error');
         console.warn('[江汀书房] 设备界面加载失败',error);
         if(!active)compact.clear();
         globalThis.toastr?.warning('书房界面载入失败，请在扩展设置中重新连接。');
@@ -329,7 +387,7 @@ export function createReader(stateChanged,lookup){
     }
     for(const type of ['swiped-left','swiped-right'])listen(window,type,safeSwipe,{capture:true});
     listen(window.visualViewport,'scroll',()=>{if(body.classList.contains('jt2-keyboard'))resize()});
-    listen(document,'focusout',()=>{if(body.classList.contains('jt2-keyboard'))resize()});
+    listen(document,'focusout',()=>{if(body.classList.contains('jt2-keyboard')||body.classList.contains('jt3-typing'))resize()});
     listen(document,'keydown',e=>{
         if(!enabled()||e.isComposing||e.key!=='Escape'||e.defaultPrevented||document.querySelector('dialog[open]'))return;
         if(panels.page())panels.close();
@@ -350,7 +408,7 @@ export function createReader(stateChanged,lookup){
         if(surface.desktop&&compact.options.pin&&appearance.get().side)return;
         if(e.target.closest('#send_form,.mes_edit_buttons,.drawer-content'))panels.close();
     });
-    on('APP_READY',()=>{schedule();ensureThemes()});
+    on('APP_READY',()=>{schedule();ensureThemes(audit)});
     on('GENERATION_STARTED',(type,options,dry)=>{if(enabled()&&!dry&&!['quiet','impersonate'].includes(type))route('generating')});
     on('GENERATION_ENDED',()=>{if(enabled())surface.gen()});
     function destroy(){
@@ -363,7 +421,7 @@ export function createReader(stateChanged,lookup){
         }
     }
     try{sync();void fonts.restore()}catch(e){destroy();throw e}
-    return {destroy,sync,enabled,layoutFailed:()=>layoutFailed,open(){
+    return {destroy,sync,enabled,inspect,checkFrames:frames.sample,layoutFailed:()=>layoutFailed,open(){
         if(!enabled())return;
         closeDrawers();
         if(panels.page())panels.close();

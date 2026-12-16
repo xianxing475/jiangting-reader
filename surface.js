@@ -327,7 +327,9 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update}
         clearTimeout(fadeTimer);fadeTimer=0;
         for(const animation of fades)animation.cancel();
         fades.length=0;
-        if(foot.classList.contains('jt3-tools-away'))foot.classList.remove('jt3-tools-away');
+        if(foot.classList.contains('jt3-tools-away')){
+            foot.classList.remove('jt3-tools-away');chat.classList.remove('jt3-tools-away');
+        }
     }
     listen(chat,'wheel',readQuiet,{passive:true});
     listen(chat,'pointercancel',readQuiet,{passive:true});

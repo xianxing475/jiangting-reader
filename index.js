@@ -1,6 +1,6 @@
-/* 江汀书房 3.0.0 · One native extension for SillyTavern and TauriTavern.
+/* 江汀书房 3.1.0 · One native extension for SillyTavern and TauriTavern.
  * Keep the recovery entry independent from the reader module graph. */
-const version='3.0.0';
+const version='3.1.0';
 const owner=Symbol.for('jiangting.study.v2.host');
 // Some host drawers load a hidden copy of the document. Never mount on its
 // duplicate chat, editor, settings or toolbar. Cache the exceptional path only.
@@ -74,17 +74,104 @@ function supervise(){
     let signal=null,settled=false,failed=false,loading=false,status='',note='',waiting=false;
     const controller=new AbortController();
     const listen=(target,event,fn)=>target.addEventListener(event,fn,{signal:controller.signal});
+    // Keep the recovery log available even when the reader fails to import.
+    // Call sites pass fixed messages and vetted settings, never host error text.
+    const events=[];
+    let doctor=null,opening=false,connection='',diagnosticLoads=0;
+    function log(text,level='info'){
+        if(stopped)return;
+        const last=events.at(-1),at=Date.now();
+        if(last?.text===text&&at-last.at<2500&&last.level===level){last.count++;last.at=at;return}
+        if(events.length>=60)events.shift();
+        events.push({at,level,text,count:1});
+    }
+    const sourceRoot=new URL('.',import.meta.url).href;
+    let probeJob=0,lastAlert='';
+    function indicate(issue){
+        if(!stopped&&document.body)document.body.classList.toggle('jt3-notice',issue);
+        if(!issue)lastAlert='';
+        const hint=id('jt2-panel')?.querySelector('.jt3-log-link');
+        if(hint)hint.textContent=issue?'建议检查':'自检与日志';
+    }
+    function probe(){
+        clearTimeout(probeJob);
+        probeJob=setTimeout(async()=>{
+            if(stopped||document.hidden||!core?.enabled()||doctor?.opened()||document.body.dataset.generating==='true')return;
+            try{
+                const {quickCheck}=await import('./checks.js');
+                if(stopped||!core?.enabled())return;
+                const warnings=quickCheck(id('completion_prompt_manager'),sourceRoot,box,version);
+                if(!warnings.length)return;
+                const message=warnings.join(' · ');
+                if(message!==lastAlert)log('自动检查 · '+message,'warn');
+                lastAlert=message;indicate(true);
+            }catch{
+                if(lastAlert!=='checks'){
+                    lastAlert='checks';log('自动检查未能完成','warn');indicate(true);
+                }
+            }
+        },580);
+    }
+    function ownError(e){
+        if(!e.isTrusted)return;
+        const source=e.filename||e.target?.src||e.target?.href;
+        if(typeof source!=='string'||!source.startsWith(sourceRoot))return;
+        const file=source.slice(sourceRoot.length).split(/[?#]/)[0];
+        const asset=/^(?:index|reader|desktop|mobile|study|frames|diagnostics|checks|appearance|ui|panels)\.(?:js|css)$/.test(file)?file:'书房资源';
+        log(asset+(e.lineno?' 第 '+Number(e.lineno)+' 行异常':' 加载失败'),'error');
+        indicate(true);
+    }
+    window.addEventListener('error',ownError,{capture:true,signal:controller.signal});
+    log('书房启动 · '+version);
+    async function diagnose(){
+        if(stopped||opening||doctor?.opened())return;
+        opening=true;
+        try{
+            if(!doctor){
+                const url=new URL('./diagnostics.js',import.meta.url);
+                if(diagnosticLoads)url.searchParams.set('retry',String(diagnosticLoads));
+                const module=await import(url.href);
+                if(stopped)return;
+                doctor=module.createDiagnostics({
+                    version,events,log,id,tt,sourceRoot,indicate,
+                    status:()=>({active:!!core?.enabled(),bad:!!core?.layoutFailed()||failed||['载入失败','连接中断'].includes(status),
+                        connection,missing:api?.missingThemes?.(),state:core?.inspect?.(),outdated:!!core&&!core.inspect}),
+                    frames:()=>core?.enabled()?core.checkFrames?.():null
+                });
+            }
+            if(!stopped){
+                const fallback=get('[data-log]');
+                fallback.hidden=true;fallback.textContent='';
+                doctor.open();
+            }
+        }catch{
+            if(stopped)return;
+            diagnosticLoads++;doctor?.destroy();doctor=null;
+            log('诊断界面加载失败','error');
+            const msg='诊断中心未能载入，请检查扩展文件并刷新。';
+            note=msg;report();globalThis.toastr?.warning(msg);
+            const fallback=get('[data-log]');
+            fallback.textContent=events.slice(-8).map(e=>e.text).join('\n');
+            fallback.hidden=false;
+        }finally{opening=false}
+    }
+    const audit={log,diagnose,probe};
     const box=document.createElement('details');box.id='jt2-host';
     box.innerHTML='<summary><strong>江汀 · 书房</strong><span></span></summary>'+
         '<div><small></small><p role="status"></p><div class="jt2-host-actions">'+
         '<button type="button" class="menu_button" data-open>阅读设置</button>'+
+        '<button type="button" class="menu_button" data-diagnose>诊断中心</button>'+
         '<button type="button" class="menu_button" data-retry>重新连接</button>'+
-        '<button type="button" class="menu_button" data-install>补齐主题</button></div></div>';
+        '<button type="button" class="menu_button" data-install>补齐主题</button></div><output data-log hidden></output></div>';
     const get=key=>box.querySelector(key),open=get('[data-open]'),add=get('[data-install]');
     function report(){
         if(stopped)return;
         const ready=core?.enabled()===true,host=tt()?'TauriTavern':'SillyTavern';
         const name=core?.layoutFailed()?'界面未载入':ready?'已连接':core?'待选主题':status||'连接中';
+        if(connection!==name){
+            connection=name;
+            log('酒馆 · '+name,failed||core?.layoutFailed()||['载入失败','连接中断'].includes(name)?'error':'info');
+        }
         const hint=core?.layoutFailed()?'请点重新连接，或确认设备界面文件是否完整。':ready?'可从这里打开书房。折叠按钮仅在有插件栏时显示。':
             core?'请在「用户设置 → UI 主题」选用江汀主题。':'等待酒馆载入。若长时间没有变化，请检查扩展是否启用。';
         const set=(q,v)=>{if(get(q).textContent!==v)get(q).textContent=v};
@@ -126,7 +213,7 @@ function supervise(){
     }
     function unmount(){
         const active=core;core=null;bound=[];nodes=[];
-        try{active?.destroy()}catch(e){console.warn('[江汀书房] 清理界面时出错',e)}
+        try{active?.destroy()}catch(e){log('清理界面时出错','warn');console.warn('[江汀书房] 清理界面时出错',e)}
     }
     function stateChanged(active){
         nodes=active?slots.map(id).filter(Boolean).map(el=>({el,parent:el.parentElement,next:el.nextElementSibling})):[];
@@ -146,6 +233,7 @@ function supervise(){
     }
     function retry(){
         if(stopped)return;
+        log('手动重新连接');
         tries=0;failed=false;note='';status='';
         clearTimeout(delay);delay=0;
         if(!settled)signal=null;
@@ -156,7 +244,7 @@ function supervise(){
         if(stopped)return;
         const found=anchors.map(id),extra=optional.map(id);
         const refs=[...found,extra[0],extra[1],document.body,document.documentElement.hasAttribute('data-tt-drawer-bar')];
-        if(core&&refs.some((n,i)=>bound[i]!==n))unmount();
+        if(core&&refs.some((n,i)=>bound[i]!==n)){log('酒馆重建了界面，正在重新挂载');unmount()}
         mountEntry();
         const gate=readySignal();
         if(gate&&typeof gate.then==='function'&&gate!==signal){
@@ -189,7 +277,7 @@ function supervise(){
                 if(stopped)return;
                 loading=false;status='载入失败';note='未能读取书房组件。可重新连接，若仍失败请检查扩展文件是否完整。';
                 console.warn('[江汀书房] 未能载入组件',e);report();
-                if(attempt<3)later();
+                if(attempt<3)later();else failed=true;
             });
             return;
         }
@@ -201,9 +289,9 @@ function supervise(){
                 if(stale&&(stale.classList.contains('jt2-ui')||key==='jt2-colors'))stale.remove();
             }
             bound=refs;
-            core=api.createReader(stateChanged,id);
+            core=api.createReader(stateChanged,id,audit);
             note='';status='';report();
-            api.ensureThemes();
+            api.ensureThemes(audit);
         }catch(e){
             unmount();status='连接中断';note='书房未能挂载。请重新连接，阅读偏好不会重置。';
             console.warn('[江汀书房] 界面未就绪',e);report();
@@ -211,6 +299,10 @@ function supervise(){
         }
     }
     listen(open,'click',()=>core?.open());
+    listen(document,'click',e=>{
+        if(e.target.closest?.('#ai-config-button > .drawer-toggle'))probe();
+    });
+    listen(get('[data-diagnose]'),'click',diagnose);
     listen(get('[data-retry]'),'click',()=>{
         retry();
         if(core?.enabled()&&!core.layoutFailed()){note='已检查并恢复书房入口，阅读偏好已保留。';report()}
@@ -220,6 +312,7 @@ function supervise(){
         try{
             const n=await install();
             note=n>0?'已补齐主题，请刷新酒馆后选择。':n===0?'主题已齐备。':'未完成，请刷新酒馆后重试。';
+            log(n==null?'补齐主题失败':'检查主题完成 · 新增 '+n+' 套',n==null?'warn':'info');
         }catch{note='主题载入失败，请刷新酒馆后重试。'}
         finally{add.disabled=false;report()}
     });
@@ -228,7 +321,8 @@ function supervise(){
     listen(document,'visibilitychange',()=>{if(!document.hidden)schedule()});
     return {check,stop(){
         if(stopped)return;
-        stopped=true;observer.disconnect();controller.abort();clearTimeout(delay);cancelAnimationFrame(pending);
+        indicate(false);stopped=true;observer.disconnect();controller.abort();clearTimeout(probeJob);clearTimeout(delay);cancelAnimationFrame(pending);
+        doctor?.destroy();events.length=0;
         unmount();box.remove();
         if(globalThis[owner]===this)delete globalThis[owner];
     }};

@@ -1,5 +1,5 @@
 import {createScroller} from './scroll.js';
-import {byId,ctx,bookKey,stamp,locate,analyze,clamp,read,write,forget,hash,generating} from './state.js';
+import {byId,ctx,bookKey,renamedBooks,stamp,locate,analyze,clamp,read,write,forget,hash,generating} from './state.js';
 
 const frame=()=>new Promise(done=>requestAnimationFrame(done));
 const limit=n=>Math.max(0,Math.min(1,Number(n)||0));
@@ -18,14 +18,14 @@ function getBook(key){
         seen:Number(v.seen)||0
     };
 }
-export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,showPlayer,device,refreshTime}){
+export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,showPlayer,device,refreshTime,typing}){
     const chat=byId('chat');
     let book=empty(),key='',count=0,words=0,headings=[],measurements=[];
     let position={id:0,fraction:0,end:false,ratio:0}, restore=null;
     let tick=0,indexJob=0,recordJob=0,progressJob=0,arrival=0,saveJob=0;
     let busy=false,dirty=false,destroyed=false,canRecord=false,touched=0,time=performance.now(),idle=time;
     let epoch=0,jumpToken=0,blocked=false;
-    let paused=false;
+    let paused=false,gestureTop=null;
     const scroller=createScroller(chat,{
         speed,alive:()=>enabled()&&!busy&&!destroyed,
         blocked:()=>generating()||key!==getKey(),
@@ -151,7 +151,8 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         if(!key||!count)return null;
         const r=chat.getBoundingClientRect();
         if(r.width<1||r.height<1)return null;
-        const end=chat.scrollHeight>chat.clientHeight+4&&chat.scrollHeight-chat.scrollTop-chat.clientHeight<3;
+        const travel=chat.scrollHeight-chat.clientHeight,top=chat.scrollTop;
+        const end=travel>3&&travel-top<3;
         let node;
         const line=Math.min(38,r.height*.15);
         for(const x of [.38,.6,.16]){
@@ -175,8 +176,12 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         const b=node.getBoundingClientRect(),id=Number(node.getAttribute('mesid'));
         if(!Number.isInteger(id)||id<0||id>=count)return null;
         const fraction=limit((r.top-b.top)/Math.max(1,b.height));
-        const fit=chat.scrollHeight<=chat.clientHeight+3;
-        const ratio=end||fit?1:limit((id+fraction)/Math.max(count,1));
+        // A single long opening has no floor boundaries. The last viewport
+        // cannot scroll past the bottom, so normalize by travel, not row
+        // height. Keep the segment/fraction in document coordinates for
+        // bookmarks and reflow. Multi-floor progress still includes history
+        // the host has not rendered yet.
+        const ratio=end||travel<=3?1:count===1?limit(top/travel):limit((id+fraction)/count);
         const segment=detail&&fraction>0&&!end?segmentAt(node,r.top):undefined;
         return {id,fraction,end,ratio,segment};
     }
@@ -192,7 +197,9 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         const el=item(here.id);
         if(!el||el.offsetHeight<chat.clientHeight+36)return;
         const code=replyCode(msg);
-        book.cursors=[{code,fraction:here.fraction,segment:here.segment},...book.cursors.filter(v=>v.code!==code)].slice(0,8);
+        const cursor={code,fraction:here.fraction,segment:here.segment};
+        if(count===1)cursor.progress=here.ratio;
+        book.cursors=[cursor,...book.cursors.filter(v=>v.code!==code)].slice(0,8);
         queueWrite();
     }
     function longReply(id){
@@ -206,10 +213,11 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         if(!el||!m||m.is_user||m.is_system||el.offsetHeight<chat.clientHeight+36)return null;
         const code=replyCode(m);
         const cursor=prefs.get().resume?book.cursors.find(r=>r.code===code):null;
-        return {id,code,cursor};
+        const progress=count===1&&Number.isFinite(cursor?.progress)?cursor.progress:cursor?.fraction;
+        return {id,code,cursor,progress};
     }
     function record(at=null){
-        if(!chat.isConnected||!canRecord||busy||!key||key!==getKey()||!available()||restore||generating())return;
+        if(!chat.isConnected||!canRecord||busy||!key||key!==getKey()||!available()||restore||typing?.()||generating())return;
         const current=at?.id!=null?at:anchor(true);
         if(!current)return;
         book.position={...current,stamp:stamp(ctx().chat[current.id])};
@@ -230,6 +238,12 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         progressJob=0;
         if(scroller.active||!enabled()||destroyed||busy||!key||generating())return;
         const at=anchor(true);if(!at)return;
+        // Leave the explicit resume offer alone for a tap. Retire it if the
+        // reader chose another position before the delayed restore ran.
+        if(restore&&gestureTop!==null&&Math.abs(chat.scrollTop-gestureTop)>16){
+            restore=null;canRecord=true;
+        }
+        gestureTop=null;
         position=at;paint(state());
         clearTimeout(recordJob);
         if(canRecord)record(at);
@@ -256,6 +270,10 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
     function settle(request,block=0){
         if(!request||!key||!enabled())return;
         if(request.end){chat.scrollTop=chat.scrollHeight;return}
+        if(count===1&&Number.isFinite(request.scrub)){
+            chat.scrollTop=limit(request.scrub)*Math.max(0,chat.scrollHeight-chat.clientHeight);
+            return;
+        }
         const n=item(request.id);
         if(!n)return;
         const part=segmentTarget(n,request.segment);
@@ -332,6 +350,14 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
             if(ticket===jumpToken){busy=false;progress();refresh('jump')}
         }
     }
+    function resumeCandidate(){
+        // The last reply can be many screens long. The percentage is an
+        // approximation by floor, not a reliable "finished reading" signal.
+        const saved=book.position;
+        if(!prefs.get().resume||!saved||saved.end||saved.ratio===1)return null;
+        const n=locate(ctx().chat,saved);
+        return n>=0?{...saved,id:n}:null;
+    }
     function start(){
         if(!enabled()||destroyed)return;
         const next=getKey();
@@ -343,10 +369,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         blocked=false;position={id:0,fraction:0,end:false,ratio:0};
         if(!key){refresh('change');paint(state());return}
         book.seen=Date.now();dirty=true;
-        if(prefs.get().resume&&book.position&&!book.position.end&&book.position.ratio<.995){
-            const n=locate(ctx().chat,book.position);
-            if(n>=0)restore={...book.position,id:n};
-        }
+        restore=resumeCandidate();
         index(true);refresh('change');progress(false);
         const when=touched,version=jumpToken;
         arrival=setTimeout(async()=>{
@@ -361,7 +384,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
     }
     function ignoreRestore(){restore=null;canRecord=true;record();paint(state())}
     function leave(){
-        paused=false;pause();epoch++;jumpToken++;busy=false;
+        paused=false;gestureTop=null;pause();epoch++;jumpToken++;busy=false;
         clearTimeout(indexJob);clearTimeout(recordJob);clearTimeout(arrival);clearTimeout(saveJob);
         clearTimeout(progressJob);progressJob=0;
         flush();book=empty();key='';words=count=0;measurements=[];headings=[];restore=null;canRecord=false;
@@ -377,22 +400,29 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
     on('MORE_MESSAGES_LOADED',queueProgress);
     on('GENERATION_STARTED',(type,options,dry)=>{if(!dry&&type!=='quiet'){paused=false;pause();restore=null}});
     on('CHAT_RENAMED',dataEvent=>{
-        const before=dataEvent?.oldFileName?.replace(/\.jsonl$/i,''),after=dataEvent?.newFileName?.replace(/\.jsonl$/i,'');
-        if(typeof before!=='string'||typeof after!=='string')return;
-        const c=id=>({groupId:dataEvent.groupId,characterId:0,characters:[{avatar:dataEvent.avatarId}],chatId:id});
-        const oldKey=bookKey(prefs.scope,c(before)),nextKey=bookKey(prefs.scope,c(after));
-        if(!oldKey||!nextKey||oldKey===nextKey)return;
+        const pair=renamedBooks(prefs.scope,dataEvent);
+        if(!pair)return;
+        const {from:oldKey,to:nextKey}=pair;
         const data=oldKey===key?book:read(oldKey);
         const dest=key===nextKey?book:read(nextKey);
-        if(data&&!dest?.position&&!dest?.chapters?.length&&!dest?.marks?.length&&write(nextKey,data)){
+        if(data&&!dest?.position&&!dest?.chapters?.length&&!dest?.marks?.length&&!dest?.cursors?.length&&write(nextKey,data)){
+            const reloaded=key===nextKey;
             if(key===oldKey)key=nextKey;
-            if(key===nextKey){book=getBook(nextKey);refresh('change')}
+            if(key===nextKey){
+                book=getBook(nextKey);
+                // TT can reload the new name before emitting CHAT_RENAMED.
+                // Let the pending arrival use the migrated position, without
+                // scheduling a second jump after the reader has already moved.
+                if(reloaded&&!canRecord&&!busy)restore=resumeCandidate();
+                refresh('change');
+            }
             forget(oldKey);
         }
     });
     if('onscrollend' in chat)listen(chat,'scrollend',queueProgress,{passive:true});
     else listen(chat,'scroll',queueProgress,{passive:true});
     function interrupt(){
+        if(restore&&gestureTop===null)gestureTop=chat.scrollTop;
         clearTimeout(progressJob);progressJob=0;
         idle=performance.now();touched++;pause(true);
         if(busy){jumpToken++;busy=false;paint(state())}

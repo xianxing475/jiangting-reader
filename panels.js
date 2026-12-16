@@ -1,11 +1,11 @@
-import {look,byId,clamp,ctx,defaults,tools} from './state.js';
+import {look,byId,clamp,ctx,defaults,tools,readingPercent} from './state.js';
 import {icon,btn,node,make,buildPanel,showPage,renderControls,text} from './ui.js';
 import {createPlans} from './plans.js';
 import {elapsed} from './journal.js';
 
 const isList=name=>name==='toc'||name==='marks';
 const format=n=>Number(n).toLocaleString('zh-CN');
-const asPercent=r=>Math.round(r*100)+'%';
+const asPercent=r=>readingPercent(r)+'%';
 export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,journal,appearance,update,route,theme,notify}){
     const panel=buildPanel();
     const font=make('input','jt2-font-upload',''),file=make('input','jt2-profile-upload','');
@@ -147,7 +147,7 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
         scrubbing=!commit;
         text('#jt2-percent',asPercent(r),panel);el.style.setProperty('--pos',r*100+'%');
         el.setAttribute('aria-valuetext','第 '+floor+' 层，'+asPercent(r));
-        if(commit)jump(floor,{fraction:clamp(r*s.count-floor,0,1),end:r===1});
+        if(commit)jump(floor,{fraction:clamp(r*s.count-floor,0,1),scrub:s.count===1?r:undefined,end:r===1});
         else text('.jt2-overview div','定位到 #'+floor,panel);
     }
     function paint(s){
@@ -164,7 +164,7 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
         const title=c.groupId?c.groups?.find(g=>g.id===c.groupId)?.name:c.name2;
         text('.jt2-overview span',s.available?title||'当前故事':'还没翻开故事',panel);
         if(!scrubbing){
-            text('.jt2-overview div',s.busy?'正在定位…':s.available?'第 '+s.position.id+' 层　/　共 '+format(s.count)+' 层':'从书架选择角色或群聊',panel);
+            text('.jt2-overview div',s.busy?'正在定位…':s.available?'当前 #'+s.position.id+'　·　共 '+format(s.count)+' 层':'从书架选择角色或群聊',panel);
             const el=q('#jt2-progress'),ratio=s.position.ratio;
             el.disabled=!s.available||s.busy;
             el.value=String(Math.round(ratio*1000));el.style.setProperty('--pos',ratio*100+'%');
@@ -183,10 +183,11 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
             if(long){
                 section.dataset.reply=long.code;
                 button('reply-resume').disabled=!long.cursor;
-                text('small',long.cursor?'上次读到 '+asPercent(long.cursor.fraction):'#'+long.id,section);
+                text('small',long.cursor?'上次读到 '+asPercent(long.progress):'#'+long.id,section);
             }
         }
-        renderControls(panel,prefs.get(),appearance.get(),compact.options);plans.controls(page());nativeChoices();paint(journal.state());
+        if(page()!=='plans')renderControls(panel,prefs.get(),appearance.get(),compact.options);
+        plans.controls(page());nativeChoices();paint(journal.state());
         const role=button('role');
         if(role){
             role.setAttribute('aria-checked',String(prefs.linked()));role.disabled=!prefs.canLink();
@@ -290,10 +291,6 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
                 else{prefs.link(true,appearance.get().scheme);update();notify('此后外观调整只应用于当前角色或群聊。')}
                 break;
             case 'clear-drafts':ask('清除这个浏览器中本账号的所有江汀草稿？当前输入框的文字会保留。',()=>route(k));break;
-            case 'resize-sheet':{
-                const half=['half','preview'].includes(panel.dataset.sheet);
-                panel.dataset.sheet=half?'full':'half';break;
-            }
             case 'smaller':case 'bigger':prefs.patch({size:(p.size??appearance.get().base.size)+(k==='smaller'?-.5:.5)});update();break;
             case 'reset':prefs.resetType();update();notify('已恢复当前设备的默认排版。');break;
             case 'reset-tools':prefs.patch({order:[...defaults],dockNative:false});route('native-default',false);update();break;

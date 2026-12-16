@@ -193,6 +193,11 @@ body.jt2-active:not(.jt2-desk) #jt2-panel .jt2-content {padding-bottom:17px}
 body.jt2-active:not(.jt2-desk) #jt2-mobile-nav button {min-height:46px;gap:4px}
 body.jt2-active:not(.jt2-desk) #jt2-mobile-nav .jt2-mobile-done {flex-direction:row;gap:5px;min-width:90px}
 body.jt2-active:not(.jt2-desk) #jt2-panel .jt2-plan {height:106px;padding:7px 10px}
+/* Keep a real bottom inset under the third line of the two scene samples.
+   A taller fallback font may grow a row but never clips the dialogue. */
+body.jt2-active:not(.jt2-desk) #jt2-panel:not([data-sheet=preview]) .jt2-plan {height:auto;min-height:106px}
+body.jt2-active:not(.jt2-desk) #jt2-panel .jt2-plan>small {line-height:1.34}
+body.jt2-active:not(.jt2-desk) #jt2-panel .jt3-mini {margin-top:2px;padding-top:3px}
 body.jt2-active:not(.jt2-desk) #jt2-panel #jt2-plans {gap:8px}
 body.jt2-active:not(.jt2-desk) #jt2-panel .jt2-plan-head {min-height:36px}
 body.jt2-active:not(.jt2-desk) #jt2-panel .jt2-plan-head button {font-size:12px;padding-inline:3px}
@@ -239,6 +244,19 @@ body.jt2-active:not(.jt2-desk,.jt2-working,.jt2-keyboard) #sheld #jt2-foot.jt3-t
     font-size:clamp(17px,5vw,21px);line-height:1;
 }
 body.jt2-active:not(.jt2-desk) #sheld #jt2-foot {transition:opacity .14s ease}
+/* Changing the whole palette should not animate color and shadow on every
+   touch control. Keep the independent motion of toggles and the toolbar. */
+@media (hover:none), (pointer:coarse) {
+    body.jt2-active:not(.jt2-desk) .jt2-ui button,
+    body.jt2-active:not(.jt2-desk) button.jt2-ui {transition:none}
+    /* The theme fades the drawer tint while TT also animates the icon's
+       inherited color. Avoid a second paint cycle after a palette swap.
+       Leave drawer motion, editing and card-owned controls alone. */
+    body.jt2-active:not(.jt2-desk) #top-settings-holder>.drawer>.drawer-toggle,
+    body.jt2-active:not(.jt2-desk) #top-settings-holder>.drawer>.drawer-toggle>.drawer-icon,
+    body.jt2-active:not(.jt2-desk) #nonQRFormItems #options_button,
+    body.jt2-active:not(.jt2-desk) #chat>.mes>.mesAvatarWrapper>.avatar {transition-property:opacity,transform}
+}
 body.jt2-active:not(.jt2-desk) #sheld #jt2-foot.jt3-tools-away:not(.is-rolling,:focus-within) {opacity:0}
 @media(prefers-reduced-motion:reduce){body.jt2-active:not(.jt2-desk) #sheld #jt2-foot{transition:none}}
 
@@ -266,6 +284,26 @@ body.jt2-active:not(.jt2-desk) #sheld #jt2-foot.jt3-tools-away:not(.is-rolling,:
 }
 body.jt2-active.jt2-focus:not(.jt2-desk).jt2-working:not(.jt2-peek) #sheld #jt2-foot {padding-bottom:env(safe-area-inset-bottom,0px);min-height:var(--bar-h)}
 
+/* Native resized TT windows already exclude the IME area. */
+body.jt2-active.jt3-typing.jt2-standard:not(.jt2-desk,.jt2-focus){--jt-height:var(--jt2-resting-header,40px)}
+body.jt2-active.jt3-typing:not(.jt2-desk,.jt2-working) #sheld.jt2-has-foot {--jt2-foot-gap:0px}
+body.jt2-active.jt3-typing:not(.jt2-desk,.jt2-working) #sheld #jt2-foot:not(.is-rolling,:focus-within) {display:none}
+/* The tap rectangle is wider than the ink. Only the margin captures a
+   pointer down. Mobile dispatches short taps on non-interactive text. */
+body.jt2-active:not(.jt2-desk) #sheld #chat>.mes>.jt3-margin {
+    --edge:min(36px,max(12px,calc(var(--jt-margin) - 1px)));
+    right:max(1px,env(safe-area-inset-right,0px));width:max(32px,var(--edge));height:40px;
+    justify-content:flex-end;pointer-events:none
+}
+body.jt2-active:not(.jt2-desk) #sheld #chat>.mes>.jt3-margin::before {
+    content:"";position:absolute;inset:0 0 0 auto;width:var(--edge);pointer-events:auto
+}
+body.jt2-active:not(.jt2-desk) #sheld #chat>.mes>.jt3-margin svg {width:var(--edge);max-width:100%;height:17px}
+body.jt2-active:not(.jt2-desk)[data-jt2-hand=left] #sheld #chat>.mes>.jt3-margin {
+    left:max(1px,env(safe-area-inset-left,0px));right:auto;justify-content:flex-start
+}
+body.jt2-active:not(.jt2-desk)[data-jt2-hand=left] #sheld #chat>.mes>.jt3-margin::before{left:0;right:auto}
+body.jt2-active:not(.jt2-desk) #sheld #chat.jt3-tools-away>.mes>.jt3-margin[aria-expanded=false] {visibility:hidden}
 /* 选择后让出正文，保留六个可以继续试的按钮。 */
 body.jt2-active #jt2-panel button.jt3-expand{display:none}
 @media(max-width:789px) and (min-height:481px){

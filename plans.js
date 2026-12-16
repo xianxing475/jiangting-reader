@@ -1,6 +1,6 @@
 import {look,read,write,normalize} from './state.js';
 import {icon,btn,node,text} from './ui.js';
-import {catalog,kept,recipe,planState,spaces,labels,nearestSpace} from './presets.js';
+import {catalog,kept,recipe,planState,spaces,labels,nearestSpace,previewRecipe} from './presets.js';
 import {looks} from './palettes.js';
 
 const art=id=>new URL('art/'+id+'-mini.webp',import.meta.url).href;
@@ -8,16 +8,26 @@ const color=(id,name)=>look(id).vars['--jt-'+name];
 const paper=item=>look(item.layout.paper)||look(item.layout.tint)||look(item.theme)||looks[0];
 const style=id=>'--sheet:'+color(id,'page')+';--ink:'+color(id,'ink')+';--mark:'+color(id,'accent');
 function card(item,small){
-    const p=recipe(item,small),mode=labels[p.mode],face=labels[p.font];
-    const caption=mode+' · '+face+' '+p.size;
+    const p=recipe(item,small);
     const view=p.mode==='talk'?'<i>过江吗？</i><i>等一等。</i>':
         (p.mode==='scene'?'<b>沈砚舟</b>':'')+'<span>雨停在酉时三刻。</span><em>“过江吗？”</em>';
-    return btn('plan-'+item.id,item.name+'，'+caption,
+    return btn('plan-'+item.id,item.name,
         '<strong>'+item.name+'</strong><small>'+item.caption+'</small>'+
         '<span class="jt3-mini" aria-hidden="true">'+view+'</span><i>'+icon('check',12)+'</i>',
-        'jt2-plan jt3-'+p.mode+' jt3-'+p.font,'data-plan="'+item.id+'" style="'+style(item.theme)+
-        ';--sample:'+Math.min(14,p.size*.66)+'px;--sample-line:'+p.line+';--shift:'+(p.indent?'1em':'0')+
-        ';--field:'+color(item.theme,'field')+';--note:'+color(item.theme,'note')+';"');
+        'jt2-plan jt3-'+p.mode,'data-plan="'+item.id+'"');
+}
+function sampleCard(el,item,small,current,locks,layout){
+    const {p,id,caption}=previewRecipe(item,small,current,locks,layout);
+    const title=[item.name,look(id).title,labels[p.mode],labels[p.font],p.size+' px'].join('，');
+    if(el.title===title&&el.querySelector('small').textContent===caption)return;
+    el.title=title;el.setAttribute('aria-label',title);
+    text('small',caption,el);
+    el.dataset.face=p.font;
+    const quote=look(id).vars['--SmartThemeQuoteColor'];
+    el.style.cssText=style(id)+';--sample:'+Math.min(p.mode==='novel'?14:11.5,Math.max(10,p.size*.65))+
+        'px;--sample-line:'+Math.min(1.46,p.line*.74)+';--shift:'+(p.indent?'1em':'0')+
+        ';--sample-quote:'+(p.quote?quote:'var(--ink)')+';--sample-weight:'+p.weight+
+        ';--field:'+color(id,'field')+';--note:'+color(id,'note');
 }
 const smallButton=(k,title,key)=>btn(k,title,icon(key,17),'jt2-icon');
 const group=(prefix,choices,title)=>'<div class="jt2-segment" role="group" aria-label="'+title+'">'+choices.map(([id,name])=>
@@ -51,7 +61,7 @@ function preview(item){
     sample.style.fontSize=Math.min(24,l.size||17)+'px';sample.style.lineHeight=l.line||1.8;
     if(l.indent)a.style.textIndent='2em';
     if(l.mode==='talk')b.style.textAlign='right';
-    if(l.quote)b.style.color='var(--mark)';
+    if(l.quote)b.style.color=m.vars['--SmartThemeQuoteColor'];
     sample.append(a,b);info.append(title,meta,sample);
     return info;
 }
@@ -66,6 +76,7 @@ export function createPlans({prefs,fonts,appearance,panel,update,notify,open,ask
     function page(name,previous){
         clean();
         if(name==='plans'){
+            appearance.warm();
             q('.jt2-content').innerHTML=home(prefs.slot()==='small');
             const list=q('#jt2-favorites');
             for(const {s,i} of names().filter(v=>v.s.star)){
@@ -80,35 +91,54 @@ export function createPlans({prefs,fonts,appearance,panel,update,notify,open,ask
             schemes();
         }
     }
-    function controls(name){
+    function controls(name,feedback=false){
         if(!name)return;
         if(undo&&undo.target!==prefs.target())undo=null;
         const undoBtn=q('[data-jt=undo]');
-        undoBtn.hidden=!undo||!['plans','profiles'].includes(name);
+        const hideUndo=!undo||!['plans','profiles'].includes(name);
+        if(undoBtn.hidden!==hideUndo)undoBtn.hidden=hideUndo;
         if(name!=='plans')return;
         const p=prefs.get(),l=appearance.get(),b=l.base,locks=pins(),size=p.size??b.size;
-        text('.jt2-scope',prefs.linked()?'本卡':'通用',panel);
-        const state=planState(p,prefs.slot()==='small');
-        text('#jt3-current',state.name+(state.id&&state.modified?' · 已修改':''),panel);
-        const retained=[locks.color?'主题':'',locks.font?'字体':'',locks.size?'字号':''].filter(Boolean);
-        text('#jt3-keep-note',retained.length?'保留'+retained.join('、'):'整套应用',panel);
+        const small=prefs.slot()==='small',state=planState(p,small,locks,b);
         for(const el of panel.querySelectorAll('[data-plan]')){
-            el.setAttribute('aria-pressed',String(el.dataset.plan===state.id&&!state.modified));
+            if(!feedback)sampleCard(el,catalog.find(item=>item.id===el.dataset.plan),small,p,locks,l);
+            const selected=String(el.dataset.plan===state.id&&!state.modified);
+            if(el.getAttribute('aria-pressed')!==selected)el.setAttribute('aria-pressed',selected);
             el.classList.toggle('is-base',el.dataset.plan===state.id&&state.modified);
         }
-        for(const el of panel.querySelectorAll('[data-pin]'))el.setAttribute('aria-pressed',String(!!locks[el.dataset.pin]));
+        // Immediately show the new check mark. Refresh all other fields just
+        // once, after the actual paper, night mode and type metrics are known.
+        if(feedback)return;
+        text('.jt2-scope',prefs.linked()?'本卡':'通用',panel);
+        text('#jt3-current',state.name+(state.retained?' · 已保留':state.id&&state.modified?' · 已修改':''),panel);
+        const retained=[locks.color?'主题':'',locks.font?'字体':'',locks.size?'字号':''].filter(Boolean);
+        text('#jt3-keep-note',retained.length?'保留'+retained.join('、'):'整套应用',panel);
         const values={period:p.auto==='off'?(l.night?'dark':'light'):'system',space:nearestSpace(p,b)};
-        for(const el of panel.querySelectorAll('[data-pick]'))el.setAttribute('aria-pressed',String(values[el.dataset.pick]===el.dataset.choice));
-        q('#jt2-spec').value=size+' px';
-        q('[data-jt=smaller]').disabled=size<=14;q('[data-jt=bigger]').disabled=size>=32;
+        for(const el of panel.querySelectorAll('[data-pin],[data-pick]')){
+            const {pin,pick,choice}=el.dataset,pressed=String(pin?!!locks[pin]:values[pick]===choice);
+            if(el.getAttribute('aria-pressed')!==pressed)el.setAttribute('aria-pressed',pressed);
+        }
+        const output=q('#jt2-spec'),minus=q('[data-jt=smaller]'),plus=q('[data-jt=bigger]');
+        if(output.value!==size+' px')output.value=size+' px';
+        if(minus.disabled!==(size<=14))minus.disabled=size<=14;
+        if(plus.disabled!==(size>=32))plus.disabled=size>=32;
     }
-    function apply(layout,name){
+    function apply(layout,name,preview=false){
         const before=prefs.get(),patch=normalize(layout,false);
         delete patch.drafts;
-        const original=Object.fromEntries(Object.keys(patch).map(k=>[k,before[k]]));
+        // A second tap on the preview must not consume the previous undo.
+        const changed=Object.keys(patch).filter(k=>patch[k]!==before[k]);
+        if(!changed.length){
+            if(pending)controls(panel.dataset.page);
+            notify('当前已是「'+name+'」');return;
+        }
+        const original=Object.fromEntries(changed.map(k=>[k,before[k]]));
         undo={target:prefs.target(),original,name};
         prefs.patch(patch);
-        update();
+        if(preview){
+            controls('plans',true);
+            update('preset');
+        }else update();
         const state=planState(prefs.get(),prefs.slot()==='small');
         const local=patch.font==='local'&&!fonts.name;
         notify(local?'请另行导入本地字体':state.modified&&state.id?'已应用并保留偏好':'已应用「'+name+'」');
@@ -186,7 +216,7 @@ export function createPlans({prefs,fonts,appearance,panel,update,notify,open,ask
         if(action==='plan'){
             const item=catalog.find(s=>s.id===key);if(!item)return;
             const layout=recipe(item,prefs.slot()==='small');
-            apply(kept(layout,p,pins(),appearance.get().base),item.name);
+            apply(kept(layout,p,pins(),appearance.get().base),item.name,true);
             panel.dispatchEvent(new Event('jt3preset'));
         }else if(action==='pinchoice'){
             const v=pins();v[key]=!v[key];
@@ -202,7 +232,7 @@ export function createPlans({prefs,fonts,appearance,panel,update,notify,open,ask
         }else if(k==='undo'){
             if(!undo||undo.target!==prefs.target()){undo=null;update();return}
             const patch=undo.original;undo=null;prefs.patch(patch);
-            if(panel.dataset.sheet==='preview')delete panel.dataset.sheet;
+            if(panel.dataset.sheet==='preview')panel.dispatchEvent(new Event('jt3expand'));
             update();notify('已恢复切换前的设置。');
         }else if(k==='newplan'){
             open('profiles');q('#jt2-scheme-name').focus({preventScroll:true});

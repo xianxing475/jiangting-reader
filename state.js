@@ -284,6 +284,17 @@ export function bookKey(scope,c){
     if(!actor||!chat)return null;
     return scope+'.book.'+hash(JSON.stringify([actor,chat]));
 }
+// Both hosts emit this after reloading the current chat. Identify the renamed
+// file by its event, including when it isn't the conversation on screen.
+export function renamedBooks(scope,event){
+    const key=file=>typeof file==='string'&&bookKey(scope,{
+        groupId:event.groupId,characterId:0,characters:[{avatar:event.avatarId}],
+        chatId:file.replace(/\.jsonl$/i,'')
+    });
+    const from=key(event?.oldFileName),to=key(event?.newFileName);
+    return from&&to&&from!==to?{from,to}:null;
+}
+export const readingPercent=ratio=>ratio>=1?100:Math.min(99,Math.round(100*clamp(ratio,0,1)));
 export function stamp(m){
     if(!m)return '';
     // A send time normally survives edits, alternate swipes and message renumbering.

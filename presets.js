@@ -52,16 +52,29 @@ export function kept(next,old,pins,base){
     if(pins.size)out.size=old.size??base.size;
     return out;
 }
+// Use the very same options for the miniature and the applied page. A retained
+// paper may differ from the theme, e.g. during the automatic night period.
+export function previewRecipe(item,small,current,locks,layout){
+    const p={...current,...kept(recipe(item,small),current,locks,layout.base)};
+    const id=locks.color?layout.paper:item.theme;
+    let caption=item.caption;
+    if(item.id==='classic')caption=labels[p.font]+' · 连续排版';
+    if(item.id==='dusk'&&locks.color)caption=look(id).title+' · 慢速滚读';
+    if(item.id==='clean'&&(locks.color||locks.size))caption=p.size+' px · 简洁排版';
+    return {p,id,caption};
+}
 export function nearestSpace(p,b){
     const distance=r=>Math.abs(r[2]-(p.line??b.line))+.52*Math.abs(r[3]-(p.gap??b.gap));
     return spaces.reduce((a,r)=>distance(a)<=distance(r)?a:r)[0];
 }
 
 // The identifier records the last recipe. Its check mark reflects the actual values.
-export function planState(p,small){
+export function planState(p,small,locks={},base={}){
     const item=catalog.find(x=>x.id===p.plan);
     if(!item)return {name:'自定义',modified:true};
     const expected=recipe(item,small);
     const changed=Object.keys(expected).filter(k=>expected[k]!==p[k]);
-    return {name:item.name,id:item.id,modified:changed.length!==0,changed};
+    const next=kept(expected,p,locks,base);
+    const retained=changed.length!==0&&Object.keys(next).every(k=>next[k]===p[k]);
+    return {name:item.name,id:item.id,modified:changed.length!==0,retained,changed};
 }
