@@ -1,3 +1,4 @@
+import {faceNames} from './collection.js';
 import {look,clamp} from './state.js';
 
 // Each compact recipe is designed for a phone column. Tablet margins grow
@@ -30,7 +31,7 @@ export const spaces=[
 export const rates=[
     ['slow','慢读',.4],['steady','舒适',.63],['brisk','畅读',.9],['quick','快速',1.3]
 ];
-export const labels={song:'宋体',sans:'黑体',kai:'楷体',local:'本地字体',scene:'剧情',novel:'小说',talk:'对话'};
+export const labels={...faceNames,scene:'剧情',novel:'小说',talk:'对话'};
 export function velocity(p,base={}){
     const gear=rates.find(r=>r[0]===p.pace);
     if(!gear)return p.speed;

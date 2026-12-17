@@ -4,13 +4,13 @@ import {byId,ctx,clamp,generating} from './state.js';
 import {make,node,icon,btn,text} from './ui.js';
 
 const floorOf=el=>Number(el.getAttribute('mesid'));
-export function createSurface({compact,prefs,listen,enabled,route,notify,update}){
+export function createSurface({compact,prefs,listen,enabled,route,notify,update,adaptive}){
     const body=document.body,chat=byId('chat'),form=byId('form_sheld'),area=byId('send_textarea');
     const entrance=make('button','jt2-return','');
     entrance.type='button';
     const foot=make('nav','jt2-foot','');
     foot.setAttribute('aria-label','阅读工具');
-    const baseFoot='<div class="jt2-under"><i></i></div>'+
+    const baseFoot='<div class="jt2-under" aria-hidden="true"><i></i><b></b></div>'+
         btn('focus','退出沉浸',icon('exit',17)+'<span>退出</span>','jt2-out')+
         btn('resume','继续上次阅读',icon('pin',16)+'<span>接读</span>','jt2-continue')+
         '<div class="jt2-pace" role="group" aria-label="调节滚读速度">'+
@@ -28,10 +28,10 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update}
     let formObserver,chatObserver,generationObserver;
     let picker,speedBtn,line,roll,resume,paceValue,slower,faster;
     const view=()=>({focused,peek,page:activePage,running,generating:generation});
-    let meter=null,meterValue=-1;
+    let meter=null,marker=null,meterValue=-1;
     const fades=[];
     function detach(){
-        wake();meter?.cancel();meter=null;meterValue=-1;
+        wake();meter?.cancel();marker?.cancel();meter=marker=null;meterValue=-1;
         device?.abort();activeShell?.dispose();activeShell=null;
     }
     function attach(panel){
@@ -132,7 +132,7 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update}
     function progress(ratio){
         if(!line||foot.hidden)return;
         const sample=Math.round(1000*ratio);
-        if(sample===meterValue)return;
+        if(sample===meterValue&&(marker||!body.dataset.jt33Style||!line.animate))return;
         meterValue=sample;
         if(!meter&&line.animate){
             try{
@@ -140,6 +140,13 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update}
                 meter.pause();
             }catch{meter?.cancel();meter=null}
         }
+        if(body.dataset.jt33Style&&line.animate&&!marker){
+            try{
+                marker=line.nextElementSibling.animate([{transform:'translateX(-100%)'},{transform:'translateX(0)'}],{duration:1000,fill:'both'});
+                marker.pause();
+            }catch{marker?.cancel();marker=null}
+        }
+        if(marker)marker.currentTime=sample;
         if(meter)meter.currentTime=sample;
         else line.style.transform='scaleX('+sample/1000+')';
     }
@@ -177,6 +184,7 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update}
     }
     // Resolve group members in their native order, including when the oldest messages
     // have not been loaded. Prefer the avatar id so namesakes can be distinguished.
+    const foldingFocus=()=>adaptive()?.focused||focused;
     const actorMap=new Map(),names=new Map();
     let actorGroup;
     function prepareActors(c){
@@ -213,12 +221,12 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update}
     function label(el,c=ctx()){
         if(!el.matches('.mes:not(.smallSysMes)[is_system="false"]'))return;
         const p=prefs.get();
-        if(p.mode==='novel'){
+        if(p.mode==='novel'&&!adaptive()){
             if(near)near.observe(el);else addMargin(el);
         }
         if(el.getAttribute('is_user')==='true'){
             let b=el.querySelector(':scope > .jt2-folded');
-            if(!focused||p.player==='show'){
+            if(!foldingFocus()||p.player==='show'){
                 b?.remove();el.classList.remove('jt2-reveal');return;
             }
             if(!b){
@@ -234,12 +242,12 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update}
         }else delete el.dataset.jt2Actor;
     }
     function decorate(){
-        if(!enabled())return;
+        if(!enabled()&&!adaptive())return;
         const c=ctx(),p=prefs.get();
         prepareActors(c);
         near?.disconnect();near=null;
-        const novel=p.mode==='novel',group=p.actors&&c.groupId!=null&&c.groupId!=='';
-        const folding=focused&&p.player!=='show';
+        const novel=!adaptive()&&p.mode==='novel',group=p.actors&&c.groupId!=null&&c.groupId!=='';
+        const folding=foldingFocus()&&p.player!=='show';
         if(novel&&chat.children.length>=80&&'IntersectionObserver' in window){
             near=new IntersectionObserver((entries,observer)=>{
                 if(!enabled()||near!==observer)return;
@@ -260,9 +268,23 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update}
         if(novel||group||folding)for(const el of chat.children)label(el,c);
     }
     function reveal(el){
-        if(focused&&prefs.get().player!=='show'){el.classList.add('jt2-reveal');label(el)}
+        if(foldingFocus()&&prefs.get().player!=='show'){el.classList.add('jt2-reveal');label(el)}
     }
     let lastView='';
+    function adapt(force=false){
+        if(!adaptive())return;
+        const p=prefs.get(),key=JSON.stringify([foldingFocus()?p.player:'show',p.actors?ctx().groupId:null]);
+        if(lastView===key&&!force)return;
+        lastView=key;
+        if(!chatObserver)watchRows();
+        decorate();
+    }
+    function clearAdaptive(){
+        chatObserver?.disconnect();chatObserver=null;lastView='';
+        for(const el of chat.querySelectorAll(':scope>.mes[data-jt2-actor],:scope>.mes.jt2-reveal')){delete el.dataset.jt2Actor;el.classList.remove('jt2-reveal')}
+        for(const b of chat.querySelectorAll(':scope>.mes>.jt2-folded'))b.remove();
+        actorMap.clear();names.clear();actorGroup=null;
+    }
     function sync(page,layout,s){
         const p=prefs.get();
         if(!p.softRead)wake();
@@ -342,7 +364,7 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update}
     listen(form,'focusout',scheduleHide);
     listen(area,'input',()=>{if(focused&&!peek&&area.value)showForm(true)});
     listen(chat,'click',e=>{
-        if(!enabled()||e.defaultPrevented)return;
+        if((!enabled()&&!adaptive())||e.defaultPrevented)return;
         const margin=e.target.closest('button.jt3-margin');
         if(margin?.parentElement?.parentElement===chat){
             e.stopPropagation();
@@ -350,7 +372,7 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update}
             margin.setAttribute('aria-expanded',String(expanded));
             margin.setAttribute('aria-label',expanded?'收起消息操作':'展开消息操作');return;
         }
-        if(!focused)return;
+        if(!foldingFocus())return;
         const b=e.target.closest('.jt2-folded');
         if(b){
             const el=b.closest('#chat>.mes');
@@ -380,22 +402,24 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update}
         generationObserver=new MutationObserver(gen);
         generationObserver.observe(body,{attributes:true,attributeFilter:['data-generating']});
         for(const el of [area,byId('mes_stop')])generationObserver.observe(el,{attributes:true,attributeFilter:['style','class']});
+        watchRows();warmRows();gen();
+    }
+    function watchRows(){
         chatObserver=new MutationObserver(changes=>{
-            if(chat.classList.contains('jt3-long')!==(chat.children.length>=80))warmRows();
-            if(!focused&&!prefs.get().actors&&prefs.get().mode!=='novel')return;
+            if(!adaptive()&&chat.classList.contains('jt3-long')!==(chat.children.length>=80))warmRows();
+            if(!foldingFocus()&&!prefs.get().actors&&(adaptive()||prefs.get().mode!=='novel'))return;
             const c=ctx();
             for(const entry of changes){
                 if(near)for(const el of entry.removedNodes)if(el.nodeType===1)near.unobserve(el);
                 for(const el of entry.addedNodes)if(el.nodeType===1)label(el,c);
             }
         });
-        chatObserver.observe(chat,{childList:true});warmRows();
-        gen();
+        chatObserver.observe(chat,{childList:true});
     }
     function clear(){
         detach();
         wake();
-        formObserver?.disconnect();generationObserver?.disconnect();chatObserver?.disconnect();
+        formObserver?.disconnect();generationObserver?.disconnect();chatObserver?.disconnect();chatObserver=null;
         clearTimeout(hoverTimer);clearTimeout(toastTimer);cancelWork(refreshJob);refreshJob=0;
         chat.parentElement?.classList.remove('jt2-has-foot','jt3-extra-foot');
         near?.disconnect();near=null;
@@ -408,6 +432,6 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update}
         actorMap.clear();names.clear();actorGroup=null;
         showSpeeds(false);lastAuto=null;info.hidden=true;focused=peek=generation=running=available=false;lastView=activePage='';
     }
-    return {mount,attach,clear,paint,sync,panelPage,focus,nativeBar,message,decorate,reveal,gen,showForm,wake,
+    return {mount,attach,clear,adapt,clearAdaptive,paint,sync,panelPage,focus,nativeBar,message,decorate,reveal,gen,showForm,wake,
         get focused(){return focused},get peek(){return peek},get desktop(){return desktop},get native(){return native},get running(){return running}};
 }

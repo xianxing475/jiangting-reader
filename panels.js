@@ -2,16 +2,20 @@ import {hostValue,mirrorThemes} from './theme-names.js';
 import {deferFrame,cancelWork} from './work.js';
 import {look,byId,clamp,ctx,defaults,tools,readingPercent} from './state.js';
 import {icon,btn,node,make,buildPanel,showPage,renderControls,text} from './ui.js';
+import {createLibrary} from './library.js';
 import {createPlans} from './plans.js';
 import {elapsed} from './journal.js';
 
 const isList=name=>name==='toc'||name==='marks';
 const format=n=>Number(n).toLocaleString('zh-CN');
 const asPercent=r=>readingPercent(r)+'%';
-export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,journal,appearance,update,route,theme,notify}){
+export function createPanels({compact,panelChange,prefs,fonts,downloads,listen,enabled,journal,appearance,update,route,theme,notify}){
     const panel=buildPanel();
     const font=make('input','jt2-font-upload',''),file=make('input','jt2-profile-upload','');
     for(const input of [font,file]){input.type='file';input.hidden=true}
+    let fontTarget='font';
+    function pickFont(key='font'){fontTarget=key;font.click()}
+    listen(font,'cancel',()=>{fontTarget='font'});
     font.accept='.ttf,.otf,.woff,.woff2';file.accept='.json,application/json';
     const q=sel=>panel.querySelector(sel),button=k=>q('[data-jt="'+k+'"]');
     const page=()=>panel.hidden?'':panel.dataset.page;
@@ -51,7 +55,8 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
         const layout=appearance.get();
         mirrorThemes(source,select,prefs.linked()&&!layout.foreign?hostValue(source,look(layout.scheme)):source.value);
     }
-    const plans=createPlans({route,prefs,fonts,appearance,panel,update,notify,open,ask,file,flash});
+    const library=createLibrary({panel,page,fonts,prefs,appearance,downloads,theme,themeReset:()=>route('original-ink'),notify,update,ask,listen});
+    const plans=createPlans({route,prefs,fonts,downloads,appearance,panel,update,notify,open,ask,file,flash});
     function more(){
         const box=q('#jt2-index');
         if(!box)return;
@@ -149,6 +154,7 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
     }
     function paint(s){
         const name=page();if(!name)return;
+        if(name==='companion')text('.jt33-progress',s.available?'第 '+s.position.id+' 层　·　'+asPercent(s.position.ratio)+'　·　已读 '+elapsed(s.book.seconds):'打开一个故事后可记录阅读进度',panel);
         if(name==='options'||name==='companion'){
             const k=q('.jt2-autobtn'),mode=s.auto?'pause':'auto';
             if(k.dataset.mode!==mode){
@@ -184,7 +190,7 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
             }
         }
         if(page()!=='plans')renderControls(panel,prefs.get(),appearance.get(),compact.options);
-        plans.controls(page());nativeChoices();paint(journal.state());
+        library.controls();plans.controls(page());nativeChoices();paint(journal.state());
         const role=button('role');
         if(role){
             role.setAttribute('aria-checked',String(prefs.linked()));role.disabled=!prefs.canLink();
@@ -197,9 +203,10 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
         const previous=page();
         if(previous&&scrolled)content.scrollTop=0;
         scrolled=false;
-        plans.clear();
+        plans.clear();library.clear();
         panel.hidden=false;flash('');confirm=null;editing=null;scrubbing=false;
-        showPage(panel,name,compact.matches,compact.touch);
+        showPage(panel,name,compact.matches,compact.touch,downloads);
+        library.open(name);
         plans.page(name,previous);
         if(isList(name))renderIndex();
         panelChange();
@@ -214,7 +221,7 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
     function close(){
         if(panel.hidden)return;
         if(editValue)applyRange();
-        plans.clear();delete panel.dataset.sheet;
+        plans.clear();library.clear();delete panel.dataset.sheet;
         panel.hidden=true;confirm=null;editing=null;rows=[];hits=[];scrubbing=false;
         panel.style.removeProperty('translate');
         content.replaceChildren();flash('');
@@ -258,12 +265,13 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
             update();return;
         }
         if(b.dataset.seg){
-            if(b.dataset.choice==='local'&&!fonts.name){font.click();return}
+            if(b.dataset.seg==='auto'&&b.dataset.choice!=='off')route('original-ink',true);
+            if(b.dataset.choice==='local'&&!fonts.name){pickFont();return}
             prefs.patch({[b.dataset.seg]:b.dataset.choice});update();return;
         }
         if(b.dataset.look){theme(b.dataset.look);return}
         if(['keep','up','down'].includes(action)){orderAction(action,key);return}
-        if(plans.perform(b))return;
+        if(library.perform(b)||plans.perform(b))return;
         if(action==='reply'){
             const long=journal.longReply();
             if(!long||long.code!==q('#jt2-last').dataset.reply){controls();notify('回复已变动，请重新选择。');return}
@@ -292,7 +300,7 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
             case 'reset':prefs.resetType();update();notify('已恢复当前设备的默认排版。');break;
             case 'reset-tools':prefs.patch({order:[...defaults],dockNative:false});route('native-default',false);update();break;
             case 'match-theme':route('original-ink');prefs.patch({art:'match',paper:'match',grain:100,motion:false});update();break;
-            case 'import-font':font.click();break;
+            case 'import-font':pickFont();break;
             case 'forget-font':ask('移除当前浏览器保存的书房字体？',()=>fonts.remove());break;
             case 'goto-floor':locate();break;
             case 'more':more();break;
@@ -334,6 +342,8 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
                 el.value=prefs.get()[k];notify('日间与夜间需要不同的开始时间。');return;
             }
             if(k==='paper')route('original-ink',el.value!=='match');
+            if(k==='auto'&&el.value!=='off')route('original-ink',true);
+            if(el.value==='local'&&!fonts.name){el.value=prefs.get()[k];pickFont(k);return}
             prefs.patch({[k]:el.value});update(k==='prose'?'prose':true);
         }
         if(el.id==='jt2-progress')scrub(el,true);
@@ -342,17 +352,17 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
     listen(panel,'keydown',e=>{
         e.stopPropagation();
         if(e.isComposing)return;
-        if(e.key==='Escape'){e.preventDefault();if(confirm)ask();else if(q('#jt2-editor')&&!q('#jt2-editor').hidden)closeEditor();else close()}
+        if(e.key==='Escape'){e.preventDefault();if(confirm)ask();else if(q('#jt2-editor')&&!q('#jt2-editor').hidden)closeEditor();else if(!library.leaveView())close()}
         if(e.key!=='Enter')return;
         if(e.target.id==='jt2-query')locate();
         if(e.target.id==='jt2-scheme-name')perform(button('save-profile'));
         if(['jt2-item-name','jt2-item-id'].includes(e.target.id))save();
     });
     listen(font,'change',async()=>{
-        const item=font.files[0];font.value='';
-        if(item)await fonts.add(item);
+        const item=font.files[0],target=fontTarget;font.value='';fontTarget='font';
+        if(item)await fonts.add(item,target);
     });
     listen(file,'change',()=>{const item=file.files[0];file.value='';void plans.inspect(item)});
     return {panel,font,file,page,open,close,controls,paint,refresh,editor,flash,
-        destroy(){cancelWork(pendingRange);clearTimeout(alertTimer);panel.remove();font.remove();file.remove()}};
+        destroy(){library.clear();cancelWork(pendingRange);clearTimeout(alertTimer);panel.remove();font.remove();file.remove()}};
 }

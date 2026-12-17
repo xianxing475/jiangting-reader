@@ -1,4 +1,6 @@
 import { looks } from './palettes.js';
+import {faces,fontRoles} from './collection.js';
+const fontIds=faces.map(f=>f.id);
 
 export const keyRoot = 'jiangting.study.v2';
 export const look = id => looks.find(p => p.id === id);
@@ -19,7 +21,8 @@ const enums = {
     plan:['custom','classic','story','chat','write','dusk','clean'],
     pace:['manual','slow','steady','brisk','quick'],
     mode:['novel','scene','talk'],shortcuts:['typing','always','off'],
-    font:['song','sans','kai','local'], align:['justify','left'], title:['classic','simple','start'],
+    font:fontIds,selectionMenu:['study','native','both'],
+    ...Object.fromEntries(fontRoles.map(([k])=>[k,['inherit',...fontIds]])), align:['justify','left'], title:['classic','simple','start'],
     player:['show','fold','hide'], auto:['off','system','clock'], hand:['left','right'],
     art:['match','plain','original',...looks.map(t=>t.id)], paper:['match',...looks.map(t=>t.id)],
     light:looks.filter(t=>!t.dark).map(t=>t.id), dark:looks.filter(t=>t.dark).map(t=>t.id)
@@ -28,7 +31,8 @@ const bools = ['indent','quote','aside','actors','motion','resume','dockNative',
     'hints','drafts','selection','avatar','autoFocus','finish','quietMeta','safeTouch','softRead'];
 const actualDefault = {
     tint:'native',plan:'custom',pace:'manual',softRead:true,
-    mode:'scene',shortcuts:'typing',hints:true,drafts:true,selection:true,
+    mode:'scene',shortcuts:'typing',hints:true,drafts:true,selection:true,selectionMenu:'study',
+    headingFont:'inherit',quoteFont:'inherit',asideFont:'inherit',
     prose:'smart',avatar:true,autoFocus:false,finish:true,quietMeta:true,safeTouch:true,
     font:'song',quote:true,aside:true,actors:false,grain:100,letter:.027,weight:500,title:'classic',
     align:'justify',art:'match',paper:'match',motion:false,light:'day',dark:'night',auto:'off',
@@ -45,6 +49,9 @@ export function normalize(v={}, full=true) {
     // Import both global and per-character switches from 2.2.1.
     if(!enums.prose.includes(v.prose)&&typeof v.cardSafe==='boolean')out.prose=v.cardSafe?'card':'smart';
     for(const k of bools)if(typeof v[k]==='boolean')out[k]=v[k];
+    // A user who disabled the former "selection" switch keeps the system menu.
+    if(!enums.selectionMenu.includes(v.selectionMenu)&&typeof v.selection==='boolean')out.selectionMenu=v.selection?'study':'native';
+    if(out.selectionMenu)out.selection=out.selectionMenu!=='native';
     for(const k of ['morning','evening'])if(typeof v[k]==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v[k]))out[k]=v[k];
     if(Array.isArray(v.order)){
         const order=[...new Set(v.order.filter(k=>tools.includes(k)))];
@@ -96,7 +103,7 @@ export function preferenceStore(account, compact, warn){
     const flush=(k,v)=>{if(!write(k,v))warn('浏览器未能保存，本次调整仅在本页有效。')};
     // Keep only reading and writing choices per role. Privacy and device controls
     // always remain per browser. Never store the role's literal name.
-    const visual=new Set(['font','quote','aside','actors','grain','letter','weight','title','align','art','paper','motion',
+    const visual=new Set(['font','headingFont','quoteFont','asideFont','quote','aside','actors','grain','letter','weight','title','align','art','paper','motion',
         'light','dark','auto','morning','evening','player','size','gap','line','margin','width','indent',
         'avatar','mode','prose','quietMeta','autoFocus','shortcuts','tint','plan',
         'finish','hints','speed','pace','softRead']);
@@ -172,7 +179,7 @@ export function preferenceStore(account, compact, warn){
         replace:apply,
         resetType(){
             const clean={...get()};
-            for(const k of ['font','size','line','gap','indent','width','margin','align','weight','letter','quote','aside','actors','title'])delete clean[k];
+            for(const k of ['font','headingFont','quoteFont','asideFont','size','line','gap','indent','width','margin','align','weight','letter','quote','aside','actors','title'])delete clean[k];
             set(clean);
         },
         list:()=>profiles,
@@ -211,8 +218,9 @@ export function preferenceStore(account, compact, warn){
         }
     }
 }
-// IndexedDB keeps the user's chosen font in this browser only. Never embed it in a shared profile.
-function fontData(database,method,value){
+// Keep the original database version and 'current' key readable by older clients.
+// Only inactive files have a second key. The index and the swap commit atomically.
+function fontData(database,request,write=false){
     return new Promise((resolve,reject)=>{
         const open=indexedDB.open(database,1);
         open.onupgradeneeded=()=>open.result.createObjectStore('font');
@@ -220,63 +228,118 @@ function fontData(database,method,value){
         open.onblocked=()=>reject(new Error('busy'));
         open.onsuccess=()=>{
             const db=open.result;
-            const tx=db.transaction('font',method==='get'?'readonly':'readwrite');
-            const store=tx.objectStore('font');
-            const op=method==='get'?store.get('current'):method==='put'?store.put(value,'current'):store.delete('current');
-            tx.oncomplete=()=>{db.close();resolve(op.result)};
-            tx.onabort=()=>{db.close();reject(tx.error)};
+            const tx=db.transaction('font',write?'readwrite':'readonly');
+            let result;
+            tx.oncomplete=()=>{db.close();resolve(result?.())};
+            tx.onabort=()=>{db.close();reject(tx.error||new Error('quota'))};
+            try{result=request(tx.objectStore('font'))}catch(err){tx.abort();reject(err)}
         };
     });
 }
 export function fontStore(scope,onChange,alert){
-    let face=null,name='',ticket=0,action=Promise.resolve();
-    const hasFont=scope+'.font';
-    const queue=(method,file)=>action=action.catch(()=>{}).then(()=>fontData(scope,method,file));
-    function replace(next,title){
-        if(face)document.fonts.delete(face);
-        face=next;name=title;
-        if(face)document.fonts.add(face);
-    }
-    function validate(file){
-        if(!file||!file.size||file.size>48*1024*1024||!/\.(?:woff2?|[to]tf)$/i.test(file.name))
+    let face=null,active=null,file=null,items=[],ticket=0,disposed=false,queue=Promise.resolve();
+    const flag=scope+'.font',indexKey='library33';
+    const describe=f=>({id:hash([f.name,f.size,f.lastModified].join('/')),name:f.name,size:f.size});
+    const key=id=>'face:'+id;
+    function validate(f){
+        if(!f||!f.size||f.size>48*1024*1024||!/[.](?:woff2?|[to]tf)$/i.test(f.name))
             throw Error('请选择 48 MB 以内的 TTF、OTF、WOFF 或 WOFF2 字体。');
     }
-    async function load(file){
-        validate(file);
-        return await new FontFace('JiangtingStudyLocal',await file.arrayBuffer()).load();
+    async function load(f,name='JiangtingStudyLocal'){
+        validate(f);
+        return await new FontFace(name,await f.arrayBuffer()).load();
+    }
+    function replace(next,item,source){
+        if(face)document.fonts.delete(face);
+        face=next;active=item;file=source;
+        if(face)document.fonts.add(face);
+    }
+    function enqueue(run){
+        const task=queue.then(()=>{if(!disposed)return run()});
+        queue=task.catch(()=>{});
+        return task;
+    }
+    const readFile=id=>id===active?.id?Promise.resolve(file):fontData(scope,store=>{
+        const value=store.get(key(id));return ()=>value.result;
+    });
+    async function restore(){
+        const id=++ticket;
+        try{
+            const saved=read(flag);
+            let result=saved===false?{}:await fontData(scope,store=>{
+                const value=store.get('current'),index=store.get(indexKey);
+                return ()=>({file:value.result,index:index.result});
+            });
+            if(!result.file&&saved===null&&read('jiangting.reader.v1.hasFont')===1){
+                result.file=await fontData('jiangting.reader.v1',store=>{const op=store.get('current');return ()=>op.result});
+            }
+            if(disposed||ticket!==id)return;
+            const list=Array.isArray(result.index)?result.index.filter(v=>v&&typeof v.name==='string'&&/^[a-z0-9]+[.][a-z0-9]+$/.test(v.id)):[];
+            items=list;
+            if(!result.file)return;
+            const item=describe(result.file);
+            items=[item,...items.filter(v=>v.id!==item.id)];
+            const loaded=await load(result.file);
+            if(!disposed&&ticket===id){replace(loaded,item,result.file);onChange(false)}
+        }catch{if(!disposed&&ticket===id)alert('本地字体无法恢复，文件仍保存在此设备。')}
+    }
+    async function choose(source,picked='font'){
+        const id=++ticket;
+        try{
+            validate(source);
+            const item=describe(source);
+            if(active?.id===item.id&&file===source){onChange(picked);return}
+            const next=await load(source);
+            if(disposed||id!==ticket)return;
+            const list=[item,...items.filter(v=>v.id!==item.id)];
+            try{
+                await fontData(scope,store=>{
+                    if(file&&active.id!==item.id)store.put(file,key(active.id));
+                    store.put(source,'current');store.delete(key(item.id));store.put(list,indexKey);
+                },true);
+                write(flag,true);
+            }catch{
+                // A failed swap must not replace the last usable saved font.
+                alert('本机空间不足，字体库未变。请释放空间后重试。');return;
+            }
+            if(disposed||id!==ticket)return;
+            items=list;replace(next,item,source);onChange(picked);
+        }catch(e){if(!disposed&&id===ticket)alert(e.message?.startsWith('请选择')?e.message:'未能载入这个字体，保留原字体。')}
+    }
+    async function remove(id){
+        if(!id||!items.some(i=>i.id===id))return;
+        const next=items.filter(i=>i.id!==id),swap=id===active?.id;
+        try{
+            const other=swap&&next[0]?await readFile(next[0].id):null;
+            if(swap&&next[0]&&!other)throw Error('missing');
+            const loaded=other?await load(other):null;
+            if(disposed)return;
+            await fontData(scope,store=>{
+                if(swap){
+                    if(other){store.put(other,'current');store.delete(key(next[0].id))}
+                    else store.delete('current');
+                }
+                store.delete(key(id));store.put(next,indexKey);
+            },true);
+            if(disposed)return;
+            items=next;
+            if(swap){replace(loaded,next[0]||null,other);write(flag,!!other)}
+            onChange(false);
+        }catch{if(!disposed)alert('移除失败，字体库未变。')}
     }
     return {
-        get name(){return name},
-        async restore(){
-            const current=++ticket;
-            try{
-                const saved=read(hasFont);
-                let file=saved?await queue('get'):null;
-                if(!file&&saved===null&&read('jiangting.reader.v1.hasFont')===1){
-                    file=await fontData('jiangting.reader.v1','get');
-                }
-                if(!file||current!==ticket)return;
-                const loaded=await load(file);
-                if(current===ticket){replace(loaded,file.name);onChange(false)}
-            }catch{if(current===ticket)alert('本地字体无法恢复，可重新导入。')}
-        },
-        async add(file){
-            const current=++ticket;
-            try{
-                validate(file);
-                const loaded=await load(file);
-                if(current!==ticket)return;
-                replace(loaded,file.name);onChange(true);
-                try{await queue('put',file);if(current===ticket&&!write(hasFont,true))throw Error('quota')}
-                catch{if(current===ticket)alert('字体已应用，浏览器未能持久保存。')}
-            }catch(e){if(current===ticket)alert(e.message.startsWith('请选择')?e.message:'未能载入这个字体，保留原字体。')}
-        },
-        async remove(){
-            ++ticket;replace(null,'');onChange(false);write(hasFont,false);
-            try{await queue('delete')}catch{alert('已换回默认字体，浏览器没有清除缓存。')}
-        },
-        dispose(){++ticket;replace(null,'')}
-    }
+        get name(){return active?.name||''},
+        get current(){return active?.id},
+        list:()=>items.slice(),
+        restore:()=>enqueue(restore),add:(f,role='font')=>enqueue(()=>choose(f,role)),
+        pick:id=>enqueue(async()=>{
+            if(!items.some(i=>i.id===id))return;
+            try{await choose(await readFile(id))}catch{alert('此字体在本机不可用。')}
+        }),
+        preview:async id=>items.some(i=>i.id===id)?load(await readFile(id),'JiangtingStudyPreview'):null,
+        remove:(id=active?.id)=>enqueue(()=>remove(id)),
+        dispose(){disposed=true;++ticket;replace(null,null,null);items=[]}
+    };
 }
 export function bookKey(scope,c){
     const chat=c.getCurrentChatId?.()||c.chatId;

@@ -1,4 +1,7 @@
-/* 星邪书房 3.2.1 */
+/* 星邪书房1.0 · 3.3 */
+@import url("./library.css");
+@import url("./companion.css");
+@import url("./editions.css");
 /* base */
 /* 酒馆的 .menu_button 默认用 min-content。先按完整标签量宽，再由按钮组整颗换行。 */
 :where(:is(body,div:where(.jt32-island)).jt2-active) #send_form #qr--bar {
@@ -636,26 +639,26 @@ body.jt2-active[data-jt2-title=start] #sheld #chat>.mes[is_system=false] .mes_te
 body.jt2-active #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text>:is(code,pre,pre code) {text-align:left;letter-spacing:normal}
 body.jt2-active #chat > .mes.jt2-arrived { animation:jt2-glance .9s var(--jt2-ease) }
 @keyframes jt2-glance {0%,25%{box-shadow:inset 4px 0 var(--jt-seal)}100%{box-shadow:inset 1px 0 transparent}}
-body.jt2-active #chat > .mes[data-jt2-actor="0"] {--actor:var(--jt-accent)}
-body.jt2-active #chat > .mes[data-jt2-actor="1"] {--actor:var(--jt-jade)}
-body.jt2-active #chat > .mes[data-jt2-actor="2"] {--actor:#844565}
-body.jt2-active #chat > .mes[data-jt2-actor="3"] {--actor:#406690}
-body.jt2-active #chat > .mes[data-jt2-actor="4"] {--actor:#6b5085}
-body.jt2-active #chat > .mes[data-jt2-actor="5"] {--actor:#765b22}
-body.jt2-active.jt2-dark #chat > .mes[data-jt2-actor="2"] {--actor:#f3a9be}
-body.jt2-active.jt2-dark #chat > .mes[data-jt2-actor="3"] {--actor:#98cbe7}
-body.jt2-active.jt2-dark #chat > .mes[data-jt2-actor="4"] {--actor:#d2b9ff}
-body.jt2-active.jt2-dark #chat > .mes[data-jt2-actor="5"] {--actor:#ddc887}
-body.jt2-active.jt2-actors #chat > .mes[data-jt2-actor] .ch_name .name_text {color:var(--actor)}
-body.jt2-active.jt2-actors #chat > .mes[data-jt2-actor] .mesAvatarWrapper>.avatar {outline-color:var(--actor)}
+:is(body.jt2-active,body.jt33-fit) #chat > .mes[data-jt2-actor="0"] {--actor:var(--jt-accent)}
+:is(body.jt2-active,body.jt33-fit) #chat > .mes[data-jt2-actor="1"] {--actor:var(--jt-jade)}
+:is(body.jt2-active,body.jt33-fit) #chat > .mes[data-jt2-actor="2"] {--actor:#844565}
+:is(body.jt2-active,body.jt33-fit) #chat > .mes[data-jt2-actor="3"] {--actor:#406690}
+:is(body.jt2-active,body.jt33-fit) #chat > .mes[data-jt2-actor="4"] {--actor:#6b5085}
+:is(body.jt2-active,body.jt33-fit) #chat > .mes[data-jt2-actor="5"] {--actor:#765b22}
+:is(body.jt2-active,body.jt33-fit).jt2-dark #chat > .mes[data-jt2-actor="2"] {--actor:#f3a9be}
+:is(body.jt2-active,body.jt33-fit).jt2-dark #chat > .mes[data-jt2-actor="3"] {--actor:#98cbe7}
+:is(body.jt2-active,body.jt33-fit).jt2-dark #chat > .mes[data-jt2-actor="4"] {--actor:#d2b9ff}
+:is(body.jt2-active,body.jt33-fit).jt2-dark #chat > .mes[data-jt2-actor="5"] {--actor:#ddc887}
+:is(body.jt2-active,body.jt33-fit).jt2-actors #chat > .mes[data-jt2-actor] .ch_name .name_text {color:var(--actor)}
+:is(body.jt2-active,body.jt33-fit).jt2-actors #chat > .mes[data-jt2-actor] .mesAvatarWrapper>.avatar {outline-color:var(--actor)}
 body.jt2-active #chat > .mes > .mes_block > .mes_text *::selection,
 body.jt2-active .jt2-ui ::selection {background:color-mix(in srgb,var(--jt-accent) 23%,var(--jt-page));color:var(--jt-ink)}
 
-body.jt2-active #chat > .mes > .jt2-folded {display:none}
-body.jt2-active.jt2-focus[data-jt2-player=hide] #sheld #chat > .mes[is_user=true]:not(.jt2-reveal,.selected):not(:has(.edit_textarea)),
-body.jt2-active.jt2-focus[data-jt2-player=fold] #sheld #chat > .mes[is_user=true]:not(.jt2-reveal,.selected):not(:has(.edit_textarea)) > .mes_block {display:none!important}
-body.jt2-active.jt2-focus[data-jt2-player=fold] #sheld #chat > .mes[is_user=true] > .jt2-folded,
-body.jt2-active.jt2-focus[data-jt2-player=hide] #sheld #chat > .mes[is_user=true].jt2-reveal > .jt2-folded {
+:is(body.jt2-active,body.jt33-fit) #chat > .mes > .jt2-folded {display:none}
+:is(body.jt2-active.jt2-focus,body.jt33-fit.jt33-focus)[data-jt2-player=hide] #sheld #chat > .mes[is_user=true]:not(.jt2-reveal,.selected):not(:has(.edit_textarea)),
+:is(body.jt2-active.jt2-focus,body.jt33-fit.jt33-focus)[data-jt2-player=fold] #sheld #chat > .mes[is_user=true]:not(.jt2-reveal,.selected):not(:has(.edit_textarea)) > .mes_block {display:none!important}
+:is(body.jt2-active.jt2-focus,body.jt33-fit.jt33-focus)[data-jt2-player=fold] #sheld #chat > .mes[is_user=true] > .jt2-folded,
+:is(body.jt2-active.jt2-focus,body.jt33-fit.jt33-focus)[data-jt2-player=hide] #sheld #chat > .mes[is_user=true].jt2-reveal > .jt2-folded {
     display:inline-flex;min-height:34px;margin:4px auto; color:var(--jt-sub);font-size:13px;padding:6px 14px;
     background-color:var(--jt2-soft);border-radius:17px;
 }
@@ -669,7 +672,7 @@ body.jt2-active #chat>.mes[is_system=false]>.mes_block>.ch_name :is(.timestamp,.
 body.jt2-active #chat>.mes[is_system=false]>.mes_block>.ch_name .timestamp {font-size:11.5px;letter-spacing:.015em}
 body.jt2-active #chat>.mes[is_system=false]>.mes_block>.ch_name .name_text {letter-spacing:.07em;font-weight:650}
 body.jt2-active.jt2-noavatar #sheld #chat>.mes[is_user=true] {--jt-reserve:0px}
-body.jt2-active.jt2-noavatar #sheld #chat>.mes[is_user=true]>.mesAvatarWrapper>.avatar {display:none}
+:is(body.jt2-active,body.jt33-fit).jt2-noavatar #sheld #chat>.mes[is_user=true]>.mesAvatarWrapper>.avatar {display:none}
 body.jt2-active #chat>.mes.jt2-actions>.mes_block>.ch_name .mes_buttons {opacity:1;color:var(--jt-accent)}
 body.jt2-active #chat>.mes.jt2-actions>.mes_block>.ch_name .mes_button {background:var(--jt2-soft);color:var(--jt-accent)}
 body.jt2-active.jt2-safe #sheld #chat>.mes[is_system=false]:has(.mes_text :is(iframe,canvas,div[class],div[style]))>.mes_block>.mes_text {
@@ -685,39 +688,39 @@ body.jt2-active.jt2-safe #sheld #chat>.mes[is_system=false]:has(.mes_text :is(if
 }
 
 /* Match only the prose leaves identified by prose.js. No blanket * override. */
-body.jt2-active:not(.jt2-safe) #sheld #chat>.mes[is_user=false][is_system=false]>.mes_block :is(.mes_text[data-jt2-prose],.mes_text [data-jt2-prose]){
+:is(body.jt2-active,body.jt33-fit):not(.jt2-safe) #sheld #chat>.mes[is_user=false][is_system=false]>.mes_block :is(.mes_text[data-jt2-prose],.mes_text [data-jt2-prose]){
     font-family:var(--jt2-family)!important;
     font-size:var(--jt2-size)!important;
     line-height:var(--jt2-line)!important;
     letter-spacing:var(--jt2-letter)!important;
     font-kerning:normal;
 }
-body.jt2-active:not(.jt2-safe) #sheld #chat>.mes[is_user=false][is_system=false]>.mes_block :is(.mes_text[data-jt2-prose],.mes_text [data-jt2-prose]):not([data-jt2-prose=bold],strong *,b *){
+:is(body.jt2-active,body.jt33-fit):not(.jt2-safe) #sheld #chat>.mes[is_user=false][is_system=false]>.mes_block :is(.mes_text[data-jt2-prose],.mes_text [data-jt2-prose]):not([data-jt2-prose=bold],strong *,b *){
     font-weight:var(--jt2-weight)!important;
 }
-body.jt2-active:not(.jt2-safe) #sheld #chat>.mes[is_user=false][is_system=false]>.mes_block>.mes_text [data-jt2-prose=paragraph]{
+:is(body.jt2-active,body.jt33-fit):not(.jt2-safe) #sheld #chat>.mes[is_user=false][is_system=false]>.mes_block>.mes_text [data-jt2-prose=paragraph]{
     text-indent:var(--jt2-indent);
     text-align:var(--jt2-align);
     hanging-punctuation:allow-end;
 }
 /* Let the typesetter keep a final ideograph with its neighbours, and add a
    little space around Latin words. No insertion of spaces in the message. */
-body.jt2-active:not(.jt2-safe,.jt3-lite) #sheld #chat>.mes[is_user=false][is_system=false]>.mes_block>.mes_text [data-jt2-prose=paragraph]{
+:is(body.jt2-active,body.jt33-fit):not(.jt2-safe,.jt3-lite) #sheld #chat>.mes[is_user=false][is_system=false]>.mes_block>.mes_text [data-jt2-prose=paragraph]{
     text-wrap-style:pretty;
     text-autospace:normal;
 }
-body.jt2-active:not(.jt2-safe) #sheld #chat>.mes[is_user=false][is_system=false]>.mes_block>.mes_text [data-jt2-prose=paragraph]:not(:last-child){
+:is(body.jt2-active,body.jt33-fit):not(.jt2-safe) #sheld #chat>.mes[is_user=false][is_system=false]>.mes_block>.mes_text [data-jt2-prose=paragraph]:not(:last-child){
     margin-block-end:var(--jt2-gap);
 }
-body.jt2-active.jt2-quote #sheld #chat .mes_text q[data-jt2-prose]:not([style]){color:var(--SmartThemeQuoteColor)}
-body.jt2-active.jt2-aside #sheld #chat .mes_text :is(i,em)[data-jt2-prose]:not([style]){
+:is(body.jt2-active,body.jt33-fit).jt2-quote #sheld #chat .mes_text q[data-jt2-prose]:not([style]){color:var(--SmartThemeQuoteColor)}
+:is(body.jt2-active,body.jt33-fit).jt2-aside #sheld #chat .mes_text :is(i,em)[data-jt2-prose]:not([style]){
     color:color-mix(in srgb,var(--SmartThemeEmColor) 62%,var(--jt-sub));
 }
-body.jt2-active:not(.jt2-quote) #sheld #chat .mes_text q[data-jt2-prose]:not([style]),
-body.jt2-active:not(.jt2-aside) #sheld #chat .mes_text :is(i,em)[data-jt2-prose]:not([style]){color:inherit}
+:is(body.jt2-active,body.jt33-fit):not(.jt2-quote) #sheld #chat .mes_text q[data-jt2-prose]:not([style]),
+:is(body.jt2-active,body.jt33-fit):not(.jt2-aside) #sheld #chat .mes_text :is(i,em)[data-jt2-prose]:not([style]){color:inherit}
 
 @supports (text-indent:2em each-line){
-    body.jt2-active:not(.jt2-safe) #sheld #chat>.mes[is_user=false][is_system=false]>.mes_block>.mes_text [data-jt2-prose=paragraph]{
+    :is(body.jt2-active,body.jt33-fit):not(.jt2-safe) #sheld #chat>.mes[is_user=false][is_system=false]>.mes_block>.mes_text [data-jt2-prose=paragraph]{
         text-indent:var(--jt2-indent) each-line;
     }
 }
@@ -749,7 +752,7 @@ body.jt2-active #sheld #chat>.mes>.jt3-margin {
 body.jt2-active[data-jt2-mode=novel] #sheld #chat>.mes:not(.selected,.smallSysMes)>.jt3-margin {display:flex}
 body.jt2-active #sheld #chat>.mes>.jt3-margin:is(:hover,:focus-visible,[aria-expanded=true]){opacity:1;color:var(--jt-accent)}
 body.jt2-active #sheld #chat>.mes>.jt3-margin svg{flex:none;transform:rotate(90deg)}
-body.jt2-active.jt2-focus[data-jt2-player=fold] #sheld #chat>.mes[is_user=true]:not(.jt2-reveal)>.jt3-margin{display:none}
+:is(body.jt2-active.jt2-focus,body.jt33-fit.jt33-focus)[data-jt2-player=fold] #sheld #chat>.mes[is_user=true]:not(.jt2-reveal)>.jt3-margin{display:none}
 
 /* 剧情 · 角色署名、对白、叙述和玩家发言分层。 */
 body.jt2-active[data-jt2-mode=scene] #sheld #chat>.mes[is_system=false]:not(.selected,.smallSysMes) {
@@ -808,9 +811,9 @@ body.jt2-active[data-jt2-mode=talk] #chat>.mes[is_user=true]>.mes_block>.ch_name
 body.jt2-active[data-jt2-mode=talk] #chat>.mes[is_user=true]>.mes_block>.ch_name .mes_buttons {margin-inline:0 auto}
 body.jt2-active[data-jt2-mode=talk] #sheld #chat>.mes[is_system=false]>.mes_block>.ch_name .name_text {font:600 14px/1.4 var(--jt-sans);letter-spacing:.015em}
 body.jt2-active:is([data-jt2-mode=talk],[data-jt2-mode=scene]).jt2-quiet #chat>.mes[is_system=false] .ch_name .timestamp{display:none}
-body.jt2-active.jt2-focus[data-jt2-player=fold] #sheld #chat>.mes[is_user=true]:not(.jt2-reveal,.selected):not(:has(.edit_textarea))>.mesAvatarWrapper{display:none}
-body.jt2-active.jt2-focus[data-jt2-player=fold] #sheld #chat>.mes[is_user=true]:not(.jt2-reveal,.selected) {padding-block:5px;min-height:0;background:none}
-body.jt2-active.jt2-focus[data-jt2-player=fold] #sheld #chat>.mes[is_user=true]:not(.jt2-reveal,.selected)::before {display:none}
+:is(body.jt2-active.jt2-focus,body.jt33-fit.jt33-focus)[data-jt2-player=fold] #sheld #chat>.mes[is_user=true]:not(.jt2-reveal,.selected):not(:has(.edit_textarea))>.mesAvatarWrapper{display:none}
+:is(body.jt2-active.jt2-focus,body.jt33-fit.jt33-focus)[data-jt2-player=fold] #sheld #chat>.mes[is_user=true]:not(.jt2-reveal,.selected) {padding-block:5px;min-height:0;background:none}
+:is(body.jt2-active.jt2-focus,body.jt33-fit.jt33-focus)[data-jt2-player=fold] #sheld #chat>.mes[is_user=true]:not(.jt2-reveal,.selected)::before {display:none}
 body.jt2-active #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text:has(iframe,canvas,video,table,details,pre,button) {max-width:100%}
 
 /* Let the browser remember actual row dimensions before deferring distant
@@ -934,34 +937,34 @@ body.jt2-active.jt2-working #sheld #form_sheld {visibility:visible}
 body.jt2-active #send_form #mes_stop {color:var(--jt-red);min-height:36px;min-width:36px}
 
 /* The writing strip is a sibling of the host's row. No extra actions are injected into the native send group. */
-body.jt2-active #send_form #jt2-composer {
+:is(body.jt2-active,body.jt33-external) #send_form #jt2-composer {
     flex:0 0 auto;width:100%;min-width:0;
     border-bottom:1px solid var(--jt2-edge);
     margin:0 0 3px;padding:0 4px 4px;
     color:var(--jt-sub);
 }
-body.jt2-active[data-jt2-shortcuts=off] #jt2-composer,
-body.jt2-active[data-jt2-shortcuts=typing] #send_form #jt2-composer:not(.jt2-writing),
-body.jt2-active.jt2-working:not([data-jt2-shortcuts=always]) #send_form #jt2-composer {display:none}
-body.jt2-active #send_form #jt2-composer :is(.jt2-penrow,.jt2-pairs,.jt2-penops,.jt2-cue){
+:is(body.jt2-active,body.jt33-external)[data-jt2-shortcuts=off] #jt2-composer,
+:is(body.jt2-active,body.jt33-external)[data-jt2-shortcuts=typing] #send_form #jt2-composer:not(.jt2-writing),
+:is(body.jt2-active,body.jt33-external).jt2-working:not([data-jt2-shortcuts=always]) #send_form #jt2-composer {display:none}
+:is(body.jt2-active,body.jt33-external) #send_form #jt2-composer :is(.jt2-penrow,.jt2-pairs,.jt2-penops,.jt2-cue){
     display:flex;align-items:center;min-width:0;gap:4px;
 }
-body.jt2-active #jt2-composer .jt2-pairs {
+:is(body.jt2-active,body.jt33-external) #jt2-composer .jt2-pairs {
     flex:1 1 0;white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
     overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch;
 }
 #jt2-composer .jt2-pairs::-webkit-scrollbar{display:none}
-body.jt2-active #send_form #jt2-composer .jt2-penops {flex:none;border-left:1px solid var(--jt2-edge);padding-inline-start:6px;gap:2px}
-body.jt2-active #send_form #jt2-composer button {font-weight:500;font-size:13px;min-height:31px;height:auto;min-width:31px;padding:4px 8px;gap:5px;color:var(--jt-sub);touch-action:manipulation}
-body.jt2-active #send_form #jt2-composer button:hover {background:var(--jt2-focus);color:var(--jt-accent)}
-body.jt2-active #send_form #jt2-composer .jt2-penops button{padding-inline:4px}
-body.jt2-active #send_form #jt2-composer .jt2-cue {
+:is(body.jt2-active,body.jt33-external) #send_form #jt2-composer .jt2-penops {flex:none;border-left:1px solid var(--jt2-edge);padding-inline-start:6px;gap:2px}
+:is(body.jt2-active,body.jt33-external) #send_form #jt2-composer button {font-weight:500;font-size:13px;min-height:31px;height:auto;min-width:31px;padding:4px 8px;gap:5px;color:var(--jt-sub);touch-action:manipulation}
+:is(body.jt2-active,body.jt33-external) #send_form #jt2-composer button:hover {background:var(--jt2-focus);color:var(--jt-accent)}
+:is(body.jt2-active,body.jt33-external) #send_form #jt2-composer .jt2-penops button{padding-inline:4px}
+:is(body.jt2-active,body.jt33-external) #send_form #jt2-composer .jt2-cue {
     padding:0 0 0 12px;margin:0 0 3px;line-height:1.6;border-radius:6px;
     box-shadow:inset 2px 0 var(--jt-bronze);background:var(--jt2-soft);
     font-size:13px;color:var(--jt-sub);
 }
 #jt2-composer .jt2-cue span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1 1 0}
-body.jt2-active #send_form #jt2-composer .jt2-cue button {min-height:28px}
+:is(body.jt2-active,body.jt33-external) #send_form #jt2-composer .jt2-cue button {min-height:28px}
 body.jt2-active #send_form>#qr--bar :is(.qr--button,.qr--button-label) {
     white-space:normal;word-break:normal;overflow-wrap:anywhere;writing-mode:horizontal-tb;
 }
@@ -986,23 +989,23 @@ body.jt2-active #sheld #form_sheld #send_form:has(#send_textarea:focus) {
 
 @media(max-width:640px) {
     body.jt2-active #sheld #send_form>#qr--bar .qr--button {padding-inline:9px;min-height:33px}
-    body.jt2-active #send_form #jt2-composer {padding-inline:1px;padding-bottom:2px}
-    body.jt2-active #send_form #jt2-composer .jt2-penops{padding-inline-start:3px}
-    body.jt2-active #send_form #jt2-composer .jt2-pairs {gap:1px}
-    body.jt2-active #send_form #jt2-composer .jt2-pairs button {font-size:13px;padding:5px 6px;min-height:33px}
-    body.jt2-active #send_form #jt2-composer .jt2-pairs button svg {display:none}
+    :is(body.jt2-active,body.jt33-external) #send_form #jt2-composer {padding-inline:1px;padding-bottom:2px}
+    :is(body.jt2-active,body.jt33-external) #send_form #jt2-composer .jt2-penops{padding-inline-start:3px}
+    :is(body.jt2-active,body.jt33-external) #send_form #jt2-composer .jt2-pairs {gap:1px}
+    :is(body.jt2-active,body.jt33-external) #send_form #jt2-composer .jt2-pairs button {font-size:13px;padding:5px 6px;min-height:33px}
+    :is(body.jt2-active,body.jt33-external) #send_form #jt2-composer .jt2-pairs button svg {display:none}
     body.jt2-active #chat>.mes .mes_edit_buttons .mes_edit_delete {margin-inline-start:9px;min-width:37px}
     body.jt2-active #chat>.mes .mes_edit_buttons {row-gap:7px}
 }
 @media(max-width:359px) {
-    body.jt2-active #send_form #jt2-composer .jt2-pairs button {padding-inline:5px}
+    :is(body.jt2-active,body.jt33-external) #send_form #jt2-composer .jt2-pairs button {padding-inline:5px}
 }
 
 @media(max-height:485px){
-    body.jt2-active #send_form #jt2-composer>.jt2-cue{display:none}
+    :is(body.jt2-active,body.jt33-external) #send_form #jt2-composer>.jt2-cue{display:none}
     body.jt2-active #sheld #send_form #send_textarea{max-height:25dvh}
-    body.jt2-active #sheld #jt2-flow{min-height:26px}
-    body.jt2-active #sheld #jt2-flow button{min-height:26px;height:26px}
+    :is(body.jt2-active,body.jt33-external) #sheld #jt2-flow{min-height:26px}
+    :is(body.jt2-active,body.jt33-external) #sheld #jt2-flow button{min-height:26px;height:26px}
 }
 @media(max-height:430px) {
     body.jt2-active:not(.jt2-focus) #sheld:has(#send_textarea:focus) #jt2-foot{display:none}
@@ -1172,20 +1175,20 @@ body.jt2-active.jt2-keyboard #sheld #send_form #send_textarea {max-height:calc(v
 body.jt2-active.jt2-keyboard #sheld #send_form #qr--bar {max-height:calc(var(--jt2-visual-height) * .17)}
 body.jt2-active.jt2-keyboard #jt2-shelf[open] { top:var(--jt2-visual-top); bottom:auto; height:var(--jt2-visual-height); margin-block:0 }
 
-body.jt2-active #sheld #jt2-flow {
+:is(body.jt2-active,body.jt33-external) #sheld #jt2-flow {
     display:flex;align-items:center;justify-content:center;min-height:34px;flex:none;gap:6px;
     padding:2px max(12px,calc(var(--jt2-margin)*.68));background:var(--jt2-soft);
     border-top:1px solid var(--jt2-edge);color:var(--jt-sub);font-size:12px;
 }
-body.jt2-active #jt2-flow>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:auto;font-variant-numeric:tabular-nums}
-body.jt2-active #sheld #jt2-flow button{min-height:31px;padding:3px 9px;font-size:12.5px}
-body.jt2-active #sheld #jt2-flow [data-jt=head] {background:var(--jt2-focus);color:var(--jt-accent);font-weight:600}
+:is(body.jt2-active,body.jt33-external) #jt2-flow>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:auto;font-variant-numeric:tabular-nums}
+:is(body.jt2-active,body.jt33-external) #sheld #jt2-flow button{min-height:31px;padding:3px 9px;font-size:12.5px}
+:is(body.jt2-active,body.jt33-external) #sheld #jt2-flow [data-jt=head] {background:var(--jt2-focus);color:var(--jt-accent);font-weight:600}
 
-body.jt2-active #sheld #jt2-flow.jt2-has-cursor [data-jt=again] {font-weight:650;color:var(--jt-accent)}
+:is(body.jt2-active,body.jt33-external) #sheld #jt2-flow.jt2-has-cursor [data-jt=again] {font-weight:650;color:var(--jt-accent)}
 @media(max-width:480px){
-    body.jt2-active #sheld #jt2-flow.jt2-has-cursor>span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
-    body.jt2-active #sheld #jt2-flow.jt2-has-cursor{justify-content:space-between}
-    body.jt2-active #sheld #jt2-flow.jt2-has-cursor button:not(.jt2-icon){flex:1;min-width:0;white-space:nowrap}
+    :is(body.jt2-active,body.jt33-external) #sheld #jt2-flow.jt2-has-cursor>span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+    :is(body.jt2-active,body.jt33-external) #sheld #jt2-flow.jt2-has-cursor{justify-content:space-between}
+    :is(body.jt2-active,body.jt33-external) #sheld #jt2-flow.jt2-has-cursor button:not(.jt2-icon){flex:1;min-width:0;white-space:nowrap}
 }
 
 /* ST offsets scrollTop when the viewport height changes. Let the scrollport
@@ -1221,14 +1224,14 @@ body.jt2-active:not(.jt2-desk,.jt2-focus) #sheld.jt2-has-foot>#chat {
 body.jt2-active.jt2-working:not(.jt2-desk,.jt2-focus,.jt2-keyboard) #sheld.jt2-has-foot>#chat {
     --jt2-end-space:var(--jt2-foot-height);
 }
-body.jt2-active #sheld #jt2-flow,
+:is(body.jt2-active,body.jt33-external) #sheld #jt2-flow,
 body.jt2-active:not(.jt2-desk,.jt2-focus,.jt2-working) #sheld #jt2-foot {
     position:relative;z-index:31;background-color:var(--jt-page);
 }
-body.jt2-active #sheld #jt2-flow {background:var(--jt-panel)}
-body.jt2-active #sheld #jt2-flow.jt2-overlay {height:var(--jt2-note-height);z-index:32}
+:is(body.jt2-active,body.jt33-external) #sheld #jt2-flow {background:var(--jt-panel)}
+:is(body.jt2-active,body.jt33-external) #sheld #jt2-flow.jt2-overlay {height:var(--jt2-note-height);z-index:32}
 body.jt2-active:not(.jt2-desk,.jt2-focus,.jt2-working) #sheld #jt2-foot {height:var(--jt2-foot-height)}
-body.jt2-active #sheld #jt2-flow button{white-space:nowrap}
+:is(body.jt2-active,body.jt33-external) #sheld #jt2-flow button{white-space:nowrap}
 /* Respect the host preference without disabling anchoring in older messages. */
 body.jt2-active.jt2-working #sheld #chat.jt2-manual-scroll>.mes.last_mes {overflow-anchor:none}
 /* In immersive reading the composer is collapsed. Keep the real stop
@@ -1373,7 +1376,7 @@ body.jt2-active #completion_prompt_manager #completion_prompt_manager_list .comp
 
 /* diagnosis */
 /* Independent recovery surface, including when no Jiangting theme is active. */
-#jt2-host,#jt3-diagnostics {--jt3-sheet-version:3.2.1}
+#jt2-host,#jt3-diagnostics {--jt3-sheet-version:3.3}
 #jt2-host output[data-log]:not([hidden]) {display:block;white-space:pre-line;font-size:13px;margin-top:8px}
 body.jt3-notice #jt2-panel .jt3-log-link, body.jt3-notice #jt2-host [data-diagnose] {font-weight:650}
 body.jt3-notice #jt2-panel .jt3-log-link::before,body.jt3-notice #jt2-host [data-diagnose]::before {
@@ -1606,7 +1609,7 @@ body.jt2-active #sheld #chat .mes_text .custom-drpg-result-meta > :is(.custom-dr
 body.jt2-dark #jt32-bridge,#jt32-bridge.jt32-dim {
     --b-paper:#252729;--b-tone:#303133;--b-ink:#f3ead7;--b-sub:#d0c4af;--b-line:#574f46;--b-seal:#993e2a;color-scheme:dark;
 }
-#jt32-tools,body.jt2-active.jt32-blend {
+#jt32-tools,body.jt33-external,body.jt2-active.jt32-blend {
     --jt-serif:"Noto Serif SC","Songti SC",STSong,"SimSun",serif;
     --jt-sans:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
     --jt-top:26px;--jt-height:48px;--jt-head:38px;--jt-face:33px;--jt-reserve:0px;
@@ -1623,7 +1626,7 @@ body.jt2-active.jt32-blend #sheld #chat>.mes {flex:0 0 auto;min-inline-size:0;bo
 body.jt2-active.jt32-blend #sheld #chat>.mes>.mes_block {min-inline-size:0;max-inline-size:100%}
 body.jt2-active.jt32-blend #sheld #chat>.mes>.mes_block>.mes_text {overflow-wrap:anywhere}
 body.jt2-active.jt32-blend #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text {color:var(--jt-ink);text-shadow:none}
-#jt32-tools {--jt-paper:none;--jt2-panel:388px;--jt2-visual-height:100dvh;--jt2-visual-top:0px;--jt2-margin:18px;--jt2-song:var(--jt-serif);--jt2-family:var(--jt-serif);--jt2-size:17px;--jt2-light:var(--jt-panel);display:contents}
+#jt32-tools {--jt-paper:none;--jt2-panel:388px;--jt2-visual-height:100dvh;--jt2-visual-top:0px;--jt2-margin:18px;--jt2-song:var(--jt-serif);--jt2-family:var(--jt-serif);--jt2-size:17px;--jt2-light:var(--jt-panel);display:block}
 #jt32-tools #jt32-launch {position:fixed;display:flex;align-items:center;justify-content:center;width:42px;height:42px;
     padding:0;z-index:3500;background:var(--jt-panel);color:var(--jt-accent);border:1px solid var(--jt-bronze);
     box-shadow:0 3px 15px var(--jt-shadow);border-radius:50%;touch-action:none;cursor:grab}

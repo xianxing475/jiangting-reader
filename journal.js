@@ -292,6 +292,54 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         const fraction=part?clamp(request.segment.offset,-5,1):limit(request.fraction);
         chat.scrollTop+=rect.top-box.top+rect.height*fraction-block;
     }
+    // Immersion changes height, not the text column. ST may adjust the
+    // scroll offset after our own ResizeObserver, including under desktop
+    // themes with animated scroll. Correct just that displacement without
+    // remeasuring paragraphs or treating the page as a fresh chat.
+    let heightChange=0;
+    function holdViewport(){
+        if(!available()||scroller.active||busy||key!==getKey()||generating())return;
+        const when=touched,token=jumpToken,session=key,epoch=++heightChange;
+        const top=chat.scrollTop,height=chat.clientHeight,width=chat.clientWidth,size=chat.scrollHeight;
+        const end=size-height-top<=3;
+        const realign=()=>{
+            if(destroyed||!enabled()||document.hidden||epoch!==heightChange||session!==key||getKey()!==key||
+                touched!==when||jumpToken!==token||busy||scroller.active||generating()||chat.clientWidth!==width)return;
+            const limit=Math.max(0,chat.scrollHeight-chat.clientHeight);
+            if(!end&&Math.abs(chat.scrollHeight-size)>2)return;
+            const expected=end?limit:Math.min(limit,top);
+            const delta=Math.abs(height-chat.clientHeight),shift=Math.abs(chat.scrollTop-expected);
+            if(shift>.75&&delta>1&&shift<=delta+3){
+                chat.scrollTo({top:expected,behavior:'instant'});progress(false);
+            }
+        };
+        deferFrame(()=>deferFrame(realign));
+        setTimeout(realign,330);
+    }
+    // Preserve the pre-change anchor across a host theme change.
+    function changingLayout(){
+        if(!available()||key!==getKey()||busy||generating())return;
+        const at=anchor(true);
+        if(!at||!ctx().chat[at.id])return;
+        const originalKey=key,code=replyCode(ctx().chat[at.id]),when=touched;
+        return {at,apply(){
+            if(!enabled()||key!==originalKey||getKey()!==key||busy||generating()||
+                !ctx().chat[at.id]||replyCode(ctx().chat[at.id])!==code||!item(at.id))return;
+            // Do not let the delayed "resume on open" replace this position.
+            clearTimeout(arrival);restore=null;canRecord=true;
+            const token=jumpToken;
+            const place=()=>{
+                if(destroyed||!enabled()||token!==jumpToken||busy||scroller.active||when!==touched||
+                    key!==originalKey||getKey()!==key||generating())return;
+                settle(at);progress(false);
+            };
+            place();
+            // ST's ResizeObserver shifts the scroll position *after* the
+            // first frame when the composer height changes. Recheck once
+            // in the following frame, yielding to a gesture or jump.
+            deferFrame(()=>deferFrame(place));
+        }};
+    }
     async function jump(id,options={}){
         if(!available()||key!==getKey())return false;
         id=Number(id);
@@ -454,7 +502,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         if(Math.floor(book.seconds)%15===0)flush();
         refreshTime?.(state);
     },1000);
-    return {state,edit,remove,resolveList,titles,progress,anchor,selectedAt,settle,start,leave,auto,pause,jump,index,ignoreRestore,flush,record,keepCursor,longReply,
+    return {state,edit,remove,resolveList,titles,progress,anchor,selectedAt,settle,holdViewport,changingLayout,start,leave,auto,pause,jump,index,ignoreRestore,flush,record,keepCursor,longReply,
        destroy(){record();destroyed=true;clearInterval(tick);leave()}
     }
 }

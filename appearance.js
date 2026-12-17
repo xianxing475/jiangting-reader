@@ -1,8 +1,10 @@
 import {velocity,catalog} from './presets.js';
-import {looks} from './palettes.js';
+import {looks,originals} from './palettes.js';
+import {family,fontRoles,illustration} from './collection.js';
 import {namedLook} from './theme-names.js';
 import {look,clamp,byId,activeLook} from './state.js';
 import {node} from './ui.js';
+import {createEngraving} from './editions.js';
 
 const url=file=>new URL('art/'+file,import.meta.url).href;
 export const isTheme=()=>{
@@ -11,9 +13,9 @@ export const isTheme=()=>{
 };
 export function current(){
     const root=getComputedStyle(document.documentElement);
-    const edition=look(root.getPropertyValue('--jt-edition').trim());
+    const edition=originals.find(l=>l.id===root.getPropertyValue('--jt-edition').trim());
     const color=root.getPropertyValue('--jt-page').trim().toLowerCase();
-    return edition||looks.find(p=>p.vars['--jt-page'].toLowerCase()===color)||
+    return edition||originals.find(p=>p.vars['--jt-page'].toLowerCase()===color)||
         namedLook(byId('themes')?.value)||looks[0];
 }
 export function selectTheme(name){
@@ -25,14 +27,16 @@ export function selectTheme(name){
     }
     return true;
 }
-export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
+export function createAppearance({prefs,compact,listen,enabled,update,fonts,downloads}){
     const body=document.body,root=document.documentElement;
+    const engrave=createEngraving();
     const color=node('style'),probe=node('div'),wind=node('div');
     color.id='jt2-colors';wind.id='jt2-weather';wind.setAttribute('aria-hidden','true');
     probe.style.cssText='position:fixed!important;top:0;left:0;display:block!important;visibility:hidden!important;pointer-events:none;contain:strict;z-index:-100;box-sizing:content-box;border:0;min-width:0;max-width:none;';
     probe.setAttribute('aria-hidden','true');
     const dark=matchMedia('(prefers-color-scheme: dark)'),still=matchMedia('(prefers-reduced-motion: reduce)');
     const silk=new Image(),canvas=node('canvas'),cache=new Map();
+    let revision=-1,detail;
     let warming=0,warmed=false,textureStyle,overrideStyle,displayed;
     let layout={},applied='',weather='',previous='',baseKey='',base;
     let restingWidth=0,restingHeight=0,restingHeader='';
@@ -110,18 +114,35 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
         }
         byId('bg1')?.after(wind);
     }
+    function scoped(sample){
+        if(detail===sample)return;
+        detail=sample;
+        // Only the reader's own colour namespace. Never replace SmartTheme
+        // properties on the host or change UI theme CSS in adaptive mode.
+        for(const [k,v] of Object.entries(sample.vars))if(k.startsWith('--jt-')){
+            css.add(k);body.style.setProperty(k,v);
+        }
+        set('dialogue',sample.vars['--SmartThemeQuoteColor']||'var(--jt-accent)');
+    }
     function tools(sample){
+        scoped(sample);
         const narrow=compact.matches,base={size:18,line:1.9},p=prefs.get();
         layout={base,narrow,desktop:!narrow,side:false,foreign:true,speed:velocity(p,base),
             night:sample.dark,lite:true,screenWidth:innerWidth,screenHeight:innerHeight};
         return layout;
     }
-    function paint(open=false,extra=null,foreign=false,custom=false){
+    function paint(open=false,extra=null,foreign=false,custom=false,fit=false){
         const p=prefs.get(),native=current(),b=measure();
-        const scheme=activeLook(p,new Date(),dark.matches)||look(p.tint)?.id||prefs.scheme()||native.id;
-        const paperId=p.paper==='match'?scheme:p.paper,art=p.art==='match'?scheme:p.art;
+        const wanted=activeLook(p,new Date(),dark.matches)||look(p.tint)?.id||prefs.scheme()||native.id;
+        const scheme=downloads.available(wanted)?wanted:native.id;
+        const paperId=p.paper==='match'||!downloads.available(p.paper)?scheme:p.paper;
+        const art=p.art==='match'||!downloads.available(p.art)?scheme:p.art;
         const palette=extra||look(paperId),scene=look(art);
-        const {desktop,narrow,standard,side,panelWidth,dock,air,width,left,gutter,icons}=compact.geometry(p,b,open);
+        const hostWidth=fit?(byId('chat')?.clientWidth||innerWidth):0;
+        const {desktop,narrow,standard,side,panelWidth,dock,air,width,left,gutter,icons}=fit?
+            {desktop:!compact.matches,narrow:compact.matches,standard:false,side:false,panelWidth:388,dock:0,air:0,
+                width:Math.min(hostWidth,p.width??hostWidth),left:0,gutter:Math.min(p.margin??0,hostWidth*.1),icons:false}:
+            compact.geometry(p,b,open);
         const {lite,pin}=compact.options;
         // Snapshot visualViewport before writing any CSS variables. On Android
         // even a single scale/offset read can flush a full style recalculation.
@@ -140,16 +161,18 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
         const visualHeight=Math.floor(keyboard?view.height:screenHeight);
         const visualTop=Math.floor(keyboard?view.offsetTop:0);
         const ratio=left/screenHeight;
-        layout={scheme,art,paper:paperId,foreign,
-            borrowed:!!extra,pigment:custom?'正在使用导入的配色，选择内置纸色可恢复。':foreign?(extra?'正在使用外部主题配色。选择纸色可单独更换书页。':'正在使用内置纸色。点击「恢复主题外观」可跟随外部主题。'):'',speed:velocity(p,b),base:b,narrow,visibleWidth:width,font:fonts.name,
+        layout={scheme,art,paper:paperId,foreign,fit,palette,
+            borrowed:!!extra,pigment:custom?'正在使用导入的配色，选择内置纸色可恢复。':foreign?(extra?(fit?'正在适应当前美化。选择纸色可单独更换正文配色。':'正在使用外部主题配色。选择纸色可单独更换书页。'):'正在使用内置纸色。点击「恢复主题外观」可跟随外部主题。'):'',speed:velocity(p,b),base:b,narrow,visibleWidth:width,font:fonts.name,
             desktop,standard,side,icons,lite,screenWidth,screenHeight,night:palette.dark};
         // Prepare the bundled palettes once. Changing a preset then only selects
         // tokens already present, without replacing a stylesheet mid-interaction.
-        if(!color.isConnected){
-            color.textContent='body.jt2-active{}\nbody.jt2-active[data-jt32-palette][data-jt2-paper]{}\n'+looks.map(theme=>{
+        if(fit)scoped(palette);
+        if(!fit&&(!color.isConnected||revision!==downloads.revision)){
+            revision=downloads.revision;
+            color.textContent='body.jt2-active{}\nbody.jt2-active[data-jt32-palette][data-jt2-paper]{}\n'+looks.filter(t=>downloads.available(t.id)).map(theme=>{
                 const vars=Object.entries(theme.vars).map(([k,v])=>k+':'+v).join(';');
                 const paper='body.jt2-active[data-jt2-paper="'+theme.id+'"]{'+vars+';--jt-paper:var(--jt2-paper);--jt2-light:'+(theme.dark?'#f1d8ad':'#fffcf1')+';color-scheme:'+(theme.dark?'dark':'light')+';}';
-                const sides='body.jt2-active[data-jt2-art="'+theme.id+'"],body.jt2-active[data-jt2-paper="'+theme.id+'"]:is([data-jt2-art="plain"],[data-jt2-art="original"]){--jt-west:url("'+url(theme.id+'L.webp')+'");--jt-east:url("'+url(theme.id+'R.webp')+'");--jt2-desk:'+theme.desk+';}';
+                const sides='body.jt2-active[data-jt2-art="'+theme.id+'"],body.jt2-active[data-jt2-paper="'+theme.id+'"]:is([data-jt2-art="plain"],[data-jt2-art="original"]){--jt-west:url("'+illustration(theme,'L',downloads)+'");--jt-east:url("'+illustration(theme,'R',downloads)+'");--jt2-desk:'+theme.desk+';}';
                 return paper+sides;
             }).join('\n');
             document.head.append(color);
@@ -158,17 +181,28 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
             if(textureStyle&&css.delete('--jt2-paper'))body.style.removeProperty('--jt2-paper');
             applied='';
         }
-        if(displayed!==extra&&overrideStyle){
+        body.toggleAttribute('data-jt32-palette',!fit&&!!extra);
+        if(!fit&&displayed!==extra&&overrideStyle){
             if(extra){
                 for(const [k,v] of Object.entries(extra.vars))overrideStyle.setProperty(k,v);
                 overrideStyle.colorScheme=extra.dark?'dark':'light';
             }else overrideStyle.cssText='';
-            body.toggleAttribute('data-jt32-palette',!!extra);displayed=extra;
+            displayed=extra;
         }
-        body.classList.toggle('jt32-blend',foreign);
+        body.classList.toggle('jt32-blend',foreign&&!fit);
+        body.toggleAttribute('data-jt33-paper',fit&&(!extra||custom));
+        const style=palette.extra?palette.id:'',artwork=scene?.extra&&(!fit||!extra||p.art!=='match')?scene.id:'';
+        engrave(style);
+        for(const [name,value] of Object.entries({jt33Style:style,jt33Scene:artwork})){
+            if(value){if(body.dataset[name]!==value)body.dataset[name]=value}
+            else if(name in body.dataset)delete body.dataset[name];
+        }
+        set('illustration',artwork?'url("'+downloads.url(artwork)+'")':'none');
+        set('cover',artwork?'url("'+illustration(scene)+'")':'none');
         const token=p.grain+'-'+lite;
         if(token!==applied){applied=token;set('paper',paper(p.grain))}
-        const font=p.font==='local'&&fonts.name?'"JiangtingStudyLocal", var(--jt2-song)':p.font==='kai'?'"STKaiti","KaiTi","Kaiti SC","BiauKai",var(--jt2-song)':p.font==='sans'?'var(--jt-sans)':'var(--jt2-song)';
+        const font=family(p.font,!!fonts.name);
+        for(const [key] of fontRoles)set(key,p[key]&&p[key]!=='inherit'?family(p[key],!!fonts.name):'var(--jt2-family)');
         const setpx=(k,v)=>set(k,v+'px');
         setpx('width',width);setpx('left',left);setpx('panel',panelWidth);setpx('margin',gutter);
         body.classList.toggle('jt2-keyboard',keyboard);
@@ -182,7 +216,7 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
         set('letter',p.letter+'em');set('line',p.line??b.line);set('gap',(p.gap??b.gap)+'em');
         set('indent',(p.indent??b.indent)?'2em':'0');set('weight',p.weight);set('align',p.align);
         set('song','var(--jt-serif)');set('family',font);
-        const hostLayout=compact.current;
+        const hostLayout=fit?compact.wanted():compact.current;
         if(body.dataset.jt3Layout!==hostLayout)body.dataset.jt3Layout=hostLayout;
         body.classList.toggle('jt3-icons',icons);
         body.classList.toggle('jt3-pin',desktop&&pin);
@@ -194,8 +228,8 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
             actors:p.actors,quote:p.quote,aside:p.aside,fold:p.toolFold,open:desktop&&open,
             safe:p.prose==='card','noavatar':!p.avatar,quiet:p.quietMeta}))
             body.classList.toggle('jt2-'+k,v);
-        landscape(!lite&&p.motion&&desktop&&!still.matches&&scene?scene.motion:'');
-        previous=scheme;
+        landscape(!fit&&!lite&&p.motion&&desktop&&!still.matches&&scene?scene.motion:'');
+        previous=wanted;
         if(p.auto==='clock'&&!tick)tick=setInterval(resync,30000);
         if(p.auto!=='clock'&&tick){clearInterval(tick);tick=0}
         return layout;
@@ -215,9 +249,11 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
         restingWidth=restingHeight=0;
         for(const cl of ['jt3-icons','jt3-pin','jt3-lite','jt3-sheet','jt3-tools-away','jt3-typing'])body.classList.remove(cl);
         delete body.dataset.jt3Layout;
+        engrave('');delete body.dataset.jt33Scene;delete body.dataset.jt33Style;delete body.dataset.jt33Paper;detail=null;
         body.classList.remove('jt32-blend');body.removeAttribute('data-jt32-palette');
         landscape('');color.remove();textureStyle=overrideStyle=displayed=null;applied=previous=baseKey='';
         for(const k of css)body.style.removeProperty(k);
+        css.clear();
         for(const a of ['art','paper','prose','title','player','hand','mode','shortcuts'])body.removeAttribute('data-jt2-'+a);
     }
     return {paint,tools,get:()=>layout,clear,warm,

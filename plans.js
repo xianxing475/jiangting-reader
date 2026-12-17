@@ -1,6 +1,7 @@
 import {look,read,write,normalize} from './state.js';
 import {icon,btn,node,text} from './ui.js';
 import {catalog,kept,recipe,planState,spaces,labels,nearestSpace,previewRecipe} from './presets.js';
+import {family} from './collection.js';
 import {looks} from './palettes.js';
 
 const art=id=>new URL('art/'+id+'-mini.webp',import.meta.url).href;
@@ -23,6 +24,7 @@ function sampleCard(el,item,small,current,locks,layout){
     el.title=title;el.setAttribute('aria-label',title);
     text('small',caption,el);
     el.dataset.face=p.font;
+    el.querySelector('.jt3-mini').style.fontFamily=family(p.font,true);
     const quote=look(id).vars['--SmartThemeQuoteColor'];
     el.style.cssText=style(id)+';--sample:'+Math.min(p.mode==='novel'?14:11.5,Math.max(10,p.size*.65))+
         'px;--sample-line:'+Math.min(1.46,p.line*.74)+';--shift:'+(p.indent?'1em':'0')+
@@ -32,8 +34,8 @@ function sampleCard(el,item,small,current,locks,layout){
 const smallButton=(k,title,key)=>btn(k,title,icon(key,17),'jt2-icon');
 const group=(prefix,choices,title)=>'<div class="jt2-segment" role="group" aria-label="'+title+'">'+choices.map(([id,name])=>
     btn(prefix+'-'+id,name,name,'','data-choice="'+id+'" data-pick="'+prefix+'"')).join('')+'</div>';
-const coverMenu='<label class="jt2-coverpick">封面<select id="jt2-cover" aria-label="选择方案封面">'+
-    '<option value="">跟随纸色</option>'+looks.map(l=>'<option value="'+l.id+'">'+l.title+'</option>').join('')+'</select></label>';
+const coverMenu=downloads=>'<label class="jt2-coverpick">封面<select id="jt2-cover" aria-label="选择方案封面">'+
+    '<option value="">跟随纸色</option>'+looks.filter(t=>downloads.available(t.id)).map(l=>'<option value="'+l.id+'">'+l.title+'</option>').join('')+'</select></label>';
 const row=(name,body)=>'<div class="jt2-fast"><span>'+name+'</span>'+body+'</div>';
 const schemelink=btn('profiles','我的方案',icon('stack',16)+'我的方案'+icon('right',14),'jt2-link');
 function home(small){
@@ -57,7 +59,8 @@ function preview(item){
     const meta=node('small','',[m.title,labels[l.mode],labels[l.font],l.size?l.size+' px':'默认字号',l.line?l.line+' 倍行距':''].filter(Boolean).join(' · '));
     const sample=node('div','jt2-lines');
     const a=node('p','','船头一盏晚灯，映得江水微红。'),b=node('p','','“今晚还过江吗？”');
-    sample.style.fontFamily=l.font==='sans'?'var(--jt-sans)':l.font==='kai'?'KaiTi, STKaiti, var(--jt-serif)':'var(--jt-serif)';
+    sample.style.fontFamily=family(l.font,true);
+    b.style.fontFamily=l.quoteFont&&l.quoteFont!=='inherit'?family(l.quoteFont,true):'inherit';
     sample.style.fontSize=Math.min(24,l.size||17)+'px';sample.style.lineHeight=l.line||1.8;
     if(l.indent)a.style.textIndent='2em';
     if(l.mode==='talk')b.style.textAlign='right';
@@ -66,10 +69,10 @@ function preview(item){
     return info;
 }
 
-export function createPlans({route,prefs,fonts,appearance,panel,update,notify,open,ask,file,flash}){
+export function createPlans({route,prefs,fonts,downloads,appearance,panel,update,notify,open,ask,file,flash}){
     const q=s=>panel.querySelector(s);
-    const pinsKey=()=>prefs.scope+'.keep3.'+prefs.slot();
-    const pins=()=>read(pinsKey())||{};
+    const pinsKey=()=>prefs.scope+'.keep3.'+prefs.slot()+(appearance.get().fit?'.fit':'');
+    const pins=()=>read(pinsKey())||{color:!!appearance.get().fit};
     let undo=null,pending=null,editing=null,ticket=0,savedFrom='plans';
     const names=()=>prefs.list().map((s,i)=>({s,i})).sort((a,b)=>Number(b.s.star)-Number(a.s.star));
     const clean=()=>{pending=null;editing=null;ticket++};
@@ -87,7 +90,7 @@ export function createPlans({route,prefs,fonts,appearance,panel,update,notify,op
         if(name==='profiles'){
             if(previous==='options'||previous==='plans')savedFrom=previous;
             const back=q('header h2 [data-jt]');back.dataset.jt=savedFrom;back.title=back.ariaLabel='返回'+(savedFrom==='options'?'偏好':'方案');
-            q('#jt2-scheme-name').closest('.jt2-inputline').insertAdjacentHTML('afterend','<div class="jt2-plan-edit">'+coverMenu+btn('cancelplan','取消编辑','取消编辑','jt2-link','hidden')+'</div>');
+            q('#jt2-scheme-name').closest('.jt2-inputline').insertAdjacentHTML('afterend','<div class="jt2-plan-edit">'+coverMenu(downloads)+btn('cancelplan','取消编辑','取消编辑','jt2-link','hidden')+'</div>');
             schemes();
         }
     }
@@ -125,7 +128,9 @@ export function createPlans({route,prefs,fonts,appearance,panel,update,notify,op
     }
     function apply(layout,name,preview=false){
         const before=prefs.get(),patch=normalize(layout,false);
-        delete patch.drafts;
+        delete patch.drafts;delete patch.selection;delete patch.selectionMenu;
+        const missing=['tint','paper','art','dark','light'].map(k=>patch[k]).find(id=>!downloads.available(id));
+        if(missing){notify('请先在「更多风格」下载「'+look(missing).title+'」，再使用该方案。');return}
         // A second tap on the preview must not consume the previous undo.
         const changed=Object.keys(patch).filter(k=>patch[k]!==before[k]);
         const undoInk=('paper' in patch||'tint' in patch)?route('original-ink',true):null;

@@ -1,8 +1,9 @@
 import {deferFrame,cancelWork} from './work.js';
 /* 星邪书房 · SillyTavern / TauriTavern
- * No model calls, chat rewrites, telemetry, or remote assets. */
+ * No model calls, chat rewrites, telemetry or background downloads. */
 import {getCurrentUserHandle} from '/scripts/user.js';
 import {rates} from './presets.js';
+import {fontRoles} from './collection.js';
 import {watchThemes,markActive,namedLook,fillThemes} from './theme-names.js';
 export {missingThemes,reviewNames} from './theme-names.js';
 import {byId,bindHost,ctx,read,write,hash,keyRoot,look,fontStore,preferenceStore,generating} from './state.js';
@@ -20,6 +21,7 @@ import {createPlatform} from './platform.js';
 import {createProse} from './prose.js';
 import {createFrames} from './frames.js';
 import {createBridge} from './bridge.js';
+import {createDownloads} from './downloads.js';
 import {createCompanion} from './companion.js';
 
 let setup=null;
@@ -62,29 +64,43 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
     let active=false,disposed=false,switching=false,scheduled=0,resizeJob=0;
     let notebook,panels,surface,shelf,appearance,lastSlot,previousLayout;
     let pop,composer,excerpts,flow,autoFrame=0,autoOwned=false;
-    let kind='off';
+    let kind='off',pendingView=null;
     const enabled=()=>active&&!disposed;
     const toolsOnly=()=>kind==='tools';
-    const full=()=>enabled()&&!toolsOnly();
+    const island=()=>toolsOnly()||kind==='fit';
+    const full=()=>enabled()&&!island();
     function notify(message){
         if(!enabled())return;
         if(panels?.page())panels.flash(message);
-        else if(toolsOnly())globalThis.toastr?.info(message,'星邪书房');
+        else if(island())globalThis.toastr?.info(message,'星邪书房');
         else surface?.message(message);
     }
     const account=getCurrentUserHandle();
     const compact=createPlatform(keyRoot+'.'+hash(account),notify,()=>{if(active||isTheme())sync()},listen);
     const prefs=preferenceStore(account,compact,notify);
-    const bridge=createBridge(prefs.scope,listen,sync,value=>full()?theme(value,true):selectTheme(value));
-    const companion=createCompanion(prefs.scope,listen,route);
+    const downloads=createDownloads(prefs.scope,()=>{if(enabled()&&!toolsOnly())update()});
+    const bridge=createBridge(prefs.scope,listen,open=>{
+        sync();
+        if(open===true){
+            closeDrawers();
+            if(island()&&enabled())route('companion',{fromPanel:true});
+        }
+    },value=>full()||island()?theme(value,true):selectTheme(value));
+    const companion=createCompanion(prefs.scope,listen,route,notify,prefs,()=>surface?.adapt());
+    const activeUI=()=>island()?companion:surface;
     function imports(){
         if(enabled()&&notebook.state().auto)notebook.pause(true);
         bridge.open();
     }
-    const render=open=>appearance.paint(open,bridge.sample(kind),kind==='blend',bridge.custom);
+    const render=open=>appearance.paint(open,bridge.sample(kind),kind==='blend'||kind==='fit',bridge.custom,kind==='fit');
     const fonts=fontStore(prefs.scope,picked=>{
-        if(picked)prefs.patch({font:'local'});
-        if(!fonts.name&&prefs.get().font==='local')prefs.patch({font:'song'});
+        if(picked==='font'||fontRoles.some(([key])=>key===picked))prefs.patch({[picked]:'local'});
+        if(!fonts.name){
+            const current=prefs.get(),fallback={};
+            if(current.font==='local')fallback.font='song';
+            for(const [key] of fontRoles)if(current[key]==='local')fallback[key]='inherit';
+            if(Object.keys(fallback).length)prefs.patch(fallback);
+        }
         if(enabled())update();
     },notify);
     function closeDrawers(){
@@ -117,8 +133,9 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
         if(toolsOnly()){
             if(prefs.slot()!==lastSlot){lastSlot=prefs.slot();prefs.loadRole()}
             const sample=bridge.sample(kind);
-            appearance.tools(sample);companion.tint(sample);
-            panels.controls();companion.paint(notebook.state().auto);return;
+            appearance.tools(sample);companion.tint(sample);companion.sync();
+            panels.controls();companion.paint(notebook.state().auto);
+            composer.sync();excerpts.sync();flow.sync();return;
         }
         if(preserve==='prose'){
             const at=!notebook.state().busy&&!generating()?notebook.anchor(true):null;
@@ -138,7 +155,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
         }
         const pin=preserve&&!notebook.state().busy&&!generating()?notebook.anchor(true):null;
         const previousHeight=pin&&!pin.end?chat.offsetHeight:0;
-        if(prefs.slot()!==lastSlot){lastSlot=prefs.slot();prefs.loadRole();surface.nativeBar(prefs.get().dockNative)}
+        if(prefs.slot()!==lastSlot){lastSlot=prefs.slot();prefs.loadRole();if(full())surface.nativeBar(prefs.get().dockNative)}
         const layout=render(Boolean(panels.page()));
         frames.sync(layout.night,compact.options.frames);
         const signature=[layout.paper,layout.narrow,layout.lite,prefs.get().mode,compact.options.frames].join('/');
@@ -149,7 +166,10 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             audit.probe();
         }
         prose.sync(prefs.get().prose);
-        panels.controls();surface.sync(panels.page(),layout,notebook.state());
+        panels.controls();
+        if(island()){
+            companion.tint(layout.palette);companion.sync();surface.adapt();companion.paint(notebook.state().auto);
+        }else surface.sync(panels.page(),layout,notebook.state());
         composer.sync();excerpts.sync();flow.sync();
         if(pin){
             notebook.settle(pin);
@@ -162,6 +182,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
     function theme(value,fromHost=false){
         const known=!fromHost&&look(value);
         if(known){
+            if(!downloads.available(known.id)){route('styles',{fromPanel:true});notify('下载后即可使用「'+known.title+'」。');return}
             bridge.reset(true);
             // Swatches change the local view, leaving the server's selected theme intact.
             const slot=known.dark?'dark':'light';
@@ -169,7 +190,6 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             update();
             return;
         }
-        const before=notebook.anchor(true);
         switching=true;
         try{
             if(!selectTheme(value)){notify('暂时无法切换，请检查酒馆主题。');return false}
@@ -181,7 +201,6 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             }
         }finally{switching=false}
         sync();
-        if(enabled()&&before&&!generating())notebook.settle(before);
         return true;
     }
     function route(id,arg={}){
@@ -192,7 +211,8 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             case 'diagnose':
                 if(notebook.state().auto)notebook.pause(true);
                 void audit.diagnose();break;
-            case 'companion':case 'plans':case 'reading':case 'toc':case 'marks':case 'art':case 'options':case 'tools':case 'profiles':
+            case 'reset-launch':companion.reset();break;
+            case 'styles':case 'fonts':case 'preferences':case 'companion':case 'plans':case 'reading':case 'toc':case 'marks':case 'art':case 'options':case 'tools':case 'profiles':
                 if(id==='reading'&&!arg.fromPanel)id='plans';
                 if(!arg.fromPanel&&(panels.page()===id||id==='plans'&&['reading','art','options','profiles','tools'].includes(panels.page()))){panels.close();return}
                 if(generating()&&!appearance.get().side){notify('生成时保留停止按钮，完成后可打开面板。');return}
@@ -209,23 +229,25 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
                 closeDrawers();shelf.open();break;
             case 'bar':
                 panels.close();surface.focus(false);
-                if(surface.desktop)surface.nativeBar(true);else notify('酒馆工具位于顶部。');
+                if(full()&&surface.desktop)surface.nativeBar(true);else notify('酒馆工具位于顶部。');
                 break;
             case 'return':
                 closeDrawers();panels.close();surface.nativeBar(false);break;
-            case 'native-default':surface.nativeBar(Boolean(arg));break;
+            case 'native-default':if(full())surface.nativeBar(Boolean(arg));break;
             case 'focus':
-                autoOwned=false;closeDrawers();panels.close();surface.focus(!surface.focused);break;
+                if(island()){notebook.holdViewport();composer.pinWriting()}
+                autoOwned=false;closeDrawers();panels.close();activeUI().focus(!activeUI().focused);break;
             case 'write':
+                if(island())notebook.holdViewport();
                 composer.pinWriting();
-                surface.showForm(!surface.peek,!surface.peek);break;
+                activeUI().showForm(!activeUI().peek,!activeUI().peek);break;
             case 'fold':prefs.patch({toolFold:!prefs.get().toolFold});update();break;
             case 'night':{
                 const p=prefs.get(),target=appearance.get().night?p.light:p.dark;
                 theme(target);break;
             }
             case 'auto':
-                if(full())composer.releasePin();
+                composer.releasePin();
                 if(notebook.state().auto)notebook.pause(true);
                 else{panels.close();notebook.auto()}
                 break;
@@ -242,26 +264,26 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             }
             case 'jump':
                 if(generating()){notify('回复生成完毕后即可跳转。');return}
-                if(full())composer.releasePin();
+                composer.releasePin();
                 panels.close();
                 void notebook.jump(arg.id,arg.opts);break;
             case 'generating':
-                notebook.pause();shelf.close();pop.close();
+                notebook.pause();shelf.close();pop.close();excerpts.hide();
+                if(island())companion.focus(false);
                 if(!appearance.get().side)panels.close();
                 break;
         }
     }
-    appearance=createAppearance({prefs,compact,listen,enabled:full,update,fonts});
-    surface=createSurface({compact,prefs,listen,enabled:full,route,notify,update});
+    appearance=createAppearance({prefs,compact,listen,enabled:()=>enabled()&&!toolsOnly(),update,fonts,downloads});
+    surface=createSurface({compact,prefs,listen,enabled:full,route,notify,update,adaptive:()=>enabled()&&kind==='fit'?companion:null});
     function applyRole(){
         if(!enabled())return;
         pop.close();
-        if(toolsOnly()){if(!starting){prefs.loadRole();update(false)}return}
-        surface.wake();
+        if(full())surface.wake();
         if(!starting){
             const previous=prefs.get();
             prefs.loadRole();
-            if(previous!==prefs.get()||prefs.slot()!==lastSlot||planFrame||planJob)update(false);
+            if(island()||previous!==prefs.get()||prefs.slot()!==lastSlot||planFrame||planJob)update(false);
             else{
                 // Keep the reader layout when moving between chats with the
                 // same preferences. Still swap drafts, pins and selections.
@@ -272,19 +294,19 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
         cancelWork(autoFrame);
         autoFrame=deferFrame(()=>{
             if(!enabled())return;
-            if(autoOwned&&!prefs.get().autoFocus){autoOwned=false;surface.focus(false)}
-            if(notebook.state().available&&prefs.get().autoFocus&&!surface.focused&&!generating()){
-                surface.focus(true);autoOwned=surface.focused;
+            if(autoOwned&&!prefs.get().autoFocus){autoOwned=false;activeUI().focus(false)}
+            if(notebook.state().available&&prefs.get().autoFocus&&!activeUI().focused&&!generating()){
+                activeUI().focus(true);autoOwned=activeUI().focused;
             }
         });
     }
     notebook=journal({
         prefs,listen,on,notify,enabled,device:compact,typing:()=>composer?.holding()&&body.classList.contains('jt3-typing'),refreshTime:state=>{
-            if(panels?.page()==='toc'||panels?.page()==='marks')panels.paint(state());
-        },speed:()=>appearance.get().speed,showPlayer:el=>{if(full())surface.reveal(el)},
+            if(['toc','marks','companion'].includes(panels?.page()))panels.paint(state());
+        },speed:()=>appearance.get().speed,showPlayer:el=>{if(!toolsOnly())surface.reveal(el)},
         paint:s=>{
             if(enabled()){
-                if(toolsOnly())companion.paint(s.auto);else surface.paint(s,appearance.get());
+                if(island())companion.paint(s.auto);else surface.paint(s,appearance.get());
                 panels?.paint(s);
             }
         },
@@ -292,8 +314,8 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             if(!enabled())return;
             if(reason==='change'){
                 applyRole();
-                if(full()&&!starting)surface.decorate();
-                if(full()&&!notebook.state().available&&surface.focused)surface.focus(false);
+                if(!toolsOnly()&&!starting)surface.decorate();
+                if(!notebook.state().available&&activeUI().focused)activeUI().focus(false);
             }
             panels.refresh(reason,arg);
             if(full()&&reason==='saved')surface.paint(notebook.state(),appearance.get());
@@ -302,7 +324,9 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
     // Opening a bottom sheet or changing tabs must not remeasure the story.
     function panelChange(){
         const layout=appearance.get(),open=Boolean(panels.page());
-        if(toolsOnly()){panels.controls();companion.page(open);return}
+        if(island()){
+            panels.controls();companion.page(open);return;
+        }
         if(planFrame||layout.narrow!==compact.matches){
             update();return;
         }
@@ -317,7 +341,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
         }
         panels.controls();surface.panelPage(panels.page(),layout);
     }
-    panels=createPanels({compact,panelChange,prefs,fonts,listen,enabled,journal:notebook,appearance,update,route,theme,notify});
+    panels=createPanels({compact,panelChange,prefs,fonts,downloads,listen,enabled,journal:notebook,appearance,update,route,theme,notify});
     shelf=createShelf({scope:prefs.scope,listen,onOpen:()=>{notebook.pause();notebook.record();notebook.flush();panels.close()},
         afterClose:action=>{
             if(action!=='native'||!enabled())return;
@@ -325,29 +349,35 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             const root=byId('rightNavHolder');
             if(!root?.querySelector('.openDrawer'))root?.querySelector('.drawer-toggle .drawer-icon')?.click();
         },notify});
-    const shared={prefs,listen,on,enabled:full,notify,route,surface,journal:notebook,closePanel:()=>panels.close()};
+    const shared={prefs,listen,on,enabled,notify,route,surface:{
+        get focused(){return activeUI().focused},get peek(){return activeUI().peek},
+        get running(){return activeUI().running},showForm:(...args)=>activeUI().showForm(...args)
+    },journal:notebook,closePanel:()=>panels.close()};
     pop=createDialog(shared);
     flow=createFlow(shared);
     composer=createComposer({...shared,pop});
     excerpts=createExcerpts({...shared,pop,composer});
+    function applyView(){
+        const view=pendingView;
+        pendingView=null;
+        view?.apply();
+    }
     function leave(){
         clearPlan();
         if(!active){compact.clear();return}
-        if(chat.isConnected)notebook.record();
+        if(chat.isConnected)notebook.record(pendingView?.at);
         active=false;lastLook='';notebook.leave();
         cancelWork(autoFrame);pop.close();panels.close();shelf.close();
-        if(toolsOnly())companion.clear();
-        else{
-            frames.clear();prose.clear();composer.clear();flow.clear();excerpts.clear();
-            surface.clear();appearance.clear();
-            for(const cl of [...body.classList])if(cl.startsWith('jt2-'))body.classList.remove(cl);
-        }
+        frames.clear();prose.clear();composer.clear();flow.clear();excerpts.clear();
+        if(island()){companion.clear();if(kind==='fit')surface.clearAdaptive()}else surface.clear();
+        appearance.clear();
+        for(const cl of [...body.classList])if(cl.startsWith('jt2-'))body.classList.remove(cl);
         compact.clear();
         for(const el of [panels.panel,panels.font,panels.file,shelf.dialog])el.remove();
         lastSlot='';autoOwned=false;stateChanged(false);
     }
     function layoutError(error){
-        layoutFailed=true;
+        pendingView=null;layoutFailed=true;
         audit.log('设备布局未能载入','error');
         console.warn('[星邪书房] 设备界面加载失败',error);
         if(!active)compact.clear();
@@ -359,21 +389,25 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
         const native=isTheme();
         markActive(byId('themes'),native);
         const nextKind=bridge.resolve(native);
-        if(kind!==nextKind&&(kind==='tools'||nextKind==='tools'||nextKind==='off'))leave();
+        if(kind!==nextKind&&(island()||['tools','fit','off'].includes(nextKind))){
+            if(active&&!pendingView)pendingView=notebook.changingLayout();
+            leave();
+        }
         kind=nextKind;
         bridge.refresh();
-        if(kind==='off'){layoutFailed=false;stateChanged(false);return}
-        if(toolsOnly()){
-            if(active){update(false);return}
+        if(kind==='off'){pendingView=null;layoutFailed=false;stateChanged(false);return}
+        if(island()){
+            if(active){update(false);applyView();return}
             try{
-                prefs.loadRole();companion.mount(panels.panel,shelf.dialog);
                 active=true;starting=true;layoutFailed=false;
-                update(false);notebook.start();stateChanged(true);
+                prefs.loadRole();companion.mount(panels.panel,shelf.dialog,kind,panels.file,panels.font);
+                composer.mount();excerpts.mount();flow.mount();
+                update(false);notebook.start();applyView();stateChanged(true);
             }catch(error){leave();layoutError(error)}finally{starting=false}
             return;
         }
         compact.load(swapped=>{
-            if(disposed||kind==='off'||toolsOnly())return;
+            if(disposed||kind==='off'||island())return;
             if(!active){
                 if(body.classList.contains('jtr-open'))byId('jt-reader-panel')?.querySelector('[data-action=close]')?.click();
                 body.classList.add('jt2-active');
@@ -394,6 +428,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
                     else update();
                 }else update();
             }
+            applyView();
             if(swapped||layoutFailed){layoutFailed=false;stateChanged(true)}
         },layoutError);
     }
@@ -404,6 +439,10 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
     // Only an actual theme change can replace this device's reading recipe.
     const restoreNames=watchThemes(byId('themes'),()=>{schedule();audit.themesChanged?.()});
     let hostTheme=byId('themes')?.value;
+    // Capture while the original chat is still laid out, before ST's handlers.
+    listen(byId('themes'),'change',e=>{
+        if(enabled()&&e.target.value!==hostTheme)pendingView=notebook.changingLayout();
+    },{capture:true});
     listen(byId('themes'),'change',()=>{
         const value=byId('themes')?.value;
         if(!switching&&value!==hostTheme){
@@ -430,7 +469,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             resizeJob=0;
             if(!enabled())return;
             // A soft keyboard resizes the visual viewport without changing the UI type.
-            if(!toolsOnly()&&compact.current!==compact.wanted())sync();
+            if(!island()&&compact.current!==compact.wanted())sync();
             else update();
         });
     }
@@ -439,7 +478,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
     // The host listens for library swipe events anywhere inside #sheld.
     // Keep horizontal tool scrolling and text selection from requesting a reply.
     function safeSwipe(e){
-        if(!full()||!compact.matches||!compact.touch||!prefs.get().safeTouch||!e.target.closest?.('#sheld'))return;
+        if(!enabled()||!compact.matches||!compact.touch||!prefs.get().safeTouch||!e.target.closest?.('#sheld'))return;
         const target=e.target,inside=target.closest('#chat>.mes');
         if(target.closest('.jt2-ui,#form_sheld,.mes_edit_buttons,.mes_buttons,textarea,pre,code,table,details,[contenteditable]')||
             inside&&(!inside.classList.contains('last_mes')||!getSelection()?.isCollapsed))e.stopPropagation();
@@ -450,8 +489,8 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
     listen(document,'keydown',e=>{
         if(!enabled()||e.isComposing||e.key!=='Escape'||e.defaultPrevented||document.querySelector('dialog[open]'))return;
         if(panels.page())panels.close();
-        else if(surface.focused){
-            if(surface.peek)surface.showForm(false);else surface.focus(false);
+        else if(activeUI().focused){
+            if(activeUI().peek)activeUI().showForm(false);else activeUI().focus(false);
         }else if(notebook.state().auto)notebook.pause(true);
         else if(full()&&surface.desktop&&surface.native&&!document.querySelector('.drawer-content.openDrawer'))surface.nativeBar(false);
         else return;
@@ -476,7 +515,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             disposed=true;bridge.close();controller.abort();prose.clear();
             observer.disconnect();bodyWatch.disconnect();restoreNames();cancelWork(scheduled);cancelWork(resizeJob);
             for(const remove of off)remove();
-            notebook.destroy();panels.destroy();appearance.destroy();fonts.dispose();compact.destroy();
+            notebook.destroy();panels.destroy();appearance.destroy();downloads.dispose();fonts.dispose();compact.destroy();
         }
     }
     try{sync();void fonts.restore()}catch(e){destroy();throw e}
@@ -484,6 +523,6 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
         if(!enabled())return;
         closeDrawers();
         if(panels.page())panels.close();
-        route(toolsOnly()?'companion':'plans');
+        route(island()?'companion':'plans');
     }};
 }

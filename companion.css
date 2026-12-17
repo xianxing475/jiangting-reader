@@ -1,0 +1,161 @@
+/* The popover owns only reader UI. Transparent areas must pass every gesture through. */
+#jt32-tools.jt32-island {
+    position:fixed!important;inset:0!important;display:block;
+    box-sizing:border-box;width:100vw;height:100vh;width:100dvw;height:100dvh;
+    max-width:none;max-height:none;min-width:0;min-height:0;margin:0!important;
+    padding:0!important;border:0!important;border-radius:0;background:none!important;
+    box-shadow:none!important;overflow:visible;pointer-events:none;z-index:32001;
+    transform:none!important;filter:none!important;backdrop-filter:none;
+}
+#jt32-tools.jt32-island::backdrop {background:transparent;pointer-events:none}
+#jt32-tools.jt32-island>.jt2-ui {pointer-events:auto}
+/* A mode switch may create the popover after the host's dialog has opened. */
+body:has(>dialog[open]) #jt32-tools.jt32-island>:is(#jt32-launch,#jt33-exits,#jt2-panel,#jt2-excerpt){display:none!important}
+#jt32-tools.jt32-island #jt2-panel input[type=range]{background-color:transparent!important}
+#jt32-tools.jt32-island #jt2-panel[data-page=companion]:not(:has(details[open])){
+    height:auto;max-height:calc(var(--jt33-h,100dvh) - 22px)
+}
+#jt32-tools.jt32-island>[hidden],#jt32-tools.jt32-island .jt2-ui [hidden]{display:none!important}
+#jt32-tools.jt32-island #jt32-launch {
+    width:44px;height:44px;min-height:44px;max-width:none;box-sizing:border-box;
+    right:auto;bottom:auto;transform:none;margin:0!important;touch-action:none;
+    border:1px solid var(--jt-line);outline:1px solid color-mix(in srgb,var(--jt-panel) 70%,transparent);
+    -webkit-touch-callout:none;user-select:none
+}
+#jt32-tools.jt32-island #jt2-panel{
+    left:auto;right:12px;top:calc(var(--jt33-y,0px) + var(--jt33-h,100dvh)*.5);
+    bottom:auto;margin:0!important;max-height:calc(var(--jt33-h,100dvh) - 16px);
+    min-width:0;max-width:calc(var(--jt33-w,100dvw) - 24px);box-sizing:border-box
+}
+#jt32-tools.jt32-island :is(#jt2-panel,#jt2-shelf) :is(button,input,select){text-indent:0;letter-spacing:normal}
+#jt32-tools.jt32-island #jt2-panel .jt33-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:4px 0 0}
+#jt32-tools.jt32-island #jt2-panel .jt33-actions button{min-height:44px;gap:7px;font-weight:600}
+#jt32-tools.jt32-island #jt2-panel .jt33-actions .jt2-autobtn{
+    border:1px solid var(--jt-line);border-radius:8px;background:var(--jt-note);color:var(--jt-accent)
+}
+#jt32-tools.jt32-island #jt2-panel .jt33-progress{
+    font-size:12px;color:var(--jt-sub);font-variant-numeric:tabular-nums;text-align:center;padding:11px 0 8px
+}
+#jt32-tools #jt2-panel .jt33-hint {display:block;margin:14px 0 6px;color:var(--jt-sub)}
+#jt32-tools #jt2-panel[data-page=companion] .jt2-navigate{min-height:44px;margin-block:7px}
+#jt32-tools.jt32-island #jt33-exits{
+    display:flex;gap:4px;align-items:center;position:fixed;top:calc(var(--jt33-y,0px) + max(7px,env(safe-area-inset-top,0px)));
+    left:calc(var(--jt33-x,0px) + var(--jt33-w,100dvw)*.5);transform:translateX(-50%);z-index:3505;
+    background:var(--jt-panel);color:var(--jt-accent);box-shadow:0 2px 12px var(--jt-shadow);
+    padding:2px 7px;border:1px solid var(--jt-line);border-radius:26px
+}
+#jt32-tools.jt32-island #jt33-exits button{min-height:36px;min-width:38px;font-size:13px;padding:2px 8px}
+#jt32-tools.jt32-island #jt33-exits label{
+    display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;
+    min-width:38px;height:36px;padding:0;margin:0;border:none;border-radius:7px;
+    user-select:none;touch-action:manipulation;cursor:pointer;background:transparent;color:var(--jt-sub)
+}
+#jt32-tools.jt32-island #jt33-exits label:focus-visible{outline:2px solid var(--jt-accent)}
+#jt32-tools.jt32-island #jt33-exits label+button{border-inline-start:1px solid var(--jt-line);border-radius:0}
+/* ST reserves the toolbar twice, through #sheld's top and through a
+   separate max-height on #chat. Release both while leaving width, colours,
+   card markup and the author's normal layout intact on exit. */
+body.jt33-external.jt33-focus :is(#top-settings-holder,#top-bar):not(:has(.openDrawer)){visibility:hidden!important;pointer-events:none!important}
+html body.jt33-external.jt33-focus #sheld#sheld{
+    --jt33-safe-t:env(safe-area-inset-top,0px);--jt33-safe-b:env(safe-area-inset-bottom,0px);
+    display:flex!important;flex-direction:column!important;box-sizing:border-box!important;
+    top:calc(var(--jt33-reading-top,0px) + var(--jt33-top-correction,0px))!important;
+    bottom:auto!important;min-height:0!important;max-height:none!important;
+    height:var(--jt33-reading-height,100dvh)!important;
+    padding-block:var(--jt33-safe-t) var(--jt33-safe-b)!important;
+    margin-block:0!important;transition-property:none!important;overflow-y:hidden!important
+}
+html body.jt33-external.jt33-focus #sheld #chat{
+    position:relative!important;top:auto!important;bottom:auto!important;
+    flex:1 1 0%!important;min-height:0!important;height:auto!important;max-height:none!important;
+    box-sizing:border-box!important;margin-block:0!important;overflow-y:auto!important;
+    transition-property:none!important;scroll-behavior:auto!important;scroll-padding-block:8px!important
+}
+html body.jt33-external.jt33-focus.jt33-peek #sheld #form_sheld{
+    position:relative!important;top:auto!important;bottom:auto!important;
+    flex:0 0 auto!important;margin-block:0!important
+}
+#jt32-tools.jt32-island :is(#jt33-exits,#jt32-launch){transition:opacity .22s ease}
+body.jt33-focus #jt32-tools.jt32-island #jt33-exits{
+    left:auto;right:calc(100vw - var(--jt33-x,0px) - var(--jt33-w,100dvw) + max(8px,env(safe-area-inset-right,0px)));
+    transform:none
+}
+body.jt33-focus #jt32-tools.jt32-island.jt33-left #jt33-exits{
+    right:auto;left:calc(var(--jt33-x,0px) + max(8px,env(safe-area-inset-left,0px)))
+}
+body.jt33-focus #jt32-tools.jt32-island.jt33-dim :is(#jt33-exits,#jt32-launch):not(:has(:focus-visible),:focus-visible,:active){
+    opacity:.21
+}
+@media(hover:hover){
+    body.jt33-focus #jt32-tools.jt32-island.jt33-dim :is(#jt33-exits,#jt32-launch):hover{opacity:1!important}
+}
+@media(prefers-reduced-motion:reduce){
+    #jt32-tools.jt32-island :is(#jt33-exits,#jt32-launch){transition:none}
+}
+body.jt33-external.jt33-focus:not(.jt33-peek):not([data-generating=true]) #sheld #form_sheld:not(:has(#mes_stop[style*="display: flex"])) {display:none!important}
+body.jt33-external {
+    --jt2-soft:color-mix(in srgb,var(--jt-ink) 6%,transparent);
+    --jt2-edge:color-mix(in srgb,var(--jt-sub) 23%,transparent);
+    --jt2-focus:color-mix(in srgb,var(--jt-accent) 13%,var(--jt-panel));
+    --jt2-note-height:36px;--jt2-margin:14px;
+}
+body.jt33-external :is(#jt2-flow,#jt2-composer){min-width:0;max-width:100%;box-sizing:border-box;font:400 14px/1.5 var(--jt-sans);text-shadow:none}
+body.jt33-external :is(#jt2-flow,#jt2-composer) button,body.jt33-fit #chat .mes>button.jt2-folded{
+    display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;cursor:pointer;box-sizing:border-box;
+    width:auto;border:0;background:transparent;box-shadow:none;color:var(--jt-accent);font:500 13px/1.4 var(--jt-sans);
+    padding:2px 6px;text-indent:0;letter-spacing:0;text-shadow:none;touch-action:manipulation
+}
+body.jt33-external :is(#jt2-flow,#jt2-composer) svg{flex:none;pointer-events:none}
+body.jt33-external :is(#jt2-flow,#jt2-composer)[hidden],body.jt33-external :is(#jt2-flow,#jt2-composer) [hidden]{display:none!important}
+body.jt33-external #send_form #jt2-composer {background:var(--jt-panel);border-radius:8px;padding:3px 5px;flex:0 0 100%;min-width:0}
+body.jt33-external #send_form #jt2-composer .jt2-pairs{min-width:0}
+body.jt33-external #sheld #jt2-flow {padding:1px 9px}
+@media(max-width:740px),(pointer:coarse) and (max-width:1024px){
+    #jt32-tools.jt32-island #jt2-panel{
+        top:calc(var(--jt33-y,0px) + var(--jt33-h,100dvh));left:var(--jt33-x,0px);right:auto;
+        width:var(--jt33-w,100dvw);max-width:var(--jt33-w,100dvw);
+        height:min(calc(var(--jt33-h,100dvh)*.79),660px);transform:translateY(-100%);
+        border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom,0px);
+        animation:none
+    }
+    #jt32-tools.jt32-island #jt2-panel:is([data-page=reading],[data-page=fonts],[data-page=styles],[data-page=plans],[data-page=art]){
+        height:min(calc(var(--jt33-h,100dvh)*.89),790px)
+    }
+    #jt32-tools.jt32-island #jt2-panel :is(.jt2-pref,.jt2-row,.jt2-more summary){min-height:44px}
+    #jt32-tools.jt32-island #jt2-panel :is(.jt2-segment button,.jt2-link,.jt2-icon){min-height:36px}
+    #jt32-tools.jt32-island #jt2-panel :is(select,input:not([type=range])){font-size:16px;min-height:38px}
+}
+/* Typography is restricted to the text leaves classified by prose.js. Never resize or relocate
+   #sheld, #chat, cards, avatars, drawers, reroll targets or the host's input controls. */
+body.jt33-fit:not(.jt2-safe) #sheld #chat>.mes[is_system=false][is_user=false]>.mes_block>.mes_text [data-jt2-prose=paragraph]{
+    box-sizing:border-box;max-inline-size:min(var(--jt2-width),100%);margin-inline:auto;
+    padding-inline:var(--jt2-margin);overflow-wrap:anywhere
+}
+body.jt33-fit[data-jt2-mode=scene].jt2-quote:not(.jt2-safe) #sheld #chat .mes_text q[data-jt2-prose]:not([style]){
+    text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 24%,transparent);
+    text-decoration-thickness:1px;text-underline-offset:.23em
+}
+body.jt33-fit[data-jt2-mode=novel]:not(.jt2-safe) #chat .mes_text [data-jt2-prose=paragraph]{text-wrap:pretty}
+body.jt33-fit[data-jt2-mode=talk]:not(.jt2-safe) #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text [data-jt2-prose=paragraph]{
+    text-indent:0;text-align:start;border-inline-start:2px solid color-mix(in srgb,var(--jt-accent) 55%,transparent);
+    padding-inline-start:max(.55em,var(--jt2-margin))
+}
+body.jt33-fit.jt2-quiet #chat>.mes[is_system=false]:not(:focus-within,:hover,.jt2-actions,.selected,.last_mes)>.mes_block>.ch_name :is(.mes_buttons,.timestamp){opacity:.68}
+body.jt33-fit[data-jt33-paper]:not(.jt2-safe) #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text [data-jt2-prose=paragraph]{
+    background:var(--jt2-paper),var(--jt-page);color:var(--jt-ink);text-shadow:none;
+    border-radius:7px;padding:.48em max(.72em,var(--jt2-margin));box-decoration-break:clone
+}
+body.jt33-fit[data-jt33-paper].jt2-quote:not(.jt2-safe) #sheld #chat .mes_text q[data-jt2-prose]:not([style]){color:var(--jt2-dialogue)}
+body.jt33-fit[data-jt33-paper].jt2-aside:not(.jt2-safe) #sheld #chat .mes_text :is(em,i)[data-jt2-prose]:not([style]){color:var(--jt-sub)}
+body.jt33-fit:not(.jt2-safe) #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text>:is(h1,h2):not([class],[style]){text-align:center}
+body.jt33-fit[data-jt2-title=start]:not(.jt2-safe) #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text>:is(h1,h2):not([class],[style]){text-align:start}
+body.jt33-fit[data-jt2-title=classic]:not(.jt2-safe) #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text>:is(h1,h2):not([class],[style]){letter-spacing:.1em}
+body[data-jt33-callout] #chat>.mes[is_system=false]>.mes_block>.mes_text :is(p,q,em,strong,[data-jt2-prose]):not(a *,button *,[contenteditable] *,pre *,code *,details *){-webkit-touch-callout:none}
+body[data-jt33-callout] #chat>.mes[is_system=false]>.mes_block>.mes_text :is(a,button,input,textarea,[contenteditable],pre,code,details){-webkit-touch-callout:default}
+body #sheld #chat[data-jt33-room]{padding-bottom:var(--jt33-room)!important}
+body[data-jt33-callout] #chat ::highlight(jt33-excerpt){background-color:Highlight;color:HighlightText}
+body.jt2-active[data-jt33-callout] #chat ::highlight(jt33-excerpt){background-color:color-mix(in srgb,var(--jt-accent) 28%,var(--jt-page));color:var(--jt-ink)}
+#jt2-excerpt.jt2-ui {margin:0!important;box-sizing:border-box;flex-wrap:wrap;transform:none}
+#jt2-excerpt.jt2-ui[data-placement=bottom] {border-radius:22px;box-shadow:0 3px 18px var(--jt-shadow)}
+#jt2-excerpt.jt2-ui button{white-space:nowrap}
+@media(max-width:320px){#jt2-excerpt.jt2-ui button svg{display:none!important}}

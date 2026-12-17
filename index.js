@@ -1,6 +1,6 @@
-/* 星邪书房 3.2.1 · One native extension for SillyTavern and TauriTavern.
+/* 星邪书房1.0 · One native extension for SillyTavern and TauriTavern.
  * Keep the recovery entry independent from the reader module graph. */
-const version='3.2.1';
+const version='3.3';
 const owner=Symbol.for('jiangting.study.v2.host');
 // Some host drawers load a hidden copy of the document. Never mount on its
 // duplicate chat, editor, settings or toolbar. Cache the exceptional path only.
@@ -22,7 +22,7 @@ const readySignal=()=>globalThis.__TAURITAVERN__?.ready??globalThis.__TAURITAVER
 const anchors=['sheld','chat','themes','form_sheld','send_form','nonQRFormItems','leftSendForm','send_textarea','mes_stop'];
 const optional=['top-settings-holder','custom-style','extensions_settings2','extensions_settings'];
 const slots=['jt2-return','jt2-fold','jt2-foot','jt2-generating','jt2-flow','jt2-composer','jt2-panel',
-    'jt32-tools','jt2-dock','jt2-toast','jt2-shelf','jt2-font-upload','jt2-profile-upload','jt2-excerpt','jt2-colors'];
+    'jt32-tools','jt32-launch','jt2-dock','jt2-toast','jt2-shelf','jt2-font-upload','jt2-profile-upload','jt2-excerpt','jt2-colors'];
 let current=null,reader=null,attempt=0,told=false;
 function loadReader(){
     if(!reader){
@@ -177,7 +177,7 @@ function supervise(){
         const hint=core?.layoutFailed()?'请点重新连接，或确认设备界面文件是否完整。':ready?'可从这里打开书房。折叠按钮仅在有插件栏时显示。':
             core?'选用书房内置主题，或点「导入与搭配」启用外部主题的阅读工具。':'等待酒馆载入。若长时间没有变化，请检查扩展是否启用。';
         const set=(q,v)=>{if(get(q).textContent!==v)get(q).textContent=v};
-        set('summary span',name);set('small',host+'  ·  v'+version+' 测试版');
+        set('summary span',name);set('small',host+'  ·  星邪书房1.0');
         set('p',note||hint);open.disabled=!ready;get('[data-bridge]').disabled=!core?.imports;
         const missing=api?.missingThemes();
         add.hidden=missing===0||missing==null;box.dataset.connected=ready?'yes':'no';

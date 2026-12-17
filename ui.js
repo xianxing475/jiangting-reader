@@ -1,5 +1,6 @@
 import {rates,velocity} from './presets.js';
-import { looks } from './palettes.js';
+import { looks, originals } from './palettes.js';
+import {illustration,faces,fontRoles,faceById} from './collection.js';
 import { defaults,range,tools,look,clamp } from './state.js';
 
 export const glyphs={
@@ -46,7 +47,7 @@ export const glyphs={
     star:'M12 3l2.8 5.7 6.2.9-4.5 4.3 1.1 6.1-5.6-2.9L6.4 20l1.1-6.1L3 9.6l6.2-.9z'
 };
 export const titles={companion:'工具',toc:'目录',marks:'书签',reading:'阅读',night:'夜间',day:'日间',focus:'沉浸',exit:'退出',bar:'酒馆',shelf:'书架',auto:'滚读',pause:'暂停',options:'偏好',art:'外观',tools:'工具栏',profiles:'我的方案',plans:'搭配'};
-export const icon=(name,size=20)=>'<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.76" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+glyphs[name]+'"/></svg>';
+export const icon=(name,size=20)=>'<svg data-jt-glyph="'+name+'" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.76" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+glyphs[name]+'"/></svg>';
 export const btn=(id,label,inside,cl='',attrs='')=>'<button type="button" class="'+cl+'" data-jt="'+id+'" title="'+label+'" aria-label="'+label+'" '+attrs+'>'+inside+'</button>';
 export const tool=(name,badge=name,custom='')=>btn(name,custom||titles[badge],icon(badge,21)+'<span>'+(custom||titles[badge])+'</span>','jt2-tool');
 export const node=(tag,cl,txt='')=>{const e=document.createElement(tag);if(cl)e.className=cl;e.textContent=txt;return e};
@@ -75,11 +76,10 @@ export function setSlider(el,v,unit){
     el.setAttribute('aria-valuetext',s);
     const out=el.closest('.jt2-row')?.querySelector('output');if(out)out.value=s;
 }
-const themeDeck=()=>'<div class="jt2-looks">'+looks.map(p=>btn('look-'+p.id,p.title+' · '+p.verse,
+const themeDeck=()=>'<div class="jt2-looks">'+originals.map(p=>btn('look-'+p.id,p.title+' · '+p.verse,
     '<img src="'+new URL('art/'+p.id+'-mini.webp',import.meta.url).href+'" alt="" draggable="false"><span>'+p.title+'</span><i>'+icon('check',12)+'</i>',
     'jt2-look '+(p.dark?'is-evening':''),'data-look="'+p.id+'"')).join('')+'</div>';
 const fontList=segment('font',[['song','宋体'],['sans','黑体'],['kai','楷体'],['local','本地']],'正文字体');
-const lookOptions=looks.map(t=>[t.id,t.title]);
 const modeSwitch=segment('mode',[['novel','小说'],['scene','剧情'],['talk','对话']],'消息排版');
 const paceSwitch=segment('pace',rates,'按行高自动调速');
 const paceSettings=paceSwitch+slider('speed','滚速')+'<small class="jt2-pace-note"></small>';
@@ -98,9 +98,12 @@ const rp=choose('shortcuts','书写工具',[['typing','输入时显示'],['alway
     toggle('hints','输入时提示上句对白')+toggle('drafts','本机草稿','按聊天保存，关闭后停止读写')+
     btn('custom-write','设置书写工具',icon('write',17)+'符号、常用语与快捷回复'+icon('right',17),'jt2-navigate')+
     setBtn('clear-drafts','清除本机书房草稿','trash');
+const selectMenu=choose('selectionMenu','划词菜单',[['study','书房菜单'],['native','原生菜单'],['both','同时使用']]);
+const more=(name,title)=>btn(name,title,title+icon('right',14),'jt2-link jt33-more');
+const fontSettings=group('分项字体',fontRoles.map(([k,title])=>choose(k,title,[['inherit','跟随正文'],...faces.map(f=>[f.id,f.name])])).join(''));
 const reading=mobile=>sub('消息样式')+modeSwitch+
     '<div id="jt3-mode-note" class="jt2-help"></div>'+
-    sub('正文字体',setBtn('import-font','导入字体','load'))+fontList+
+    sub('正文字体',more('fonts','更多字体')+setBtn('import-font','导入字体','load'))+fontList+'<small id="jt33-current-face" class="jt2-muted" hidden></small>'+ 
     '<div class="jt2-fontnote" hidden><small></small>'+setBtn('forget-font','移除','close')+'</div>'+
     '<div class="jt2-rows">'+slider('size','字号')+slider('line','行距')+slider('gap','段距')+(mobile?slider('margin','页边'):slider('width','页宽'))+'</div>'+
     toggle('indent','首行缩进两字')+
@@ -108,38 +111,50 @@ const reading=mobile=>sub('消息样式')+modeSwitch+
         choose('align','正文对齐',[['justify','两端对齐'],['left','靠左']])+
         choose('title','章节标题',[['classic','古典题花'],['simple','简约居中'],['start','靠左']])+
         toggle('quote','对白着色')+toggle('aside','弱化斜体旁白')+toggle('actors','群聊角色分色'));
-const appearance=mobile=>sub('主题','<label class="jt2-native">酒馆主题 '+icon('down',14)+'<select id="jt2-themes" aria-label="全部酒馆主题"></select></label>')+
+const appearance=(mobile,touch,fit,downloads)=>{
+    const available=looks.filter(t=>downloads.available(t.id)),lookOptions=available.map(t=>[t.id,t.title]);
+    return sub('主题',more('styles','更多风格')+'<label class="jt2-native">酒馆主题 '+icon('down',14)+'<select id="jt2-themes" aria-label="全部酒馆主题"></select></label>')+
     btn('bridge','导入与搭配',icon('load',17)+'导入与搭配'+icon('right',16),'jt2-navigate jt32-external')+
     '<small class="jt2-help" id="jt32-status" hidden></small>'+themeDeck()+
-    sub('纸张'+(mobile?'':'与边景'))+'<div id="jt2-scene"><div><strong></strong><small></small></div></div>'+
+    sub('纸张'+(mobile||fit?'':'与边景'))+'<div id="jt2-scene"><div><strong></strong><small></small></div></div>'+
     choose('paper','纸张配色',[['match','跟随主题'],...lookOptions])+
-    (mobile?'':choose('art','窗外风景',[['match','跟随主题'],['plain','纯色'],['original','酒馆背景'],...lookOptions])+toggle('motion','窗外微景','轻量渲染时暂停'))+
+    (mobile||fit?'':choose('art','窗外风景',[['match','跟随主题'],['plain','纯色'],['original','酒馆背景'],...lookOptions])+toggle('motion','窗外微景','轻量渲染时暂停'))+
     slider('grain','纸纹')+sub('日夜轮换')+segment('auto',[['off','手动'],['system','跟随系统'],['clock','定时']],'自动换色')+
-    '<div id="jt2-clock">'+choose('light','日间',looks.filter(t=>!t.dark).map(t=>[t.id,t.title]))+
-    choose('dark','夜间',looks.filter(t=>t.dark).map(t=>[t.id,t.title]))+
+    '<div id="jt2-clock">'+choose('light','日间',available.filter(t=>!t.dark).map(t=>[t.id,t.title]))+
+    choose('dark','夜间',available.filter(t=>t.dark).map(t=>[t.id,t.title]))+
     '<div id="jt2-times"><label>日间开始<input type="time" data-time="morning"></label><label>夜间开始<input type="time" data-time="evening"></label></div></div>'+
     setBtn('match-theme','恢复主题外观','reset');
-const options=(mobile,touch)=>group('阅读习惯',
-    toggle('resume','接续上次阅读')+toggle('readout',mobile?'底部阅读工具':'显示阅读进度')+
-    toggle('softRead','阅读时淡化工具')+toggle('autoFocus','进入聊天时自动沉浸')+
+};
+const options=(mobile,touch,fit)=>group('阅读习惯',
+    toggle('resume','接续上次阅读')+(fit?'':toggle('readout',mobile?'底部阅读工具':'显示阅读进度')+
+    toggle('softRead','阅读时淡化工具'))+toggle('autoFocus','进入聊天时自动沉浸')+
     choose('player','沉浸时的发言',[['show','显示'],['fold','折叠'],['hide','隐藏']])+
     toggle('avatar','显示我的头像')+toggle('quietMeta','淡化时间与操作')+
-    toggle('finish','回复完成提示')+toggle('selection','选中文字时显示工具'))+
+    toggle('finish','回复完成提示')+selectMenu)+
     (mobile?btn('focus','切换沉浸阅读',icon('focus',17)+'切换沉浸阅读','jt2-navigate','hidden'):'')+
     group('角色扮演与书写',rp)+
     group('自动滚读',paceSettings+btn('auto','自动滚读',icon('auto',16)+'开始滚读','jt2-wide jt2-autobtn'))+
-    (mobile?touch?group('手机操作',handset):'':group('电脑操作',desktop))+
+    (fit?group('悬浮工具',setBtn('reset-launch','重置悬浮按钮','reset')+toggle('safeTouch','防止误切回复')):mobile?touch?group('手机操作',handset):'':group('电脑操作',desktop))+
     group('兼容与性能',proseChoice+frameSwitch+deviceToggle('lite','轻量渲染')+layoutSwitch+
         '<p class="jt2-help">轻量渲染会省去纸纹和动态装饰。过窄的窗口会自动使用紧凑布局。</p>')+
     btn('diagnose','诊断中心与运行日志',icon('activity',18)+'诊断中心<span class="jt3-log-link">'+(document.body.classList.contains('jt3-notice')?'建议检查':'自检与日志')+'</span>'+icon('right',17),'jt2-navigate')+
     btn('profiles','保存与分享方案',icon('stack',17)+'我的方案'+icon('right',17),'jt2-navigate')+
-    '<div class="jt2-note">星邪书房　3.2.1 测试版<small>阅读偏好与草稿仅保存在本机。</small></div>';
-const companion='<div class="jt32-welcome">仅阅读工具<small>保留原主题的布局和正文样式。拖动书形按钮可调整位置。</small></div>'+
-    btn('shelf','我的书架',icon('shelf',18)+'我的书架'+icon('right',16),'jt2-navigate')+
-    btn('bridge','导入与搭配',icon('load',18)+'导入与搭配'+icon('right',16),'jt2-navigate')+
-    sub('自动滚读')+paceSettings+btn('auto','自动滚读',icon('auto',16)+'开始滚读','jt2-wide jt2-autobtn')+
-    toggle('resume','接续上次阅读')+btn('diagnose','诊断中心与运行日志',icon('activity',18)+'诊断中心'+icon('right',16),'jt2-navigate');
-const pages={companion,plans:'',reading,art:appearance,options,
+    '<div class="jt2-note">星邪书房1.0<small>阅读偏好与草稿仅保存在本机。</small></div>';
+const nav=(name,label,glyph)=>btn(name,label,icon(glyph,17)+label+icon('right',15),'jt2-navigate');
+const companion=(mobile,touch,fit)=>
+    '<div class="jt33-actions">'+btn('focus','沉浸阅读',icon('focus',19)+'<span>沉浸</span>','jt2-filled')+
+    btn('auto','自动滚读',icon('auto',18)+'滚读','jt2-autobtn')+'</div>'+
+    '<div class="jt33-progress" aria-live="off"></div>'+
+    nav('shelf','我的书架','shelf')+
+    (fit?nav('plans','阅读设置','reading'):nav('preferences','阅读偏好','settings'))+
+    nav('bridge','导入与搭配','load')+
+    group('滚读速度',paceSettings)+
+    '<small class="jt2-help jt33-hint">'+(fit?'书房排版 · 根据当前美化调整正文。':'仅阅读工具 · 保留当前美化与正文。')+'</small>';
+const preferences=()=>selectMenu+toggle('resume','接续上次阅读')+toggle('autoFocus','进入聊天时自动沉浸')+
+    toggle('finish','回复完成提示')+group('角色扮演与书写',rp)+
+    group('更多操作',setBtn('reset-launch','重置悬浮按钮','reset')+toggle('safeTouch','防止误切回复'))+
+    nav('diagnose','诊断中心','activity');
+const pages={companion,preferences,styles:'',fonts:fontSettings,plans:'',reading,art:appearance,options,
  tools:'<p class="jt2-help">调整常驻工具及顺序。阅读和酒馆入口始终保留。</p><div id="jt2-order"></div>'+setBtn('reset-tools','恢复工具栏','reset'),
  profiles:sub('我的方案','<span class="jt2-muted" id="jt2-slots"></span>')+
     '<div class="jt2-inputline"><input type="text" id="jt2-scheme-name" maxlength="28" placeholder="为当前搭配起个名字" aria-label="方案名称">'+
@@ -167,19 +182,20 @@ export function buildPanel(){
     panel.setAttribute('aria-labelledby','jt2-title');panel.hidden=true;
     return panel;
 }
-const paneLabel={companion:'星邪书房',plans:'阅读设置',reading:'阅读设置',art:'阅读设置',options:'阅读设置',toc:'剧情目录',marks:'我的书签',profiles:'我的方案',tools:'定制工具栏'};
-export function showPage(panel,name,mobile,touch){
+const paneLabel={styles:'更多风格',fonts:'更多字体',preferences:'阅读偏好',companion:'星邪书房',plans:'阅读设置',reading:'阅读设置',art:'阅读设置',options:'阅读设置',toc:'剧情目录',marks:'我的书签',profiles:'我的方案',tools:'定制工具栏'};
+export function showPage(panel,name,mobile,touch,downloads){
     const entries=['toc','marks'].includes(name), settings=['plans','reading','art','options'].includes(name);
-    const back=['tools','profiles'].includes(name);
+    const island=panel.closest('#jt32-tools'),fit=island?.dataset.mode==='fit';
+    const back=({tools:'options',profiles:'options',styles:'art',fonts:'reading',preferences:'companion'})[name]||(island&&settings?'companion':'');
     panel.dataset.page=name;
     const changes=panel.querySelector('.jt2-content');
     const content=pages[entries?'entries':name];
-    changes.innerHTML=typeof content==='function'?content(mobile,touch):content;
+    changes.innerHTML=typeof content==='function'?content(mobile,touch,fit,downloads):content;
     if(touch)changes.querySelector('.jt3-keys')?.remove();
-    panel.querySelector('header h2').innerHTML=(back?btn('options','返回偏好',icon('left',19),'jt2-icon'):'<i></i>')+paneLabel[name];
+    panel.querySelector('header h2').innerHTML=(back?btn(back,'返回'+titles[back],icon('left',19),'jt2-icon'):'<i></i>')+paneLabel[name];
     panel.querySelector('[data-jt="reset"]').hidden=name!=='reading';
     const tabs=panel.querySelector('.jt2-tabs');
-    const names=panel.closest('#jt32-tools')?['companion','toc','marks']:settings?['plans','reading','art','options']:entries?['toc','marks']:[];
+    const names=island&&(entries||name==='companion')?['companion','toc','marks']:settings?['plans','reading','art','options']:entries?['toc','marks']:[];
     tabs.hidden=!names.length;
     tabs.innerHTML=names.map(k=>btn(k,titles[k],titles[k],'','aria-pressed="'+(name===k)+'"')).join('');
     panel.querySelector('#jt2-confirm').hidden=true;
@@ -195,15 +211,18 @@ export function showOrder(parent,prefs){
         btn('keep-'+k,'常驻'+titles[k],icon('check',14),'jt2-keep','aria-pressed="'+(i>=0)+'" '+(pinned?'disabled':''))+'</div>'
     }).join('');
 }
-export function renderControls(panel,p,{art,paper,scheme,base,font,narrow,visibleWidth,screenWidth,pigment,borrowed},opts){
+export function renderControls(panel,p,{art,paper,scheme,base,font,narrow,visibleWidth,screenWidth,pigment,borrowed,fit},opts){
     const page=panel.dataset.page;
     const q=s=>panel.querySelector(s),all=s=>[...panel.querySelectorAll(s)];
     const hasWidth=!narrow&&!document.body.classList.contains('movingUI');
     if(page==='reading'){
         const fontChoice=(p.font==='local'&&!font)?'song':p.font;
+        const extra=q('#jt33-current-face');
+        extra.hidden=!faceById(fontChoice).kind;
+        if(!extra.hidden)extra.textContent='当前 · '+faceById(fontChoice).name;
         if(q('#jt2-width'))q('#jt2-width').max=String(Math.max(560,Math.floor(Math.min(1240,screenWidth-120)/10)*10));
         if(q('#jt2-margin'))q('#jt2-margin').max=screenWidth<420?'36':'56';
-        text('#jt3-mode-note',({novel:'连续书页，点页边的省略号可展开消息操作。',scene:'保留人物署名，区分对白和叙述。',talk:'双方左右分列，卡片组件保持原宽。'})[p.mode],panel);
+        text('#jt3-mode-note',fit?({novel:'连贯阅读，保留原主题的消息布局。',scene:'在原有布局中突出对白与旁白。',talk:'在原有消息内区分对话，保留卡片宽度。'})[p.mode]:({novel:'连续书页，点页边的省略号可展开消息操作。',scene:'保留人物署名，区分对白和叙述。',talk:'双方左右分列，卡片组件保持原宽。'})[p.mode],panel);
         q('[data-toggle=indent]').closest('.jt2-pref').hidden=p.mode==='talk';
         q('.jt2-fontnote').hidden=!font;
         text('.jt2-fontnote small',font,panel);
@@ -219,24 +238,33 @@ export function renderControls(panel,p,{art,paper,scheme,base,font,narrow,visibl
         info.hidden=!pigment;
         if(pigment)info.textContent=pigment;
         const sample=q('#jt2-scene');
-        const image=look(narrow?paper:art);
+        const image=borrowed&&fit?null:look(narrow||fit?paper:art);
         const paperTitle=borrowed?'借用配色':look(paper)?.title||'原色';
         const showScene=!narrow&&image&&image.title!==paperTitle;
-        sample.style.backgroundImage=image?'url("'+new URL('art/'+image.id+'L.webp',import.meta.url).href+'")':'none';
+        sample.style.backgroundImage=image?'url("'+illustration(image,image.extra?'mini':'L')+'")':'none';
         sample.style.backgroundColor='var(--jt-page)';
-        text('strong',image?.verse||(art==='plain'?'素纸':'酒馆背景'),sample);
+        text('strong',borrowed&&fit?'跟随当前美化':image?.verse||(art==='plain'?'素纸':'酒馆背景'),sample);
         text('small',showScene?paperTitle+' · '+image.title:paperTitle,sample);
         for(const input of all('[data-time]'))if(document.activeElement!==input)input.value=p[input.dataset.time];
     }
     for(const el of all('[data-device]'))el.setAttribute('aria-checked',String(opts[el.dataset.device]));
     for(const el of all('[data-interface]'))el.value=opts[el.dataset.interface];
-    if(page==='options'&&narrow)q('[data-jt=focus]').hidden=p.readout;
+    if(page==='options'&&q('[data-jt=focus]'))q('[data-jt=focus]').hidden=p.readout||!!panel.closest('#jt32-tools');
+    if(page==='companion'){
+        const el=q('[data-jt=focus]'),active=document.body.classList.contains('jt33-focus');
+        el.setAttribute('aria-pressed',String(active));el.setAttribute('aria-label',active?'退出沉浸':'沉浸阅读');
+        text('span',active?'退出沉浸':'沉浸',el);
+    }
     if(page==='tools')showOrder(q('#jt2-order'),p);
     for(const b of all('[data-seg=pace]'))b.setAttribute('aria-pressed',String(b.dataset.choice===p.pace));
     text('.jt2-pace-note',p.pace==='manual'?'手动速度 · 选上方档位可随行高调速':'随字号与行距调整 · 拖动滑杆改用固定速度',panel);
     for(const b of all('[data-seg=mode]'))b.setAttribute('aria-pressed',String(b.dataset.choice===p.mode));
     text('.jt2-prose-hint',proseHints[p.prose],panel);
-    for(const select of all('[data-select]'))select.value=p[select.dataset.select];
+    for(const select of all('[data-select]')){
+        const k=select.dataset.select;
+        select.value=p[k];
+        if(select.selectedIndex<0)select.value=({paper:'match',art:'match',light:'day',dark:'night'})[k]||'';
+    }
     for(const toggle of all('[data-toggle]'))toggle.setAttribute('aria-checked',String(Boolean(p[toggle.dataset.toggle]??base[toggle.dataset.toggle])));
     for(const el of all('[data-range]')){
         const k=el.dataset.range, unit=({size:' px',line:' 倍',gap:' 字',letter:' 字',weight:'',speed:' px/s',grain:'%'})[k]??' px';

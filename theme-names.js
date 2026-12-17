@@ -1,6 +1,6 @@
 // ST saves option values by name. TT also binds them to chats and characters.
 // Keep the host keys intact, including when an option has no explicit value.
-import {looks} from './palettes.js';
+import {originals as looks} from './palettes.js';
 import {byId,ctx} from './state.js';
 
 const legacy=p=>'江汀 · '+p.name;

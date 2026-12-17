@@ -1,5 +1,6 @@
 // Local palette tokens shared by the reader and all six preset samples.
-export const looks = [
+import {extraLooks} from './collection.js';
+export const originals = [
   {
     "id": "day",
     "name": "晴川",
@@ -289,3 +290,4 @@ export const looks = [
     }
   }
 ];
+export const looks=[...originals,...extraLooks];

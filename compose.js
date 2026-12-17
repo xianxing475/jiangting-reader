@@ -191,8 +191,10 @@ export function createComposer(deps){
     // history, preserve the top line instead. Only reverse that exact adjustment.
     const chat=byId('chat');
     let before=null,oldHeight=0,oldWidth=0,adjustFrame=0,resize=null;
-    const nativeMobile=()=>document.body.dataset.jt3Layout==='mobile'&&
-        Boolean(globalThis.__TAURITAVERN__||globalThis.__TAURITAVERN_MAIN_READY__);
+    // Desktop ST can also compensate the viewport in multiple steps under a
+    // third-party theme. The same bounded correction protects reading there.
+    const pinViewport=()=>document.body.classList.contains('jt33-external')||
+        document.body.dataset.jt3Layout==='mobile'&&Boolean(globalThis.__TAURITAVERN__||globalThis.__TAURITAVERN_MAIN_READY__);
     // TT resizes its WebView several times for one IME transition. Back can
     // hide the keyboard without blurring the editor, even minutes later.
     const holding=()=>Boolean(before?.native&&before.key===currentKey&&
@@ -205,7 +207,7 @@ export function createComposer(deps){
             oldWidth=chat.offsetWidth;oldHeight=chat.offsetHeight;
         }
         const adjusted=typeof previousHeight==='number'&&previousHeight>0;
-        if(holding()&&nativeMobile()&&chat.offsetWidth===before.width){
+        if(holding()&&pinViewport()&&chat.offsetWidth===before.width){
             // Preserve the position observed *before* revealing the composer.
             // A resize/update callback may already see TT's offset.
             if(!adjusted)before.until=performance.now()+1000;
@@ -214,7 +216,7 @@ export function createComposer(deps){
         if(adjusted){oldHeight=previousHeight;oldWidth=chat.offsetWidth}
         const top=chat.scrollTop;
         if(chat.scrollHeight-top-chat.clientHeight<4){before=null;return}
-        before={key:currentKey,top,until:performance.now()+850,native:!adjusted&&nativeMobile(),
+        before={key:currentKey,top,until:performance.now()+850,native:!adjusted&&pinViewport(),
             width:chat.offsetWidth,height:chat.offsetHeight};
     }
     function resized(){
@@ -229,7 +231,7 @@ export function createComposer(deps){
         const expected=before;
         const correct=()=>{
             if(!ready||before!==expected||currentKey!==expected.key||journal.state().busy||!enabled()||surface.running||generating())return;
-            if(expected.native&&nativeMobile()){
+            if(expected.native&&pinViewport()){
                 const to=Math.min(expected.top,Math.max(0,chat.scrollHeight-chat.clientHeight));
                 const shift=Math.abs(chat.scrollTop-to);
                 // Reject changes exceeding the measured viewport movement.
@@ -265,7 +267,7 @@ export function createComposer(deps){
     }
     function handoff(){
         releasePin();
-        if(!ready||!enabled()||document.activeElement!==area||!document.body.classList.contains('jt3-typing'))return;
+        if(!ready||!enabled()||document.activeElement!==area||!document.body.matches('.jt3-typing,.jt33-peek'))return;
         pinWriting();
         if(!before?.native)return;
         following=true;
