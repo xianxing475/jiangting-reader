@@ -1,4 +1,4 @@
-/* 江汀书房 3.2.0 · One native extension for SillyTavern and TauriTavern.
+/* 星邪书房 3.2.0 · One native extension for SillyTavern and TauriTavern.
  * Keep the recovery entry independent from the reader module graph. */
 const version='3.2.0';
 const owner=Symbol.for('jiangting.study.v2.host');
@@ -158,7 +158,7 @@ function supervise(){
     }
     const audit={log,diagnose,probe};
     const box=document.createElement('details');box.id='jt2-host';
-    box.innerHTML='<summary><strong>江汀 · 书房</strong><span></span></summary>'+
+    box.innerHTML='<summary><strong>星邪书房</strong><span></span></summary>'+
         '<div><small></small><p role="status"></p><div class="jt2-host-actions">'+
         '<button type="button" class="menu_button" data-open>阅读设置</button>'+
         '<button type="button" class="menu_button" data-bridge>导入与搭配</button>'+
@@ -220,7 +220,7 @@ function supervise(){
     }
     function unmount(){
         const active=core;core=null;bound=[];nodes=[];
-        try{active?.destroy()}catch(e){log('清理界面时出错','warn');console.warn('[江汀书房] 清理界面时出错',e)}
+        try{active?.destroy()}catch(e){log('清理界面时出错','warn');console.warn('[星邪书房] 清理界面时出错',e)}
     }
     function stateChanged(active){
         nodes=active?slots.map(id).filter(Boolean).map(el=>({el,parent:el.parentElement,next:el.nextElementSibling})):[];
@@ -283,7 +283,7 @@ function supervise(){
             },e=>{
                 if(stopped)return;
                 loading=false;status='载入失败';note='未能读取书房组件。可重新连接，若仍失败请检查扩展文件是否完整。';
-                console.warn('[江汀书房] 未能载入组件',e);report();
+                console.warn('[星邪书房] 未能载入组件',e);report();
                 if(attempt<3)later();else failed=true;
             });
             return;
@@ -301,7 +301,7 @@ function supervise(){
             api.ensureThemes(audit);
         }catch(e){
             unmount();status='连接中断';note='书房未能挂载。请重新连接，阅读偏好不会重置。';
-            console.warn('[江汀书房] 界面未就绪',e);report();
+            console.warn('[星邪书房] 界面未就绪',e);report();
             if(tries<3)later();else failed=true;
         }
     }

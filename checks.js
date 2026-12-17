@@ -244,7 +244,7 @@ export function inspect({id,status,version,tt,sourceRoot,frames}){
             [...document.querySelectorAll('#'+key)].filter(el=>!el.closest('#bg_tabs,.mes_text,template')).length>1);
         if(copies.length>1||duplicate){
             add('warn','重复加载',copies.length>1?'检测到多份书房脚本。':'检测到重复的书房控件。',{
-                detail:'请在扩展管理里只启用一份江汀书房，再刷新页面。',plugins:copies});
+                detail:'请在扩展管理里只启用一份星邪书房，再刷新页面。',plugins:copies});
         }else add('ok','重复加载','未发现重复的书房脚本或控件。');
     });
     if(state?.work){

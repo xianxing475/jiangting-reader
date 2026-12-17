@@ -37,7 +37,7 @@ function makeReport(snapshot,events,include){
         events:events.map(({at,level,text,count})=>({at:new Date(at).toISOString(),level,text,count}))};
 }
 function readable(report){
-    const rows=['江汀书房 '+report.env.extension+' · '+report.checked,descriptor(report.env),'',summary(report.results).title];
+    const rows=['星邪书房 '+report.env.extension+' · '+report.checked,descriptor(report.env),'',summary(report.results).title];
     for(const r of report.results){
         rows.push('['+labels[r.level]+'] '+r.title+'　'+r.summary);
         if(r.detail&&['warn','error'].includes(r.level))rows.push(r.detail);
@@ -148,7 +148,7 @@ export function createDiagnostics(context){
             const blob=new Blob([JSON.stringify(packet(),null,2)],{type:'application/json'});
             url=URL.createObjectURL(blob);
             const a=node('a','');a.href=url;
-            a.download='江汀书房-诊断-'+new Date().toISOString().slice(0,19).replace(/[T:]/g,'-')+'.json';
+            a.download='星邪书房-诊断-'+new Date().toISOString().slice(0,19).replace(/[T:]/g,'-')+'.json';
             box.append(a);
             try{a.click()}finally{a.remove()}
             notify('已请求下载 JSON 文件。若没有下载，请用「复制报告」。');

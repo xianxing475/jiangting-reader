@@ -143,7 +143,7 @@ export function preferenceStore(account, compact, warn){
     function inspect(payload){
         const one=payload?.type==='jiangting-plan'&&payload.version===1;
         const bundle=payload?.type==='jiangting-reading'&&payload.version===2;
-        if((!one&&!bundle)||!validLayout(payload.layout))throw Error('请选择江汀书房导出的方案文件。');
+        if((!one&&!bundle)||!validLayout(payload.layout))throw Error('请选择星邪书房导出的方案文件。');
         const name=one&&typeof payload.name==='string'?payload.name.trim().slice(0,28):'';
         if(one&&(!name||!Object.keys(subset(normalize(payload.layout,false))).length))throw Error('这份方案缺少名称或排版内容。');
         return {one,name:name||'排版与方案合集',theme:look(payload.theme)?.id,cover:look(payload.cover)?.id,

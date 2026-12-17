@@ -53,7 +53,7 @@ export function createDrafts({prefs,listen,on,enabled,notify}){
                 if(k?.startsWith(prefix)&&!forget(k))ok=false;
             }
         }catch{ok=false}
-        notify(ok?'已清除江汀草稿，当前输入保留。':'部分草稿未能清除。');
+        notify(ok?'已清除星邪草稿，当前输入保留。':'部分草稿未能清除。');
     }
     listen(area,'input',changed);
     listen(window,'pagehide',flush);

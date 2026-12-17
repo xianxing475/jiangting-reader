@@ -133,7 +133,7 @@ const options=(mobile,touch)=>group('阅读习惯',
         '<p class="jt2-help">轻量渲染会省去纸纹和动态装饰。过窄的窗口会自动使用紧凑布局。</p>')+
     btn('diagnose','诊断中心与运行日志',icon('activity',18)+'诊断中心<span class="jt3-log-link">'+(document.body.classList.contains('jt3-notice')?'建议检查':'自检与日志')+'</span>'+icon('right',17),'jt2-navigate')+
     btn('profiles','保存与分享方案',icon('stack',17)+'我的方案'+icon('right',17),'jt2-navigate')+
-    '<div class="jt2-note">江汀书房　3.2.0<small>阅读偏好与草稿仅保存在本机。</small></div>';
+    '<div class="jt2-note">星邪书房　3.2.0<small>阅读偏好与草稿仅保存在本机。</small></div>';
 const companion='<div class="jt32-welcome">仅阅读工具<small>保留原主题的布局和正文样式。拖动书形按钮可调整位置。</small></div>'+
     btn('shelf','我的书架',icon('shelf',18)+'我的书架'+icon('right',16),'jt2-navigate')+
     btn('bridge','导入与搭配',icon('load',18)+'导入与搭配'+icon('right',16),'jt2-navigate')+
@@ -167,7 +167,7 @@ export function buildPanel(){
     panel.setAttribute('aria-labelledby','jt2-title');panel.hidden=true;
     return panel;
 }
-const paneLabel={companion:'江汀书房',plans:'阅读设置',reading:'阅读设置',art:'阅读设置',options:'阅读设置',toc:'剧情目录',marks:'我的书签',profiles:'我的方案',tools:'定制工具栏'};
+const paneLabel={companion:'星邪书房',plans:'阅读设置',reading:'阅读设置',art:'阅读设置',options:'阅读设置',toc:'剧情目录',marks:'我的书签',profiles:'我的方案',tools:'定制工具栏'};
 export function showPage(panel,name,mobile,touch){
     const entries=['toc','marks'].includes(name), settings=['plans','reading','art','options'].includes(name);
     const back=['tools','profiles'].includes(name);

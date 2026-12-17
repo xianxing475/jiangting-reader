@@ -6,7 +6,7 @@ const categories=[['all','全部'],['history','最近读过'],['pinned','珍藏'
 const isFav=v=>v===true||v==='true'||v===1;
 export function createShelf({scope,listen,onOpen,afterClose,notify}){
     const dialog=make('dialog','jt2-shelf',
-        '<header><div><span class="jt2-seal">江汀</span><h2>我的书架</h2><small></small></div>'+
+        '<header><div><span class="jt2-seal">星邪</span><h2>我的书架</h2><small></small></div>'+
         btn('close','关闭书架',icon('close',22),'jt2-icon')+'</header>'+
         '<div class="jt2-filter"><nav>'+categories.map(([id,s])=>btn(id,s,s)).join('')+'</nav>'+
         '<label>'+icon('search',18)+'<input type="search" aria-label="查找角色或群聊" placeholder="查找角色或群聊" autocomplete="off"></label></div>'+

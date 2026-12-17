@@ -1,5 +1,5 @@
 import {deferFrame,cancelWork} from './work.js';
-/* 江汀书房 · SillyTavern / TauriTavern
+/* 星邪书房 · SillyTavern / TauriTavern
  * No model calls, chat rewrites, telemetry, or remote assets. */
 import {getCurrentUserHandle} from '/scripts/user.js';
 import {rates} from './presets.js';
@@ -49,11 +49,11 @@ async function provision(){
             pending.add(p.name);added++;
         }
         write(stampKey(),true);
-        if(added)globalThis.toastr?.success('刷新后到「用户设置 → UI 主题」选择一款江汀主题。','已补齐江汀书房主题',{timeOut:10000});
+        if(added)globalThis.toastr?.success('刷新后到「用户设置 → UI 主题」选择一款江汀主题。','已补齐星邪书房主题',{timeOut:10000});
         return added;
     }catch(err){
-        console.warn('[江汀书房] 主题安装未完成',err);
-        globalThis.toastr?.warning('请刷新重试，也可从书房的 themes 文件夹手动导入缺少的主题。','江汀书房');
+        console.warn('[星邪书房] 主题安装未完成',err);
+        globalThis.toastr?.warning('请刷新重试，也可从书房的 themes 文件夹手动导入缺少的主题。','星邪书房');
     }
 }
 export function install(){
@@ -88,7 +88,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
     function notify(message){
         if(!enabled())return;
         if(panels?.page())panels.flash(message);
-        else if(toolsOnly())globalThis.toastr?.info(message,'江汀书房');
+        else if(toolsOnly())globalThis.toastr?.info(message,'星邪书房');
         else surface?.message(message);
     }
     const account=getCurrentUserHandle();
@@ -371,7 +371,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
     function layoutError(error){
         layoutFailed=true;
         audit.log('设备布局未能载入','error');
-        console.warn('[江汀书房] 设备界面加载失败',error);
+        console.warn('[星邪书房] 设备界面加载失败',error);
         if(!active)compact.clear();
         globalThis.toastr?.warning('书房界面载入失败，请在扩展设置中重新连接。');
         stateChanged(active);

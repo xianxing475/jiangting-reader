@@ -178,7 +178,7 @@ export function createPlans({route,prefs,fonts,appearance,panel,update,notify,op
         const one=i!=null,packet=one?prefs.single(i):prefs.pack(appearance.get().scheme);
         const href=URL.createObjectURL(new Blob([JSON.stringify(packet,null,2)],{type:'application/json'}));
         const a=node('a');a.href=href;
-        a.download=one?'江汀方案-'+packet.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_')+'.json':'江汀书房-排版方案.json';
+        a.download=one?'星邪方案-'+packet.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_')+'.json':'星邪书房-排版方案.json';
         a.click();setTimeout(()=>URL.revokeObjectURL(href),12000);
     }
     function cancelPreview(){
