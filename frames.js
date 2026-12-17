@@ -1,3 +1,4 @@
+import {deferFrame,cancelWork} from './work.js';
 // A dark iframe element around a light, transparent document makes Chromium
 // paint a white canvas. Match the outer scheme without editing the document.
 // Only inspect styles and color-scheme declarations. Never collect HTML,
@@ -72,10 +73,10 @@ export function createFrames(chat,listen){
             if(current.length===10)break;
         }
         for(const el of current)check(el);
-        if(queue.size)batch=requestAnimationFrame(drain);
+        if(queue.size)batch=deferFrame(drain);
     }
     function schedule(){
-        if(!batch&&queue.size)batch=requestAnimationFrame(drain);
+        if(!batch&&queue.size)batch=deferFrame(drain);
     }
     // A load on a lazy or re-navigated frame must be checked even if the user
     // kept the same theme. One capture listener replaces per-message observers.
@@ -85,7 +86,7 @@ export function createFrames(chat,listen){
     },{capture:true});
     function clear(){
         mode='off';
-        cancelAnimationFrame(batch);batch=0;queue.clear();
+        cancelWork(batch);batch=0;queue.clear();
         for(const el of chat.querySelectorAll('iframe['+mark+']'))el.removeAttribute(mark);
     }
     function sync(dark,setting){

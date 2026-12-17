@@ -1,7 +1,8 @@
+import {deferFrame} from './work.js';
 import {createScroller} from './scroll.js';
 import {byId,ctx,bookKey,renamedBooks,stamp,locate,analyze,clamp,read,write,forget,hash,generating} from './state.js';
 
-const frame=()=>new Promise(done=>requestAnimationFrame(done));
+const frame=()=>new Promise(done=>deferFrame(done));
 const limit=n=>Math.max(0,Math.min(1,Number(n)||0));
 const two=n=>String(n).padStart(2,'0');
 export const elapsed=t=>t>=3600?Math.floor(t/3600)+' 时 '+two(Math.floor(t/60)%60)+' 分':Math.floor(t/60)+' 分 '+two(Math.floor(t)%60)+' 秒';
@@ -89,6 +90,16 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         if(!flush(true))book[type]=list;
         refresh('saved');
     }
+    // The host can announce a newly opened chat once per rendered message
+    // and again with CHAT_CHANGED. Publish the count immediately and merge
+    // those requests. Building the chapter list never delays the first paint.
+    function queueIndex(delay=150){
+        if(!key||destroyed||!enabled())return;
+        clearTimeout(indexJob);
+        count=ctx().chat?.length||0;
+        const pending=++epoch;
+        indexJob=setTimeout(()=>{if(pending===epoch&&enabled()&&!destroyed)index()},delay);
+    }
     // Use cached row metadata. Work in short batches when a long chat is first opened.
     function index(force=false){
         clearTimeout(indexJob);
@@ -107,7 +118,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
                    before:{...analyze(m,i),node:m,source:m?.mes,system:m?.is_system};
                 fresh.push(item);characters+=item.words;
                 if(item.titles.length)rows.push(...item.titles);
-                if((i&15)===15&&performance.now()-start>=6){i++;indexJob=setTimeout(step,12);return}
+                if((i%4===3||item.source?.length>12000)&&performance.now()-start>=6){i++;indexJob=setTimeout(step,12);return}
             }
             if(key!==getKey()||destroyed||version!==epoch)return;
             words=characters;headings=rows;measurements=fresh;refresh('indexed');progress(false);
@@ -362,15 +373,17 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         if(!enabled()||destroyed)return;
         const next=getKey();
         if(next===key&&next){
-            index();queueProgress();return;
+            queueIndex();queueProgress();return;
         }
         leave();
         key=next;book=getBook(key);time=idle=performance.now();
         blocked=false;position={id:0,fraction:0,end:false,ratio:0};
         if(!key){refresh('change');paint(state());return}
         book.seen=Date.now();dirty=true;
+        count=ctx().chat?.length||0;
         restore=resumeCandidate();
-        index(true);refresh('change');progress(false);
+        refresh('change');paint(state());
+        queueIndex(120);
         const when=touched,version=jumpToken;
         arrival=setTimeout(async()=>{
             if(!enabled()||destroyed||key!==getKey()||version!==jumpToken)return;
@@ -392,8 +405,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
     function event(){
         if(!enabled())return;
         if(getKey()!==key){start();return}
-        clearTimeout(indexJob);epoch++;
-        indexJob=setTimeout(()=>index(),180);queueProgress()
+        queueIndex(180);queueProgress()
     }
     for(const name of ['MESSAGE_SENT','MESSAGE_RECEIVED','MESSAGE_DELETED','MESSAGE_UPDATED','MESSAGE_EDITED','MESSAGE_SWIPED','MESSAGE_SWIPE_DELETED','GENERATION_ENDED','GENERATION_STOPPED','USER_MESSAGE_RENDERED','CHARACTER_MESSAGE_RENDERED'])on(name,event);
     on('CHAT_CHANGED',start);

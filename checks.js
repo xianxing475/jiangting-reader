@@ -247,7 +247,15 @@ export function inspect({id,status,version,tt,sourceRoot,frames}){
                 detail:'请在扩展管理里只启用一份江汀书房，再刷新页面。',plugins:copies});
         }else add('ok','重复加载','未发现重复的书房脚本或控件。');
     });
-    if(active){
+    if(state?.work){
+        const w=state.work;
+        add('ok','正文排版耗时',w.batches?'最近一批 '+w.lastMs+' ms · 最慢 '+w.peakMs+' ms':'尚无正文需要排版',
+            {detail:'本次连接共处理 '+w.batches+' 批、'+w.scans+' 次楼层扫描，前台定时补位 '+w.fallbacks+' 次。仅统计书房扫描正文的脚本耗时，不含酒馆加载、卡片脚本、布局和绘制。'});
+    }
+    if(active&&state?.external==='tools'){
+        const shown=!!id('jt32-launch')&&!!id('jt2-panel')&&!document.body.classList.contains('jt2-active');
+        add(shown?'ok':'warn','阅读工具',shown?'已保留外部主题的聊天布局和配色。':'阅读入口可能未完整挂载，请尝试重新连接。');
+    }else if(active){
         check('阅读界面',()=>{
             const bar=document.body.classList;
             const slot=bar.contains('jt2-desk')&&!bar.contains('jt2-native')?'jt2-dock':'jt2-return';

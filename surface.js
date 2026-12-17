@@ -1,3 +1,4 @@
+import {deferFrame,cancelWork} from './work.js';
 import {rates} from './presets.js';
 import {byId,ctx,clamp,generating} from './state.js';
 import {make,node,icon,btn,text} from './ui.js';
@@ -206,7 +207,8 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update}
     marginTemplate.setAttribute('aria-label','展开消息操作');
     marginTemplate.setAttribute('aria-expanded','false');
     function addMargin(el){
-        if(!el.lastElementChild?.classList.contains('jt3-margin'))el.append(marginTemplate.cloneNode(true));
+        if(!el.lastElementChild?.classList.contains('jt3-margin')&&!el.querySelector(':scope > .jt3-margin'))
+            el.append(marginTemplate.cloneNode(true));
     }
     function label(el,c=ctx()){
         if(!el.matches('.mes:not(.smallSysMes)[is_system="false"]'))return;
@@ -359,11 +361,11 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update}
     // The 80-row threshold keeps normal short conversations completely native.
     let warm=0;
     function warmRows(){
-        cancelAnimationFrame(warm);
+        cancelWork(warm);
         if(chat.children.length<80||!CSS.supports('contain-intrinsic-block-size','auto none')){
             chat.classList.remove('jt3-long');return;
         }
-        warm=requestAnimationFrame(()=>{warm=requestAnimationFrame(()=>{
+        warm=deferFrame(()=>{warm=deferFrame(()=>{
             warm=0;
             if(enabled()&&chat.children.length>=80)chat.classList.add('jt3-long');
         })});
@@ -371,7 +373,9 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update}
     function mount(){
         body.append(info);(byId('top-settings-holder')||body).append(entrance);chat.after(foot);
         byId('leftSendForm').after(fold);byId('send_form').append(loadLine);
-        formObserver=new MutationObserver(()=>{cancelAnimationFrame(refreshJob);refreshJob=requestAnimationFrame(updateExtras)});
+        formObserver=new MutationObserver(()=>{
+            if(!refreshJob)refreshJob=deferFrame(()=>{refreshJob=0;updateExtras()});
+        });
         formObserver.observe(byId('send_form'),{childList:true,subtree:true});
         generationObserver=new MutationObserver(gen);
         generationObserver.observe(body,{attributes:true,attributeFilter:['data-generating']});
@@ -392,10 +396,10 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update}
         detach();
         wake();
         formObserver?.disconnect();generationObserver?.disconnect();chatObserver?.disconnect();
-        clearTimeout(hoverTimer);clearTimeout(toastTimer);cancelAnimationFrame(refreshJob);
+        clearTimeout(hoverTimer);clearTimeout(toastTimer);cancelWork(refreshJob);refreshJob=0;
         chat.parentElement?.classList.remove('jt2-has-foot','jt3-extra-foot');
         near?.disconnect();near=null;
-        cancelAnimationFrame(warm);chat.classList.remove('jt2-manual-scroll','jt3-long');
+        cancelWork(warm);chat.classList.remove('jt2-manual-scroll','jt3-long');
         for(const e of returns())e.remove();
         for(const e of chat.querySelectorAll(':scope > .mes')){
             delete e.dataset.jt2Actor;e.classList.remove('jt2-reveal','jt2-arrived','jt3-expanded');e.querySelector(':scope > .jt3-margin')?.remove();

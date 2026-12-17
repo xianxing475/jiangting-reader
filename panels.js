@@ -1,3 +1,4 @@
+import {deferFrame,cancelWork} from './work.js';
 import {look,byId,clamp,ctx,defaults,tools,readingPercent} from './state.js';
 import {icon,btn,node,make,buildPanel,showPage,renderControls,text} from './ui.js';
 import {createPlans} from './plans.js';
@@ -52,9 +53,9 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
             }));
             select.dataset.version=source.value;
         }
-        select.value=prefs.linked()?look(appearance.get().scheme)?.name:source.value;
+        select.value=prefs.linked()&&!appearance.get().foreign?look(appearance.get().scheme)?.name:source.value;
     }
-    const plans=createPlans({prefs,fonts,appearance,panel,update,notify,open,ask,file,flash});
+    const plans=createPlans({route,prefs,fonts,appearance,panel,update,notify,open,ask,file,flash});
     function more(){
         const box=q('#jt2-index');
         if(!box)return;
@@ -152,7 +153,7 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
     }
     function paint(s){
         const name=page();if(!name)return;
-        if(name==='options'){
+        if(name==='options'||name==='companion'){
             const k=q('.jt2-autobtn'),mode=s.auto?'pause':'auto';
             if(k.dataset.mode!==mode){
                 k.dataset.mode=mode;k.innerHTML=icon(mode,16)+(s.auto?'暂停滚读':'开始滚读');
@@ -294,7 +295,7 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
             case 'smaller':case 'bigger':prefs.patch({size:(p.size??appearance.get().base.size)+(k==='smaller'?-.5:.5)});update();break;
             case 'reset':prefs.resetType();update();notify('已恢复当前设备的默认排版。');break;
             case 'reset-tools':prefs.patch({order:[...defaults],dockNative:false});route('native-default',false);update();break;
-            case 'match-theme':prefs.patch({art:'match',paper:'match',grain:100,motion:false});update();break;
+            case 'match-theme':route('original-ink');prefs.patch({art:'match',paper:'match',grain:100,motion:false});update();break;
             case 'import-font':font.click();break;
             case 'forget-font':ask('移除当前浏览器保存的书房字体？',()=>fonts.remove());break;
             case 'goto-floor':locate();break;
@@ -308,7 +309,7 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
     }
     let pendingRange=0,editValue=null;
     function applyRange(){
-        cancelAnimationFrame(pendingRange);pendingRange=0;
+        cancelWork(pendingRange);pendingRange=0;
         if(editValue&&enabled()&&editValue.target===prefs.target()){
             const {k,value}=editValue;editValue=null;
             prefs.patch({[k]:value,...(k==='speed'?{pace:'manual'}:{})});update(k!=='speed');
@@ -323,7 +324,7 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
         if(k){
             if(editValue?.k&&editValue.k!==k)applyRange();
             editValue={k,value:+el.value,target:prefs.target()};
-            if(!pendingRange)pendingRange=requestAnimationFrame(applyRange);
+            if(!pendingRange)pendingRange=deferFrame(applyRange);
         }
         if(el.id==='jt2-query')renderIndex(false);
         if(el.id==='jt2-progress')scrub(el,false);
@@ -331,12 +332,13 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
     listen(panel,'change',e=>{
         const el=e.target,k=el.dataset.select||el.dataset.time;
         if(el.dataset.interface){compact.set(el.dataset.interface,el.value);return}
-        if(el.id==='jt2-themes'){theme(el.value);return}
+        if(el.id==='jt2-themes'){theme(el.value,true);return}
         if(k&&el.value){
             if(el.dataset.time&&el.value===prefs.get()[k==='morning'?'evening':'morning']){
                 el.value=prefs.get()[k];notify('日间与夜间需要不同的开始时间。');return;
             }
-            prefs.patch({[k]:el.value});update();
+            if(k==='paper')route('original-ink',el.value!=='match');
+            prefs.patch({[k]:el.value});update(k==='prose'?'prose':true);
         }
         if(el.id==='jt2-progress')scrub(el,true);
     });
@@ -356,5 +358,5 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
     });
     listen(file,'change',()=>{const item=file.files[0];file.value='';void plans.inspect(item)});
     return {panel,font,file,page,open,close,controls,paint,refresh,editor,flash,
-        destroy(){cancelAnimationFrame(pendingRange);clearTimeout(alertTimer);panel.remove();font.remove();file.remove()}};
+        destroy(){cancelWork(pendingRange);clearTimeout(alertTimer);panel.remove();font.remove();file.remove()}};
 }

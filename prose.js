@@ -1,10 +1,11 @@
+import {deferFrame,cancelWork,workStats} from './work.js';
 /* 阅读层只接管正文的字形。保留原节点、事件、角色卡 UI 与聊天原文。 */
 const ai='.mes[is_user="false"][is_system="false"]:not(.smallSysMes)';
 const content=':scope > .mes_block > .mes_text';
 const attr='data-jt2-prose';
 const skip='[data-jt2-ignore],[contenteditable]:not([contenteditable=false]),[data-icon],[data-action],[onclick],[role]:not([role=paragraph],[role=article],[role=document]),[tabindex]:not([tabindex="-1"])';
 const closed=/^(?:IFRAME|OBJECT|EMBED|CANVAS|SVG|MATH|STYLE|SCRIPT|LINK|TEMPLATE|NOSCRIPT|VIDEO|PICTURE|AUDIO|DETAILS|SUMMARY|TABLE|FORM|BUTTON|INPUT|TEXTAREA|LABEL|PROGRESS|METER|SELECT|DIALOG|CODE|PRE|KBD|SAMP|H[1-6]|ASIDE|NAV|FIGURE|HEADER|FOOTER|MENU|TIME|RUBY|SMALL|SUP|SUB)$/;
-const ui=/(?:^|[\s_-])(?:fa[srlbd]?|icon\w*|material|emoji|hud|ui|mvu|stat(?:s|us)?|(?:status|stat|info|action|progress|health|hp|mp|exp)(?:bar|box|panel|card|wrap|list)|toolbar|badge|tag|chip|tabs?|btn|buttons?|action[s]?|choice[s]?|option[s]?|menu|controls?|progress|gauge|inventory|avatar|portrait|meta|widget|dashboard|meter|player|tooltip|hljs|katex|mathjax|mermaid|codemirror|reasoning|think(?:ing)?|jt2)(?:$|[\s_-])|状态栏?|按钮|选项|好感度|属性栏?|面板|进度条|物品栏|角色信息|背包/i;
+const ui=/(?:^|[\s_-])(?:custom-drpg|fa[srlbd]?|icon\w*|material|emoji|hud|ui|mvu|stat(?:s|us)?|(?:status|stat|info|action|progress|health|hp|mp|exp)(?:bar|box|panel|card|wrap|list)|toolbar|badge|tag|chip|tabs?|btn|buttons?|action[s]?|choice[s]?|option[s]?|menu|controls?|progress|gauge|inventory|avatar|portrait|meta|widget|dashboard|meter|player|tooltip|hljs|katex|mathjax|mermaid|codemirror|reasoning|think(?:ing)?|jt2)(?:$|[\s_-])|状态栏?|按钮|选项|好感度|属性栏?|面板|进度条|物品栏|角色信息|背包/i;
 const prose=/^(?:P|SPAN|DIV|SECTION|ARTICLE|BLOCKQUOTE|Q|EM|I|B|STRONG|U|S|DEL|INS|FONT|MARK|A|UL|OL|LI|MAIN|ABBR|CITE|BIG|CENTER|NARRATIVE|CONTENT|STORY|TEXT)$/;
 const written=/(?:^|[\s_-])(?:text|novel|prose|message|story|dialog(?:ue)?|speech|narrat(?:ion|ive|or)|paragraph|content|quote)(?:$|[\s_-])|正文|旁白|对话/i;
 const types={'font-family':'family','font-size':'size','line-height':'line','letter-spacing':'letter','font-weight':'weight'};
@@ -44,8 +45,8 @@ export function createProse(chat,currentChat=()=>chat){
     // Only inline !important conflicts need a reversible record. A token lets a
     // cloned message recover its own original without trusting CSS from data-*.
     const tracked=new Map(),dirty=new Set(),blocked=new WeakSet(),inline=new Map();
-    const fragments=new Set();
-    let mode='',frame=0,sequence=0;
+    const fragments=new Set(),stats=workStats();
+    let mode='',frame=0,sequence=0,lastEager=-Infinity;
     function restoreCopy(el){
         const token=el.dataset.jt2Inline,record=token&&inline.get(token);
         if(!record||el===record.el||el.getAttribute('style')!==record.item.applied)return;
@@ -94,7 +95,16 @@ export function createProse(chat,currentChat=()=>chat){
             const tag=el.tagName;
             if(tag==='BR'||tag==='WBR')return true;
             if(depth>48||tag==='IMG'||tag==='HR')return false;
-            const name=el===root?'':nameOf(el);
+            // Most ordinary chat paragraphs contain no metadata or controls.
+            if(tag==='P'&&!el.firstElementChild&&(!el.attributes.length||
+                (el.attributes.length===1&&el.hasAttribute(attr)))){
+                blocked.delete(el);
+                if(el.getAttribute(attr)!=='paragraph')el.setAttribute(attr,'paragraph');
+                const previous=old?.get(el);
+                if(previous){inline.delete(previous.token);delete el.dataset.jt2Inline}
+                next.set(el,null);return true;
+            }
+            const name=el===root||(!el.id&&!el.className)?'':nameOf(el);
             const excluded=el!==root&&protect(el,tag,name);
             if(excluded){blocked.add(el);return false}
             blocked.delete(el);
@@ -125,16 +135,27 @@ export function createProse(chat,currentChat=()=>chat){
         if(node?.nodeType!==1)return;
         if(node.parentElement===chat&&(tracked.has(node)||node.matches(ai)))dirty.add(node);
     }
-    function collect(changes){
+    function collect(changes,plan=true){
+        let mounted=false;
         for(const m of changes){
             const el=m.target;
             if(el===chat){
-                if(m.type==='childList'){m.addedNodes.forEach(queue);m.removedNodes.forEach(node=>{if(tracked.has(node))dirty.add(node)})}
+                if(m.type==='childList'){
+                    for(const node of m.addedNodes){
+                        queue(node);
+                        if(!mounted&&dirty.has(node)&&!tracked.has(node))mounted=true;
+                    }
+                    for(const node of m.removedNodes)if(tracked.has(node))dirty.add(node);
+                }
                 continue;
             }
             if(el.parentElement===chat){
-                if(m.type==='childList'||m.attributeName==='is_user'||m.attributeName==='is_system'||
-                    m.attributeName==='class'&&/smallSysMes/.test((m.oldValue||'')+' '+el.className))queue(el);
+                if(m.type==='childList'){
+                    // Margin and fold controls are siblings of the actual message.
+                    const block=n=>n.nodeType===1&&n.classList.contains('mes_block');
+                    if(Array.prototype.some.call(m.addedNodes,block)||Array.prototype.some.call(m.removedNodes,block))queue(el);
+                }else if(m.attributeName==='is_user'||m.attributeName==='is_system'||
+                    m.attributeName==='class'&&(el.matches(ai)!==tracked.has(el)))queue(el);
                 continue;
             }
             if(m.type==='childList'&&(mode!=='book'||el.hasAttribute(attr))&&!Array.prototype.some.call(m.addedNodes,n=>n.nodeType===1)&&
@@ -150,22 +171,41 @@ export function createProse(chat,currentChat=()=>chat){
             }
             else if(el.classList.contains('mes_block')&&m.type==='childList')queue(el.parentElement);
         }
-        if(dirty.size&&!frame)frame=requestAnimationFrame(flush);
+        if(!plan||!dirty.size||frame)return;
+        // A newly inserted short history otherwise paints once with the
+        // host's layout and a second time with reading styles. No geometry
+        // reads here. Continuous streams and bulk loads keep the frame budget.
+        if(mounted&&mode==='smart'&&dirty.size<=4&&performance.now()-lastEager>20){
+            lastEager=performance.now();flush();
+        }else frame=deferFrame(flush);
     }
-    const observer=new MutationObserver(collect);
-    const watch=()=>observer.observe(chat,{childList:true,subtree:true,attributes:true,attributeOldValue:true,
+    const observer=new MutationObserver(records=>collect(records));
+    const watch=()=>observer.observe(chat,{childList:true,subtree:true,attributes:true,
         attributeFilter:['is_user','is_system','class','style','data-jt2-ignore','role','contenteditable','data-icon','data-action','tabindex']});
     function flush(){
         frame=0;
-        // Pausing during our synchronous writes prevents a feedback loop.
+        const waiting=observer.takeRecords();
+        if(waiting.length)collect(waiting,false);
+        // Keep a row atomic. Yield between rows when a large history is mounted.
         observer.disconnect();
+        const start=performance.now();let count=0;
         try{
-            for(const row of dirty)if(row.parentElement===chat)scan(row);
-            for(const row of dirty)if(row.parentElement!==chat)clearRow(row);
-        }finally{dirty.clear();if(mode&&mode!=='card')watch()}
+            for(const row of dirty){
+                dirty.delete(row);
+                if(row.parentElement===chat)scan(row);else clearRow(row);
+                count++;
+                if(dirty.size&&performance.now()-start>=7)break;
+            }
+        }finally{
+            stats.record(count,start);
+            if(mode&&mode!=='card'){
+                watch();
+                if(dirty.size)frame=deferFrame(flush);
+            }
+        }
     }
     function clear(){
-        observer.disconnect();cancelAnimationFrame(frame);frame=0;dirty.clear();
+        observer.disconnect();cancelWork(frame);frame=0;dirty.clear();
         if(inline.size||fragments.size){
             const fresh=currentChat();
             if(fresh)for(const el of fresh.querySelectorAll('[data-jt2-inline]'))restoreCopy(el);
@@ -181,8 +221,8 @@ export function createProse(chat,currentChat=()=>chat){
         if(next===mode)return;
         clear();mode=next;
         if(mode==='card')return;
-        for(const row of chat.children)queue(row);
+        for(let row=chat.lastElementChild;row;row=row.previousElementSibling)queue(row);
         flush();
     }
-    return {sync,clear};
+    return {sync,clear,metrics:stats.read};
 }

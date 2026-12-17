@@ -1,6 +1,6 @@
-/* 江汀书房 3.1.0 · One native extension for SillyTavern and TauriTavern.
+/* 江汀书房 3.2.0 · One native extension for SillyTavern and TauriTavern.
  * Keep the recovery entry independent from the reader module graph. */
-const version='3.1.0';
+const version='3.2.0';
 const owner=Symbol.for('jiangting.study.v2.host');
 // Some host drawers load a hidden copy of the document. Never mount on its
 // duplicate chat, editor, settings or toolbar. Cache the exceptional path only.
@@ -22,7 +22,7 @@ const readySignal=()=>globalThis.__TAURITAVERN__?.ready??globalThis.__TAURITAVER
 const anchors=['sheld','chat','themes','form_sheld','send_form','nonQRFormItems','leftSendForm','send_textarea','mes_stop'];
 const optional=['top-settings-holder','custom-style','extensions_settings2','extensions_settings'];
 const slots=['jt2-return','jt2-fold','jt2-foot','jt2-generating','jt2-flow','jt2-composer','jt2-panel',
-    'jt2-dock','jt2-toast','jt2-shelf','jt2-font-upload','jt2-profile-upload','jt2-excerpt','jt2-colors'];
+    'jt32-tools','jt2-dock','jt2-toast','jt2-shelf','jt2-font-upload','jt2-profile-upload','jt2-excerpt','jt2-colors'];
 let current=null,reader=null,attempt=0,told=false;
 function loadReader(){
     if(!reader){
@@ -71,6 +71,7 @@ if(tt()){
 }
 function supervise(){
     let stopped=false,core=null,api=null,bound=[],nodes=[],pending=0,delay=0,tries=0;
+    let timer=0;
     let signal=null,settled=false,failed=false,loading=false,status='',note='',waiting=false;
     const controller=new AbortController();
     const listen=(target,event,fn)=>target.addEventListener(event,fn,{signal:controller.signal});
@@ -160,6 +161,7 @@ function supervise(){
     box.innerHTML='<summary><strong>江汀 · 书房</strong><span></span></summary>'+
         '<div><small></small><p role="status"></p><div class="jt2-host-actions">'+
         '<button type="button" class="menu_button" data-open>阅读设置</button>'+
+        '<button type="button" class="menu_button" data-bridge>导入与搭配</button>'+
         '<button type="button" class="menu_button" data-diagnose>诊断中心</button>'+
         '<button type="button" class="menu_button" data-retry>重新连接</button>'+
         '<button type="button" class="menu_button" data-install>补齐主题</button></div><output data-log hidden></output></div>';
@@ -173,10 +175,10 @@ function supervise(){
             log('酒馆 · '+name,failed||core?.layoutFailed()||['载入失败','连接中断'].includes(name)?'error':'info');
         }
         const hint=core?.layoutFailed()?'请点重新连接，或确认设备界面文件是否完整。':ready?'可从这里打开书房。折叠按钮仅在有插件栏时显示。':
-            core?'请在「用户设置 → UI 主题」选用江汀主题。':'等待酒馆载入。若长时间没有变化，请检查扩展是否启用。';
+            core?'选用江汀主题，或点「导入与搭配」启用外部主题的阅读工具。':'等待酒馆载入。若长时间没有变化，请检查扩展是否启用。';
         const set=(q,v)=>{if(get(q).textContent!==v)get(q).textContent=v};
         set('summary span',name);set('small',host+'  ·  v'+version);
-        set('p',note||hint);open.disabled=!ready;
+        set('p',note||hint);open.disabled=!ready;get('[data-bridge]').disabled=!core?.imports;
         const missing=api?.missingThemes();
         add.hidden=missing===0||missing==null;box.dataset.connected=ready?'yes':'no';
     }
@@ -192,7 +194,12 @@ function supervise(){
     }
     function schedule(){
         if(stopped||pending)return;
-        pending=requestAnimationFrame(()=>{pending=0;check()});
+        const run=()=>{
+            if(!pending)return;
+            cancelAnimationFrame(pending);clearTimeout(timer);
+            pending=0;check();
+        };
+        pending=requestAnimationFrame(run);timer=setTimeout(run,90);
     }
     const observer=new MutationObserver(changes=>{
         // During normal operation only watch mount points, never the chat subtree.
@@ -299,6 +306,7 @@ function supervise(){
         }
     }
     listen(open,'click',()=>core?.open());
+    listen(get('[data-bridge]'),'click',()=>core?.imports?.());
     listen(document,'click',e=>{
         if(e.target.closest?.('#ai-config-button > .drawer-toggle'))probe();
     });
@@ -321,7 +329,7 @@ function supervise(){
     listen(document,'visibilitychange',()=>{if(!document.hidden)schedule()});
     return {check,stop(){
         if(stopped)return;
-        indicate(false);stopped=true;observer.disconnect();controller.abort();clearTimeout(probeJob);clearTimeout(delay);cancelAnimationFrame(pending);
+        indicate(false);stopped=true;observer.disconnect();controller.abort();clearTimeout(probeJob);clearTimeout(delay);clearTimeout(timer);cancelAnimationFrame(pending);pending=0;
         doctor?.destroy();events.length=0;
         unmount();box.remove();
         if(globalThis[owner]===this)delete globalThis[owner];

@@ -32,7 +32,7 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
     probe.setAttribute('aria-hidden','true');
     const dark=matchMedia('(prefers-color-scheme: dark)'),still=matchMedia('(prefers-reduced-motion: reduce)');
     const silk=new Image(),canvas=node('canvas'),cache=new Map();
-    let warming=0,warmed=false,textureStyle;
+    let warming=0,warmed=false,textureStyle,overrideStyle,displayed;
     let layout={},applied='',weather='',previous='',baseKey='',base;
     let restingWidth=0,restingHeight=0,restingHeader='';
     const css=new Set();
@@ -81,9 +81,9 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
             native.getPropertyValue('--fontScale'),native.getPropertyValue('--sheldWidth')].join(';');
         if(baseKey===key&&base)return base;
         baseKey=key;
-        probe.style.width='var(--jt-sheet-width)';
-        probe.style.height='var(--jt-margin)';
-        probe.style.fontSize='calc(var(--jt-size) * var(--fontScale, 1))';
+        probe.style.width='var(--jt-sheet-width, 860px)';
+        probe.style.height='var(--jt-margin, 20px)';
+        probe.style.fontSize='calc(var(--jt-size, 18px) * var(--fontScale, 1))';
         // Outside body so the measurement is independent from the last 1.x/2.x width.
         root.append(probe);
         const metrics=getComputedStyle(probe);
@@ -109,11 +109,17 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
         }
         byId('bg1')?.after(wind);
     }
-    function paint(open=false){
+    function tools(sample){
+        const narrow=compact.matches,base={size:18,line:1.9},p=prefs.get();
+        layout={base,narrow,desktop:!narrow,side:false,foreign:true,speed:velocity(p,base),
+            night:sample.dark,lite:true,screenWidth:innerWidth,screenHeight:innerHeight};
+        return layout;
+    }
+    function paint(open=false,extra=null,foreign=false,custom=false){
         const p=prefs.get(),native=current(),b=measure();
         const scheme=activeLook(p,new Date(),dark.matches)||look(p.tint)?.id||prefs.scheme()||native.id;
         const paperId=p.paper==='match'?scheme:p.paper,art=p.art==='match'?scheme:p.art;
-        const palette=look(paperId),scene=look(art);
+        const palette=extra||look(paperId),scene=look(art);
         const {desktop,narrow,standard,side,panelWidth,dock,air,width,left,gutter,icons}=compact.geometry(p,b,open);
         const {lite,pin}=compact.options;
         // Snapshot visualViewport before writing any CSS variables. On Android
@@ -133,12 +139,13 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
         const visualHeight=Math.floor(keyboard?view.height:screenHeight);
         const visualTop=Math.floor(keyboard?view.offsetTop:0);
         const ratio=left/screenHeight;
-        layout={scheme,art,paper:paperId,speed:velocity(p,b),base:b,narrow,visibleWidth:width,font:fonts.name,
+        layout={scheme,art,paper:paperId,foreign,
+            borrowed:!!extra,pigment:custom?'正在使用导入的配色，选择内置纸色可恢复。':foreign?(extra?'正在使用外部主题配色。选择纸色可单独更换书页。':'正在使用内置纸色。点击「恢复主题外观」可跟随外部主题。'):'',speed:velocity(p,b),base:b,narrow,visibleWidth:width,font:fonts.name,
             desktop,standard,side,icons,lite,screenWidth,screenHeight,night:palette.dark};
         // Prepare the bundled palettes once. Changing a preset then only selects
         // tokens already present, without replacing a stylesheet mid-interaction.
         if(!color.isConnected){
-            color.textContent='body.jt2-active{}\n'+looks.map(theme=>{
+            color.textContent='body.jt2-active{}\nbody.jt2-active[data-jt32-palette][data-jt2-paper]{}\n'+looks.map(theme=>{
                 const vars=Object.entries(theme.vars).map(([k,v])=>k+':'+v).join(';');
                 const paper='body.jt2-active[data-jt2-paper="'+theme.id+'"]{'+vars+';--jt-paper:var(--jt2-paper);--jt2-light:'+(theme.dark?'#f1d8ad':'#fffcf1')+';color-scheme:'+(theme.dark?'dark':'light')+';}';
                 const sides='body.jt2-active[data-jt2-art="'+theme.id+'"],body.jt2-active[data-jt2-paper="'+theme.id+'"]:is([data-jt2-art="plain"],[data-jt2-art="original"]){--jt-west:url("'+url(theme.id+'L.webp')+'");--jt-east:url("'+url(theme.id+'R.webp')+'");--jt2-desk:'+theme.desk+';}';
@@ -146,9 +153,18 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
             }).join('\n');
             document.head.append(color);
             textureStyle=color.sheet?.cssRules[0]?.style;
+            overrideStyle=color.sheet?.cssRules[1]?.style;displayed=null;
             if(textureStyle&&css.delete('--jt2-paper'))body.style.removeProperty('--jt2-paper');
             applied='';
         }
+        if(displayed!==extra&&overrideStyle){
+            if(extra){
+                for(const [k,v] of Object.entries(extra.vars))overrideStyle.setProperty(k,v);
+                overrideStyle.colorScheme=extra.dark?'dark':'light';
+            }else overrideStyle.cssText='';
+            body.toggleAttribute('data-jt32-palette',!!extra);displayed=extra;
+        }
+        body.classList.toggle('jt32-blend',foreign);
         const token=p.grain+'-'+lite;
         if(token!==applied){applied=token;set('paper',paper(p.grain))}
         const font=p.font==='local'&&fonts.name?'"JiangtingStudyLocal", var(--jt2-song)':p.font==='kai'?'"STKaiti","KaiTi","Kaiti SC","BiauKai",var(--jt2-song)':p.font==='sans'?'var(--jt-sans)':'var(--jt2-song)';
@@ -198,11 +214,12 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts}){
         restingWidth=restingHeight=0;
         for(const cl of ['jt3-icons','jt3-pin','jt3-lite','jt3-sheet','jt3-tools-away','jt3-typing'])body.classList.remove(cl);
         delete body.dataset.jt3Layout;
-        landscape('');color.remove();textureStyle=null;applied=previous=baseKey='';
+        body.classList.remove('jt32-blend');body.removeAttribute('data-jt32-palette');
+        landscape('');color.remove();textureStyle=overrideStyle=displayed=null;applied=previous=baseKey='';
         for(const k of css)body.style.removeProperty(k);
         for(const a of ['art','paper','prose','title','player','hand','mode','shortcuts'])body.removeAttribute('data-jt2-'+a);
     }
-    return {paint,get:()=>layout,clear,warm,
+    return {paint,tools,get:()=>layout,clear,warm,
         destroy(){clearInterval(tick);clear();cache.clear()}
     };
 }

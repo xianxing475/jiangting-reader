@@ -14,7 +14,7 @@ export function createDialog({listen,journal,closePanel}){
     function open(name,label,render){
         close();journal.pause();closePanel();
         box.dataset.name=name;title.textContent=label;
-        document.body.append(box);
+        (document.getElementById('jt32-tools')||document.body).append(box);
         const focus=render(main,end,fn=>{dispose=fn});
         box.showModal();
         (focus||box.querySelector('header button'))?.focus({preventScroll:true});

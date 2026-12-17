@@ -66,7 +66,7 @@ function preview(item){
     return info;
 }
 
-export function createPlans({prefs,fonts,appearance,panel,update,notify,open,ask,file,flash}){
+export function createPlans({route,prefs,fonts,appearance,panel,update,notify,open,ask,file,flash}){
     const q=s=>panel.querySelector(s);
     const pinsKey=()=>prefs.scope+'.keep3.'+prefs.slot();
     const pins=()=>read(pinsKey())||{};
@@ -128,12 +128,13 @@ export function createPlans({prefs,fonts,appearance,panel,update,notify,open,ask
         delete patch.drafts;
         // A second tap on the preview must not consume the previous undo.
         const changed=Object.keys(patch).filter(k=>patch[k]!==before[k]);
-        if(!changed.length){
+        const undoInk=('paper' in patch||'tint' in patch)?route('original-ink',true):null;
+        if(!changed.length&&!undoInk){
             if(pending)controls(panel.dataset.page);
             notify('当前已是「'+name+'」');return;
         }
         const original=Object.fromEntries(changed.map(k=>[k,before[k]]));
-        undo={target:prefs.target(),original,name};
+        undo={target:prefs.target(),original,name,undoInk};
         prefs.patch(patch);
         if(preview){
             controls('plans',true);
@@ -227,11 +228,12 @@ export function createPlans({prefs,fonts,appearance,panel,update,notify,open,ask
             prefs.patch({line,gap});update();
         }else if(action==='period'){
             const auto=key==='system'?(p.auto==='clock'?'clock':'system'):'off';
+            route('original-ink',true);
             prefs.patch({auto,paper:'match',art:'match',...(auto==='off'?{tint:p[key]}:{})});update();
             if(auto==='clock')notify('沿用你设置的日夜时间。');
         }else if(k==='undo'){
             if(!undo||undo.target!==prefs.target()){undo=null;update();return}
-            const patch=undo.original;undo=null;prefs.patch(patch);
+            const patch=undo.original;undo.undoInk?.();undo=null;prefs.patch(patch);
             if(panel.dataset.sheet==='preview')panel.dispatchEvent(new Event('jt3expand'));
             update();notify('已恢复切换前的设置。');
         }else if(k==='newplan'){
