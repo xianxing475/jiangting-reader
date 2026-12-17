@@ -1,5 +1,6 @@
 import {velocity,catalog} from './presets.js';
 import {looks} from './palettes.js';
+import {namedLook} from './theme-names.js';
 import {look,clamp,byId,activeLook} from './state.js';
 import {node} from './ui.js';
 
@@ -13,11 +14,11 @@ export function current(){
     const edition=look(root.getPropertyValue('--jt-edition').trim());
     const color=root.getPropertyValue('--jt-page').trim().toLowerCase();
     return edition||looks.find(p=>p.vars['--jt-page'].toLowerCase()===color)||
-        looks.find(p=>p.name===byId('themes')?.value)||looks[0];
+        namedLook(byId('themes')?.value)||looks[0];
 }
 export function selectTheme(name){
     const selector=byId('themes');
-    if(!selector||![...selector.options].some(o=>o.value===name&&!o.disabled))return false;
+    if(!selector||selector.matches(':disabled')||![...selector.options].some(o=>o.value===name&&!o.matches(':disabled')))return false;
     if(selector.value!==name){
         selector.value=name;
         selector.dispatchEvent(new Event('change',{bubbles:true}));

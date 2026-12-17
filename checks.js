@@ -236,8 +236,8 @@ export function inspect({id,status,version,tt,sourceRoot,frames}){
     }
     add(bad?'error':!active||missing>0?'warn':'ok','书房连接',[
         connection.connection||'等待启动',missing>0?'缺 '+missing+' 套主题':missing===0?'主题已齐备':''
-    ].filter(Boolean).join(' · '),{detail:bad?'可从酒馆扩展设置点击「重新连接」，若仍失败请核对安装文件。':!active?'在酒馆用户设置选用江汀主题后再检查。':
-        missing>0?'从扩展设置点「补齐主题」，刷新后生效。':'书房和酒馆已连接，主题通过名称核对。'});
+    ].filter(Boolean).join(' · '),{detail:bad?'可从酒馆扩展设置点击「重新连接」，若仍失败请核对安装文件。':!active?'在酒馆用户设置选用书房内置主题后再检查。':
+        missing>0?'从扩展设置点「补齐主题」，刷新后生效。':'书房和酒馆已连接，主题列表已核对。'});
     check('重复加载',()=>{
         const copies=detectCopies(sourceRoot);
         const duplicate=['jt2-host','jt2-panel','jt2-dock','jt2-return'].some(key=>

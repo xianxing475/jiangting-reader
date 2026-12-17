@@ -1,6 +1,7 @@
 import {read,write,byId} from './state.js';
 import {icon,node} from './ui.js';
 import {looks} from './palettes.js';
+import {themeTitle,mirrorThemes} from './theme-names.js';
 import {colours,hostColours,palette} from './pigments.js';
 
 const choices=['off','tools','blend'];
@@ -40,7 +41,7 @@ export function createBridge(scope,listen,changed,switchHost){
         card.hidden=!sample;
         if(sample){
             const title=pending?'待应用':state.enabled&&kind!=='off'?'使用中':'已保存';
-            q('.jt32-card strong').textContent=title+' · '+(pending?.name||state.name||'本机配色');
+            q('.jt32-card strong').textContent=title+' · '+themeTitle(pending?.name||state.name||'本机配色');
             q('.jt32-card small').textContent=(sample.dark?'深色':'浅色')+'书页 · 正文对比度 '+sample.ratio+'∶1';
             for(const [k,v] of Object.entries(sample.vars))card.style.setProperty(k,v);
         }
@@ -52,38 +53,29 @@ export function createBridge(scope,listen,changed,switchHost){
     }
     function refresh(rebuild=false){
         if(!dialog.open&&!rebuild)return;
-        const source=byId('themes'),options=Array.from(source?.options||[]);
-        const name=select.value;
+        const source=byId('themes');
+        const options=mirrorThemes(source,select,rebuild?source?.value:select.value);
         const recent=expecting&&options.find(o=>!lastOptions.includes(o.value));
-        if(rebuild||options.length!==select.length||options.some((o,i)=>select.options[i].value!==o.value)){
-            select.replaceChildren(...options.map(o=>{
-                const copy=new Option(o.textContent,o.value);copy.disabled=o.disabled;return copy;
-            }));
-            select.value=rebuild?source?.value:name;
-        }
         if(recent){
             select.value=recent.value;expecting=false;
             msg('已加入酒馆主题列表。点击「切换主题」后生效。');
         }
-        q('[data-b=switch]').disabled=!source||!select.value||select.value===source.value;
+        q('[data-b=switch]').disabled=select.disabled||!select.value||select.value===source?.value||select.selectedOptions[0]?.disabled;
         q('[data-b=native]').disabled=!byId('ui_preset_import_file')&&!byId('ui_preset_import_button');
         mode.value=state.mode;q('[data-about]').textContent=labels[state.mode];
         preview();
     }
-    const observer=new MutationObserver(()=>refresh());
     function open(){
         if(dialog.open)return;
         pending=null;expecting=false;generation++;
         dialog.classList.toggle('jt32-dim',!!hostPalette?.dark);
         document.body.append(dialog);
-        const source=byId('themes');
-        if(source)observer.observe(source,{childList:true,subtree:true});
         refresh(true);
-        msg('江汀主题默认启用完整书房。也可以随时切回内置纸色。');
+        msg('使用内置主题时，书房的全部功能默认开启。');
         dialog.showModal();
     }
     function close(){
-        generation++;observer.disconnect();
+        generation++;
         if(dialog.open)dialog.close();
         dialog.remove();pending=null;expecting=false;
     }
@@ -131,7 +123,7 @@ export function createBridge(scope,listen,changed,switchHost){
             if(pending){state.data=pending.data;state.name=pending.name;ready=pending.sample;pending=null}
             if(!ready)return;
             state.enabled=true;state.paperHost='';
-            save(kind==='off'?'已保存。切换到江汀主题或开启阅读工具、书房排版后生效。':
+            save(kind==='off'?'已保存。切换到书房内置主题或开启阅读工具、书房排版后生效。':
                 kind==='tools'?'已应用到阅读工具，原主题正文保持不变。':'已应用到本机书房。切换内置纸色即可恢复。');preview();
         }
         if(key==='reset'){

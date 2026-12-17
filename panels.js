@@ -1,3 +1,4 @@
+import {hostValue,mirrorThemes} from './theme-names.js';
 import {deferFrame,cancelWork} from './work.js';
 import {look,byId,clamp,ctx,defaults,tools,readingPercent} from './state.js';
 import {icon,btn,node,make,buildPanel,showPage,renderControls,text} from './ui.js';
@@ -47,13 +48,8 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
     }
     function nativeChoices(){
         const select=q('#jt2-themes'),source=byId('themes');if(!select||!source)return;
-        if(select.length!==source.length||select.dataset.version!==source.value){
-            select.replaceChildren(...Array.from(source.options,o=>{
-                const opt=new Option(o.textContent,o.value,false,o.selected);opt.disabled=o.disabled;return opt;
-            }));
-            select.dataset.version=source.value;
-        }
-        select.value=prefs.linked()&&!appearance.get().foreign?look(appearance.get().scheme)?.name:source.value;
+        const layout=appearance.get();
+        mirrorThemes(source,select,prefs.linked()&&!layout.foreign?hostValue(source,look(layout.scheme)):source.value);
     }
     const plans=createPlans({route,prefs,fonts,appearance,panel,update,notify,open,ask,file,flash});
     function more(){
@@ -291,7 +287,7 @@ export function createPanels({compact,panelChange,prefs,fonts,listen,enabled,jou
                 if(prefs.linked())ask('恢复全局外观并清除这张卡的独立排版？',()=>{prefs.link(false);update()});
                 else{prefs.link(true,appearance.get().scheme);update();notify('此后外观调整只应用于当前角色或群聊。')}
                 break;
-            case 'clear-drafts':ask('清除这个浏览器中本账号的所有星邪草稿？当前输入框的文字会保留。',()=>route(k));break;
+            case 'clear-drafts':ask('清除星邪书房在本机保存的所有草稿？当前输入框的文字会保留。',()=>route(k));break;
             case 'smaller':case 'bigger':prefs.patch({size:(p.size??appearance.get().base.size)+(k==='smaller'?-.5:.5)});update();break;
             case 'reset':prefs.resetType();update();notify('已恢复当前设备的默认排版。');break;
             case 'reset-tools':prefs.patch({order:[...defaults],dockNative:false});route('native-default',false);update();break;

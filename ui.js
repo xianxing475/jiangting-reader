@@ -97,7 +97,7 @@ const recent='<section id="jt2-last" hidden>'+sub('最近的长回复','<small><
 const rp=choose('shortcuts','书写工具',[['typing','输入时显示'],['always','常驻'],['off','隐藏']])+
     toggle('hints','输入时提示上句对白')+toggle('drafts','本机草稿','按聊天保存，关闭后停止读写')+
     btn('custom-write','设置书写工具',icon('write',17)+'符号、常用语与快捷回复'+icon('right',17),'jt2-navigate')+
-    setBtn('clear-drafts','清除这个账号的本机草稿','trash');
+    setBtn('clear-drafts','清除本机书房草稿','trash');
 const reading=mobile=>sub('消息样式')+modeSwitch+
     '<div id="jt3-mode-note" class="jt2-help"></div>'+
     sub('正文字体',setBtn('import-font','导入字体','load'))+fontList+
@@ -133,7 +133,7 @@ const options=(mobile,touch)=>group('阅读习惯',
         '<p class="jt2-help">轻量渲染会省去纸纹和动态装饰。过窄的窗口会自动使用紧凑布局。</p>')+
     btn('diagnose','诊断中心与运行日志',icon('activity',18)+'诊断中心<span class="jt3-log-link">'+(document.body.classList.contains('jt3-notice')?'建议检查':'自检与日志')+'</span>'+icon('right',17),'jt2-navigate')+
     btn('profiles','保存与分享方案',icon('stack',17)+'我的方案'+icon('right',17),'jt2-navigate')+
-    '<div class="jt2-note">星邪书房　3.2.0<small>阅读偏好与草稿仅保存在本机。</small></div>';
+    '<div class="jt2-note">星邪书房　3.2.1 测试版<small>阅读偏好与草稿仅保存在本机。</small></div>';
 const companion='<div class="jt32-welcome">仅阅读工具<small>保留原主题的布局和正文样式。拖动书形按钮可调整位置。</small></div>'+
     btn('shelf','我的书架',icon('shelf',18)+'我的书架'+icon('right',16),'jt2-navigate')+
     btn('bridge','导入与搭配',icon('load',18)+'导入与搭配'+icon('right',16),'jt2-navigate')+
@@ -220,10 +220,12 @@ export function renderControls(panel,p,{art,paper,scheme,base,font,narrow,visibl
         if(pigment)info.textContent=pigment;
         const sample=q('#jt2-scene');
         const image=look(narrow?paper:art);
+        const paperTitle=borrowed?'借用配色':look(paper)?.title||'原色';
+        const showScene=!narrow&&image&&image.title!==paperTitle;
         sample.style.backgroundImage=image?'url("'+new URL('art/'+image.id+'L.webp',import.meta.url).href+'")':'none';
-        sample.style.backgroundColor=look(paper)?.vars['--jt-page']||'var(--jt-page)';
-        text('strong',image?.verse|| (art==='plain'?'素纸':'酒馆背景'),sample);
-        text('small',(look(paper)?.title||'原色')+(narrow?'':' · '+(image?.title||'无边景')),sample);
+        sample.style.backgroundColor='var(--jt-page)';
+        text('strong',image?.verse||(art==='plain'?'素纸':'酒馆背景'),sample);
+        text('small',showScene?paperTitle+' · '+image.title:paperTitle,sample);
         for(const input of all('[data-time]'))if(document.activeElement!==input)input.value=p[input.dataset.time];
     }
     for(const el of all('[data-device]'))el.setAttribute('aria-checked',String(opts[el.dataset.device]));

@@ -3,7 +3,8 @@ import {deferFrame,cancelWork} from './work.js';
  * No model calls, chat rewrites, telemetry, or remote assets. */
 import {getCurrentUserHandle} from '/scripts/user.js';
 import {rates} from './presets.js';
-import {looks} from './palettes.js';
+import {watchThemes,markActive,namedLook,fillThemes} from './theme-names.js';
+export {missingThemes,reviewNames} from './theme-names.js';
 import {byId,bindHost,ctx,read,write,hash,keyRoot,look,fontStore,preferenceStore,generating} from './state.js';
 import {createAppearance,isTheme,selectTheme} from './appearance.js';
 import {createPanels} from './panels.js';
@@ -22,34 +23,13 @@ import {createBridge} from './bridge.js';
 import {createCompanion} from './companion.js';
 
 let setup=null;
-const saved=new WeakMap();
-export function missingThemes(){
-    const selector=byId('themes');
-    if(!selector?.options.length)return;
-    const names=new Set(Array.from(selector.options,o=>o.value));
-    return looks.filter(p=>!names.has(p.name)&&!saved.get(selector)?.has(p.name)).length;
-}
 const stampKey=()=>keyRoot+'.'+hash(getCurrentUserHandle())+'.installed';
 async function provision(){
-    const selector=byId('themes');if(!selector?.options.length)return;
-    if(!saved.has(selector))saved.set(selector,new Set());
-    const pending=saved.get(selector);
-    const has=name=>pending.has(name)||Array.from(selector.options).some(o=>o.value===name);
-    let added=0;
     try{
-        for(const p of looks){
-            if(has(p.name))continue;
-            const response=await fetch(new URL('themes/'+p.id+'.json',import.meta.url));
-            if(!response.ok)throw Error('theme '+response.status);
-            const theme=await response.json();
-            if(theme.name!==p.name||!theme.custom_css||/@import/i.test(theme.custom_css))throw Error('invalid theme');
-            if(has(p.name))continue;
-            const save=await fetch('/api/themes/save',{method:'POST',headers:ctx().getRequestHeaders(),body:JSON.stringify(theme)});
-            if(!save.ok)throw Error('save '+save.status);
-            pending.add(p.name);added++;
-        }
+        const added=await fillThemes();
+        if(added==null)return;
         write(stampKey(),true);
-        if(added)globalThis.toastr?.success('刷新后到「用户设置 → UI 主题」选择一款江汀主题。','已补齐星邪书房主题',{timeOut:10000});
+        if(added)globalThis.toastr?.success('刷新后到「用户设置 → UI 主题」选择一款书房内置主题。','已补齐星邪书房主题',{timeOut:10000});
         return added;
     }catch(err){
         console.warn('[星邪书房] 主题安装未完成',err);
@@ -64,6 +44,7 @@ export function ensureThemes(audit){
     if(!read(stampKey()))void install().then(n=>{
         if(n==null)audit?.log('未能补齐主题','warn');
         else if(n>0)audit?.log('已补齐 '+n+' 套主题');
+        audit?.report?.();
     });
 }
 export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagnose(){globalThis.toastr?.warning('请刷新页面，让书房各组件更新到同一版本。')}}){
@@ -94,11 +75,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
     const account=getCurrentUserHandle();
     const compact=createPlatform(keyRoot+'.'+hash(account),notify,()=>{if(active||isTheme())sync()},listen);
     const prefs=preferenceStore(account,compact,notify);
-    const bridge=createBridge(prefs.scope,listen,sync,value=>{
-        if(!Array.from(byId('themes')?.options||[]).some(o=>o.value===value&&!o.disabled))return false;
-        if(full()){theme(value,true);return true}
-        return selectTheme(value);
-    });
+    const bridge=createBridge(prefs.scope,listen,sync,value=>full()?theme(value,true):selectTheme(value));
     const companion=createCompanion(prefs.scope,listen,route);
     function imports(){
         if(enabled()&&notebook.state().auto)notebook.pause(true);
@@ -192,19 +169,20 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             update();
             return;
         }
-        const choice=looks.find(v=>v.name===value);
         const before=notebook.anchor(true);
-        if(choice){
-            bridge.reset();
-            prefs.patch({tint:'native',paper:'match',art:'match',auto:'off'});
-            if(prefs.linked())prefs.switchScheme(choice.id);
-        }
         switching=true;
         try{
-            if(!selectTheme(value))notify('暂时无法切换，请检查酒馆主题。');
+            if(!selectTheme(value)){notify('暂时无法切换，请检查酒馆主题。');return false}
+            const choice=namedLook(value);
+            if(choice&&isTheme()){
+                bridge.reset();
+                prefs.patch({tint:'native',paper:'match',art:'match',auto:'off'});
+                if(prefs.linked())prefs.switchScheme(choice.id);
+            }
         }finally{switching=false}
         sync();
         if(enabled()&&before&&!generating())notebook.settle(before);
+        return true;
     }
     function route(id,arg={}){
         if(!enabled())return;
@@ -378,7 +356,9 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
     }
     function sync(){
         if(disposed)return;
-        const nextKind=bridge.resolve(isTheme());
+        const native=isTheme();
+        markActive(byId('themes'),native);
+        const nextKind=bridge.resolve(native);
         if(kind!==nextKind&&(kind==='tools'||nextKind==='tools'||nextKind==='off'))leave();
         kind=nextKind;
         bridge.refresh();
@@ -422,11 +402,12 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
     }
     // Host loaders may announce the same native theme again on startup.
     // Only an actual theme change can replace this device's reading recipe.
+    const restoreNames=watchThemes(byId('themes'),()=>{schedule();audit.themesChanged?.()});
     let hostTheme=byId('themes')?.value;
     listen(byId('themes'),'change',()=>{
         const value=byId('themes')?.value;
         if(!switching&&value!==hostTheme){
-            if(looks.some(t=>t.name===value)){
+            if(namedLook(value)&&isTheme()){
                 bridge.reset();
                 if(enabled())prefs.patch({tint:'native',paper:'match',art:'match',auto:'off'});
             }
@@ -436,7 +417,6 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
     });
     const observer=new MutationObserver(schedule);
     if(byId('custom-style'))observer.observe(byId('custom-style'),{childList:true,subtree:true,characterData:true});
-    if(byId('themes'))observer.observe(byId('themes'),{childList:true,subtree:true});
     const layoutMode=()=>[body.classList.contains('movingUI'),body.classList.contains('waifuMode')].join('/');
     previousLayout=layoutMode();
     const bodyWatch=new MutationObserver(()=>{
@@ -494,7 +474,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
         if(disposed)return;
         try{leave()}finally{
             disposed=true;bridge.close();controller.abort();prose.clear();
-            observer.disconnect();bodyWatch.disconnect();cancelWork(scheduled);cancelWork(resizeJob);
+            observer.disconnect();bodyWatch.disconnect();restoreNames();cancelWork(scheduled);cancelWork(resizeJob);
             for(const remove of off)remove();
             notebook.destroy();panels.destroy();appearance.destroy();fonts.dispose();compact.destroy();
         }

@@ -1,6 +1,6 @@
-/* 星邪书房 3.2.0 · One native extension for SillyTavern and TauriTavern.
+/* 星邪书房 3.2.1 · One native extension for SillyTavern and TauriTavern.
  * Keep the recovery entry independent from the reader module graph. */
-const version='3.2.0';
+const version='3.2.1';
 const owner=Symbol.for('jiangting.study.v2.host');
 // Some host drawers load a hidden copy of the document. Never mount on its
 // duplicate chat, editor, settings or toolbar. Cache the exceptional path only.
@@ -156,7 +156,7 @@ function supervise(){
             fallback.hidden=false;
         }finally{opening=false}
     }
-    const audit={log,diagnose,probe};
+    const audit={log,diagnose,probe,report,themesChanged};
     const box=document.createElement('details');box.id='jt2-host';
     box.innerHTML='<summary><strong>星邪书房</strong><span></span></summary>'+
         '<div><small></small><p role="status"></p><div class="jt2-host-actions">'+
@@ -175,13 +175,23 @@ function supervise(){
             log('酒馆 · '+name,failed||core?.layoutFailed()||['载入失败','连接中断'].includes(name)?'error':'info');
         }
         const hint=core?.layoutFailed()?'请点重新连接，或确认设备界面文件是否完整。':ready?'可从这里打开书房。折叠按钮仅在有插件栏时显示。':
-            core?'选用江汀主题，或点「导入与搭配」启用外部主题的阅读工具。':'等待酒馆载入。若长时间没有变化，请检查扩展是否启用。';
+            core?'选用书房内置主题，或点「导入与搭配」启用外部主题的阅读工具。':'等待酒馆载入。若长时间没有变化，请检查扩展是否启用。';
         const set=(q,v)=>{if(get(q).textContent!==v)get(q).textContent=v};
-        set('summary span',name);set('small',host+'  ·  v'+version);
+        set('summary span',name);set('small',host+'  ·  v'+version+' 测试版');
         set('p',note||hint);open.disabled=!ready;get('[data-bridge]').disabled=!core?.imports;
         const missing=api?.missingThemes();
         add.hidden=missing===0||missing==null;box.dataset.connected=ready?'yes':'no';
     }
+    let reviewing=false;
+    async function themesChanged(){
+        report();
+        if(!box.open||!api?.reviewNames||reviewing||add.disabled)return;
+        reviewing=true;
+        try{await api.reviewNames()}
+        catch{log('暂时无法核对同名主题，请稍后重试','warn')}
+        finally{reviewing=false;report()}
+    }
+    listen(box,'toggle',themesChanged);
     function mountEntry(){
         const parent=id('extensions_settings2')||id('extensions_settings');
         if(parent&&box.parentElement!==parent){
@@ -319,7 +329,7 @@ function supervise(){
         add.disabled=true;note='正在补齐缺少的主题…';report();
         try{
             const n=await install();
-            note=n>0?'已补齐主题，请刷新酒馆后选择。':n===0?'主题已齐备。':'未完成，请刷新酒馆后重试。';
+            note=n>0?'已补齐主题，请刷新酒馆后选择。':n===0?'主题已齐备。列表未更新时请刷新酒馆。':'未完成，请刷新酒馆后重试。';
             log(n==null?'补齐主题失败':'检查主题完成 · 新增 '+n+' 套',n==null?'warn':'info');
         }catch{note='主题载入失败，请刷新酒馆后重试。'}
         finally{add.disabled=false;report()}

@@ -2,7 +2,7 @@
 export const looks = [
   {
     "id": "day",
-    "name": "江汀 · 晴川",
+    "name": "晴川",
     "title": "晴川",
     "verse": "江上初晴",
     "dark": false,
@@ -38,7 +38,7 @@ export const looks = [
   },
   {
     "id": "night",
-    "name": "江汀 · 夜渡",
+    "name": "夜渡",
     "title": "夜渡",
     "verse": "月照孤舟",
     "dark": true,
@@ -74,7 +74,7 @@ export const looks = [
   },
   {
     "id": "bamboo",
-    "name": "江汀 · 竹隐",
+    "name": "竹隐",
     "title": "竹隐",
     "verse": "松风过竹",
     "dark": false,
@@ -110,7 +110,7 @@ export const looks = [
   },
   {
     "id": "snow",
-    "name": "江汀 · 听雪",
+    "name": "听雪",
     "title": "听雪",
     "verse": "雪落梅梢",
     "dark": false,
@@ -146,7 +146,7 @@ export const looks = [
   },
   {
     "id": "maple",
-    "name": "江汀 · 秋笺",
+    "name": "秋笺",
     "title": "秋笺",
     "verse": "枫林晚照",
     "dark": false,
@@ -182,7 +182,7 @@ export const looks = [
   },
   {
     "id": "lotus",
-    "name": "江汀 · 荷风",
+    "name": "荷风",
     "title": "荷风",
     "verse": "一池新绿",
     "dark": false,
@@ -218,7 +218,7 @@ export const looks = [
   },
   {
     "id": "ink",
-    "name": "江汀 · 墨池",
+    "name": "墨池",
     "title": "墨池",
     "verse": "烟岚入墨",
     "dark": true,
@@ -254,7 +254,7 @@ export const looks = [
   },
   {
     "id": "lamp",
-    "name": "江汀 · 灯下",
+    "name": "灯下",
     "title": "灯下",
     "verse": "长街灯暖",
     "dark": true,
