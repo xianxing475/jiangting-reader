@@ -5,12 +5,81 @@ import {icon,btn,node,make,buildPanel,showPage,renderControls,text} from './ui.j
 import {createLibrary} from './library.js';
 import {createPlans} from './plans.js';
 import {elapsed} from './journal.js';
+import {extraLooks,illustration} from './collection.js';
 
 const isList=name=>name==='toc'||name==='marks';
 const format=n=>Number(n).toLocaleString('zh-CN');
 const asPercent=r=>readingPercent(r)+'%';
+// Invoked once per panel page change. Cover URLs resolve to the small,
+// packaged thumbnails. Only the library's existing install action fetches art.
+function createDiscovery(panel,styles,thumbnail,arrow){
+    const content=panel.querySelector('.jt2-content');
+    let backTo='art',position=0;
+    const link=()=>{
+        const b=document.createElement('button');
+        b.type='button';
+        b.dataset.jt='styles';
+        b.className='jt-atlas-discover';
+        b.setAttribute('aria-label','更多风格，'+styles.length+' 套特色风格，可预览，按需下载');
+        const deck=document.createElement('span');
+        deck.className='jt-atlas-covers';deck.setAttribute('aria-hidden','true');
+        for(const id of ['bloom','neon','moon']){
+            const item=styles.find(t=>t.id===id);
+            if(!item)continue;
+            const img=document.createElement('img');
+            img.src=thumbnail(item);img.alt='';img.draggable=false;
+            img.decoding='async';deck.append(img);
+        }
+        const label=document.createElement('span');
+        label.className='jt-atlas-label';
+        const name=document.createElement('strong'),note=document.createElement('small');
+        name.textContent='更多风格';
+        note.textContent=styles.length+' 套特色风格 · 先预览，按需下载';
+        label.append(name,note);b.append(deck,label);
+        b.insertAdjacentHTML('beforeend',arrow);
+        return b;
+    };
+    return {
+        leaving(name,previous){
+            if(name==='styles'&&previous!=='styles'){
+                backTo=previous==='plans'?'plans':'art';
+                position=content.scrollTop;
+            }
+        },
+        opened(name,previous){
+            if(name==='plans'){
+                const cards=panel.querySelector('#jt2-plans');
+                if(cards&&!panel.querySelector('.jt-atlas-discover')){
+                    const banner=link();
+                    cards.after(banner);
+                    // In landscape, half-height and very short windows let
+                    // readers discover the entrance before the first scroll.
+                    if(panel.dataset.sheet!=='preview'&&content.clientHeight&&
+                        banner.getBoundingClientRect().bottom>content.getBoundingClientRect().bottom+content.scrollTop+1){
+                        cards.before(banner);
+                    }
+                }
+            }
+            if(name==='styles'&&backTo==='plans'){
+                const b=panel.querySelector('#jt2-title button');
+                if(b){b.dataset.jt='plans';b.setAttribute('aria-label','返回搭配');b.title='返回搭配'}
+            }
+            if(previous==='styles'&&name===backTo){
+                content.scrollTop=position;
+                const link=panel.querySelector('.jt2-content [data-jt=styles]');
+                link?.focus({preventScroll:true});
+                if(link){
+                    const e=link.getBoundingClientRect(),box=content.getBoundingClientRect();
+                    if(e.bottom>box.bottom+1||e.top<box.top-1)link.scrollIntoView({block:'nearest',behavior:'instant'});
+                }
+            }
+        }
+    };
+}
+
 export function createPanels({compact,panelChange,prefs,fonts,downloads,listen,enabled,journal,appearance,update,route,theme,notify}){
     const panel=buildPanel();
+    const discovery=createDiscovery(panel,extraLooks,item=>illustration(item),icon('right',17));
     const font=make('input','jt2-font-upload',''),file=make('input','jt2-profile-upload','');
     for(const input of [font,file]){input.type='file';input.hidden=true}
     let fontTarget='font';
@@ -70,6 +139,13 @@ export function createPanels({compact,panelChange,prefs,fonts,downloads,listen,e
             main.title=lost?'原楼层已变动，请编辑重新定位。':r.quote||r.title;
             const idx=node('small','',lost?'失效':'#'+r.at);
             main.append(idx,node('span','',r.quote?(r.note?'批注 · ':'摘录 · ')+r.title:r.title));
+            if(page()==='marks'&&document.body.dataset.jt33Inlay){
+                const extra=String(r.note||r.quote||'').trim();
+                if(extra&&extra!==r.title){
+                    const summary=node('em','jt-folio-summary',Array.from(extra).slice(0,96).join(''));
+                    main.append(summary);
+                }
+            }
             row.append(main);
             row.insertAdjacentHTML('beforeend',btn('edit-'+i,r.uid?'修改':'自定章名',icon('edit',16),'jt2-icon')+
                 (r.uid?btn('remove-'+i,'删除',icon('trash',16),'jt2-icon'):''));
@@ -201,6 +277,7 @@ export function createPanels({compact,panelChange,prefs,fonts,downloads,listen,e
         if(!enabled())return;
         if(editValue)applyRange();
         const previous=page();
+        discovery.leaving(name,previous);
         if(previous&&scrolled)content.scrollTop=0;
         scrolled=false;
         plans.clear();library.clear();
@@ -210,6 +287,7 @@ export function createPanels({compact,panelChange,prefs,fonts,downloads,listen,e
         plans.page(name,previous);
         if(isList(name))renderIndex();
         panelChange();
+        discovery.opened(name,previous);
         if(name==='toc'){
             const row=q('.is-current');
             if(row&&row.offsetTop>content.clientHeight){

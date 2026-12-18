@@ -2,7 +2,7 @@ import {read,write,look} from './state.js';
 import {node,icon} from './ui.js';
 import {extraLooks,faces,illustration} from './collection.js';
 import {resources} from './resources.js';
-import {downloadLink} from './downloads.js';
+import {downloadLink,fileStyle} from './downloads.js';
 import {crest,editions} from './editions.js';
 
 const passage='海上生明月，风从林间来。';
@@ -26,7 +26,7 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
     // An image-only accept list can force the gallery on Android.
     // Allow the system document picker for original files saved in Downloads.
     const upload=node('input');upload.hidden=true;upload.type='file';
-    upload.accept=/Android/i.test(navigator.userAgent)?'.webp,image/webp,application/octet-stream':'.webp,image/webp';
+    upload.accept='.zip,application/zip,application/x-zip-compressed,.webp,image/webp'+(/Android/i.test(navigator.userAgent)?',application/octet-stream':'');
     let section='',filter='all',box=null,signature='',job=null,preview=null,sequence=0,origin='';
     let viewing=null;
     const localFaces=()=>fonts.list().map(item=>({...item,local:true,kind:sizeOf(item.size),family:'"JiangtingStudyLocal",var(--jt-serif)'}));
@@ -63,7 +63,7 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
         for(const [id,title] of choices[section]){
             const b=toggle(action('lib-filter',title),id===filter);b.dataset.item=id;tabs.append(b);
         }
-        row.append(tabs,section==='styles'?action('lib-offline','从本机安装原画','jt2-link','离线安装','load'):
+        row.append(tabs,section==='styles'?action('lib-offline','安装单套风格包或旧版原画','jt2-link','离线安装','load'):
             action('import-font','导入本地字体','jt2-link','导入字体','load'));
         return row;
     }
@@ -89,6 +89,10 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
         if(!installed&&!pending)line.append(node('small','',sizeOf(resources[id][0])));
         else if(current)line.insertAdjacentHTML('beforeend',icon('check',15));
         cover.append(img,title);b.append(line);card.append(cover,b,star(id,item.title));
+        if(!pending&&downloads.canUpdate(id)){
+            const up=action('lib-update','更新'+item.title+'的美化','jt33-refresh','更新美化');
+            up.dataset.item=id;card.append(up);
+        }
         if(installed&&filter==='saved'){
             const del=action('lib-delete','移除本机的'+item.title,'jt33-delete','移除','trash');
             del.dataset.item=id;card.append(del);
@@ -160,11 +164,12 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
             const b=toggle(action('lib-device','预览'+label+'界面','',label),device===value);
             b.dataset.item=value;modes.append(b);
         }
-        const caption=current?'使用中':saved?'使用':'下载并使用';
-        const choose=action('lib-style',caption+' · '+item.title,'jt2-filled',caption);choose.dataset.item=id;
-        if(current)choose.disabled=true;
+        const upgrade=downloads.canUpdate(id);
+        const caption=upgrade?'更新美化':current?'使用中':saved?'使用':'下载并使用';
+        const choose=action(upgrade?'lib-update':'lib-style',caption+' · '+item.title,'jt2-filled',caption);choose.dataset.item=id;
+        if(current&&!upgrade)choose.disabled=true;
         tools.append(modes);
-        if(!saved)tools.append(node('small','',sizeOf(resources[id][0])));
+        if(!saved||upgrade)tools.append(node('small','',sizeOf(resources[id][0])));
         tools.append(choose);
         const img=node('img','jt33-shot');img.draggable=false;
         img.alt=item.title+' · '+(device==='phone'?'手机':'电脑')+'阅读面板实景';
@@ -188,7 +193,7 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
         const hint=node('small','jt2-help jt33-library-note');
         box.replaceChildren(tools(),hint,list);
         if(styles){
-            hint.textContent=filter==='saved'?'仅保存在这台设备。移除后可随时重新下载。':'点封面预览界面。仅下载所选原画，保存在当前浏览器。';
+            hint.textContent=filter==='saved'?'仅保存在这台设备。移除后可随时重新下载。':'点封面预览。只下载选中的一套，保存在当前浏览器。';
             for(const item of extraLooks){
                 if(filter==='stars'&&!stars.has(item.id)||filter==='saved'&&!downloads.available(item.id))continue;
                 list.append(poster(item,selected));
@@ -221,7 +226,7 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
     function apply(id){
         theme(id);notify('已使用「'+look(id).title+'」');render();
     }
-    async function install(item,file){
+    async function install(item,file,upgrade=false){
         if(!item||section!=='styles'||!box)return;
         cancel();
         const id=item.id,mine=job={id,target:prefs.target(),progress:file?'校验中':'下载中'};
@@ -234,15 +239,18 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
                 if(label)label.textContent=value;
             });
             if(!done||job!==mine||page()!=='styles'||mine.target!==prefs.target())return;
-            job=null;apply(id);
+            job=null;
+            if(upgrade){
+                update();notify('「'+item.title+'」美化已更新。');render();
+            }else apply(id);
         }catch(e){
             if(job!==mine||section!=='styles')return;
             job=null;render();
             const hint=box.querySelector('.jt33-library-note');hint.setAttribute('role','status');
-            hint.textContent=e.message||'无法保存原画。';
+            hint.textContent=e.message||'无法保存风格。';
             hint.scrollIntoView({block:'nearest',behavior:'instant'});
-            if(!file){
-                const a=node('a','','下载 '+item.id+'.webp');a.href=downloadLink(id);
+            if(!file&&downloadLink(id)){
+                const a=node('a','','另存 '+item.title+' 风格包');a.href=downloadLink(id);
                 a.target='_blank';a.rel='noopener noreferrer';hint.append(' ',a);
             }
         }finally{if(job===mine){job=null;render()}}
@@ -250,8 +258,8 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
     listen(upload,'change',()=>{
         const f=upload.files[0];upload.value='';
         if(!f||page()!=='styles')return;
-        const item=extraLooks.find(l=>resources[l.id][0]===f.size);
-        if(!item){notify('请先解压可选风格包，选择其中一张原版 WebP。');return}
+        const item=fileStyle(f.size);
+        if(!item){notify('请选择单套风格 ZIP，无需解压。也兼容原版 WebP。');return}
         void install(item,f);
     });
     async function showFace(b,id){
@@ -269,7 +277,7 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
         }catch{if(token===sequence)notify('字体预览失败，原字体未变。')}
     }
     function remove(item){
-        ask('移除「'+item.title+'」的本机原画？正在使用时将恢复默认风格。',()=>void whileRemoving('styles',async()=>{
+        ask('从本机移除「'+item.title+'」？正在使用时将恢复默认风格。',()=>void whileRemoving('styles',async()=>{
             cancel();const target=prefs.target();
             try{
                 await downloads.remove(item.id);
@@ -282,13 +290,13 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
                     if(p.tint===item.id||p.paper===item.id)themeReset();
                     prefs.patch(patch);update();
                 }
-                notify('已移除本机原画。');render();
-            }catch{notify('移除失败，原画仍在本机。')}
+                notify('已从本机移除风格。');render();
+            }catch{notify('移除失败，风格仍在本机。')}
         }));
     }
     function perform(b){
         const k=b.dataset.jt,id=b.dataset.item;
-        if(viewing&&k==='art')return leaveView();
+        if(viewing&&b===viewing.back)return leaveView();
         if(!section||!k.startsWith('lib-'))return false;
         if(box?.hasAttribute('aria-busy'))return true;
         if(k==='lib-view'){
@@ -312,13 +320,15 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
             render();
         }
         if(k==='lib-cancel'){cancel();render()}
-        if(k==='lib-style'&&byStyle(id)){
+        if((k==='lib-style'||k==='lib-update')&&byStyle(id)){
             if(viewing){
                 leaveView();
                 box.querySelector('[data-jt=lib-style][data-item="'+id+'"]')?.scrollIntoView({block:'nearest',behavior:'instant'});
             }
             cancel();
-            if(downloads.available(id))apply(id);else void install(byStyle(id));
+            if(k==='lib-update'&&downloads.canUpdate(id))void install(byStyle(id),null,true);
+            else if(downloads.available(id))apply(id);
+            else void install(byStyle(id));
         }
         if(k==='lib-delete'&&byStyle(id))remove(byStyle(id));
         if(k==='lib-face'){

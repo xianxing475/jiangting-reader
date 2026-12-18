@@ -217,6 +217,12 @@ export function renderControls(panel,p,{art,paper,scheme,base,font,narrow,visibl
     const hasWidth=!narrow&&!document.body.classList.contains('movingUI');
     if(page==='reading'){
         const fontChoice=(p.font==='local'&&!font)?'song':p.font;
+        const modeNote=q('#jt3-mode-note');
+        if(modeNote){
+            const entry=looks.find(t=>t.id===paper&&t.extra);
+            if(entry)modeNote.dataset.folio=entry.title+' · '+entry.verse;
+            else delete modeNote.dataset.folio;
+        }
         const extra=q('#jt33-current-face');
         extra.hidden=!faceById(fontChoice).kind;
         if(!extra.hidden)extra.textContent='当前 · '+faceById(fontChoice).name;

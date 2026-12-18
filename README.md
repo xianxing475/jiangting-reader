@@ -1,6 +1,12 @@
 # 星邪书房1.0 正式版
 
-面板显示「星邪书房1.0」，扩展管理器显示 **3.3**，方便从 3.2.1 测试版直接升级。
+打开「搭配 → [更多风格](#更多风格)」，可以先看 12 套风格的手机和电脑实景。喜欢哪套就下载哪套。以前装过单张原画，点「更新美化」即可补齐配套界面。
+
+| 花信 · 手账 | 霓城 · 列车 | 绯月 · 古堡 | 案卷 · 侦探 |
+| --- | --- | --- | --- |
+| [![花信手机阅读设置](art/bloom-phone.webp)](art/bloom-desktop.webp) | [![霓城手机阅读设置](art/neon-phone.webp)](art/neon-desktop.webp) | [![绯月手机阅读设置](art/moon-phone.webp)](art/moon-desktop.webp) | [![案卷手机阅读设置](art/file-phone.webp)](art/file-desktop.webp) |
+
+点上图查看电脑界面。原来的八种主题、六套搭配仍在原位。
 
 打开聊天，在手机点 Aa 或「阅读」，在电脑点侧栏「阅读」。常用操作仍放在「搭配、阅读、外观、偏好」四页。第一次使用第三方美化时，从「扩展设置 → 星邪书房 → 导入与搭配」开始。
 
@@ -14,11 +20,11 @@
 https://github.com/xianxing475/jiangting-reader.git
 ```
 
-- **从原链接升级**　在扩展管理中更新「星邪书房」，刷新页面即可。沿用原目录和本机阅读数据，无需重新安装。
+- **从原链接升级**　在扩展管理中更新「星邪书房」，刷新页面即可。内部版本仍为 **3.3**。看到「搭配」页的三张小封面，就已加载新版。沿用原目录和本机阅读数据，无需重新安装。
 - **手动升级**　先备份旧扩展目录，沿用原目录名。手动安装通常用 `jiangting-study`，从原仓库安装通常用 `jiangting-reader`。选择对应的压缩包，替换目录中的扩展文件，保留版本管理文件。检查目录下能直接看到 `manifest.json`，并且只启用一份书房。
 - **手动安装**　将 `jiangting-study` 文件夹放入当前账号的扩展目录。默认用户常用 `data/default-user/extensions/`。启动或刷新酒馆并启用书房。首次载入会补齐缺少的八套主题。再刷新一次，到「用户设置 → UI 主题」选一种书房主题。也可以直接给已有美化加阅读工具。
 - **手机**　用浏览器连接电脑酒馆时，在那台电脑安装即可。手机自己运行酒馆时，更新手机上的扩展目录。两端的阅读偏好、下载原画和本地字体分别保存。
-- **TauriTavern**　在「扩展 → 管理扩展」核实来源与版本。客户端的仓库地址输入框只接受仓库地址。当前公开的原画分支仅供下载风格，不能用来安装书房。
+- **TauriTavern**　在「扩展 → 管理扩展」核实来源与版本。客户端的仓库地址输入框只接受仓库地址。安装书房请使用上方仓库地址。风格分支只提供可选资源。
 - **核对版本**　「扩展设置 → 星邪书房」显示「星邪书房1.0」。扩展管理器的升级版本是 3.3。仍显示旧版时请先保留输入内容，再重开页面。电脑也可按 Ctrl + F5。请保留站点数据，清除它可能同时丢失本地阅读记录。
 
 ### 找到入口
@@ -68,25 +74,28 @@ https://github.com/xianxing475/jiangting-reader.git
 
 ## 更多风格
 
-到「外观 → 更多风格」，**点封面看实景**，用左右箭头翻看，点「手机」或「电脑」查看对应的阅读面板。左上角返回时会保留列表位置。预览和星标都不会下载原画。喜欢哪一套，在封面下方或预览页点「下载并使用」。
+打开书房，在「搭配」页点带三张小封面的「更多风格」，也可从「外观」进入。点封面看手机和电脑的实机画面，点左右箭头换一套。点左上角先回列表，再回原来的页面。翻看、星标和切换预览设备都不会下载风格包。
 
-每套都有自己的阅读面板、目录、书签图标和进度条。例如「旧梦」用了收音机刻度和琴键，「夏日」用了活页本和课表标签。常用按钮的位置相同，预览图里的字号、页边距等数值仅作示例。
+- **首次使用**　在喜欢的风格下点「下载并使用」。每次只获取这一套的背景与界面插画。按「取消」可中止。书房优先从 GitHub 获取，网络不稳时尝试备用来源。全程无需修改酒馆的 UI 主题列表。
+- **以前装过原画**　可继续使用原来的画面，或点「更新美化」装入配套界面。更新不会切换当前风格。尚未使用这套时，再点「使用」即可。
+- **离线安装**　从[风格分支](https://github.com/xianxing475/jiangting-reader/tree/codex/styles-v2)保存一套 ZIP，也可点下表的单套下载链接。打开「更多风格 → 离线安装」，选择下载好的单套文件，例如 `bloom.zip`。单套 ZIP 保持原样。安卓可在文件管理器的下载目录中选择。旧版原始 WebP 仍可导入，截图、重打包文件或总包会被拒绝。
+- **换回和移除**　随时从「搭配」或「外观」切换。点「已下载 → 移除」能删除本机的单套文件，移除正在使用的风格时恢复默认外观。下载和导入的文件只保存在当前浏览器的本站存储中，换设备需重新安装对应风格。
+- **正文**　完整书房排版下，经典标题样式可为普通纯文字章标题配图。电脑侧边空间足够时显示题签，手机用原有阅读按钮显示小图案。没有标题的段落保持连贯。沉浸或跟随第三方美化排版时收起这些装饰。
 
-已下载的风格可以在「已下载」里重新应用或移除。移除当前风格时会恢复默认外观，之后仍可重新下载。
-
-| 题材 | 画面与对应的离线文件 |
-| --- | --- |
-| 太空与都市 | 星穹 `cosmos.webp`、霓城 `neon.webp` |
-| 奇幻与哥特 | 圣堂 `chapel.webp`、绯月 `moon.webp` |
-| 花季与校园 | 花信 `bloom.webp`、夏日 `summer.webp` |
-| 深海与极地 | 潮汐 `tide.webp`、极光 `aurora.webp` |
-| 复古与推理 | 旧梦 `retro.webp`、案卷 `file.webp` |
-| 荒野与极简 | 荒原 `dust.webp`、纯白 `white.webp` |
-
-- **在线安装**　封面和两端的面板预览图随包提供。只有选择下载后才会请求[风格原画](https://github.com/xianxing475/jiangting-reader/tree/codex/styles-v1)，优先从 GitHub 获取，失败时尝试 jsDelivr。连接或传输中断时书房还会自动重试一次。进度显示在选中封面下方，再点「取消」可以中止下载。请求只用于获取选中原画，不附带聊天内容。
-- **离线安装**　解压「星邪书房1.0-可选风格.zip」，也可以从原画分支单独保存一张原版 WebP。在「更多风格」点「离线安装」，选择对应的文件。安卓如果列出「媒体选择工具」和「相机」，点「媒体选择工具」，在下载目录或最近使用的文件里按文件名选择原画。书房会核对文件大小和 SHA-256。压缩包、截图、转存后重新编码的图片都不能代替原文件。
-- **保存位置**　原画保存在当前浏览器的本站存储中。已安装的画面可在本地复用，主题列表仍保留原来的八套。换到另一台设备，使用含可选风格的方案前需先安装对应原画。
-- **搭配美化**　完整书房可以展示全幅画面。自动适配外部美化时，优先保留作者背景。仅阅读工具保留原正文和界面，需要换书房风格时请切到内置主题或书房排版。
+| 风格 | 界面细节 | 单套文件 |
+| --- | --- | --- |
+| 花信 | 樱花手账、蝴蝶结和照片书签 | [bloom.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/bloom.zip) |
+| 霓城 | 夜行列车、信号条和电子票根 | [neon.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/neon.zip) |
+| 绯月 | 银翼红宝石、玫瑰蜡封和烛台 | [moon.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/moon.zip) |
+| 案卷 | 纸质卷宗、证物便签和打字机 | [file.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/file.zip) |
+| 星穹 | 机械天文仪、行星航线和观星台 | [cosmos.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/cosmos.zip) |
+| 圣堂 | 玫瑰彩窗、百合花和鎏金手抄本 | [chapel.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/chapel.zip) |
+| 夏日 | 校园课表、汽水瓶和海边列车 | [summer.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/summer.zip) |
+| 潮汐 | 水母、珍珠滑块和潜水舷窗 | [tide.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/tide.zip) |
+| 旧梦 | 收音机琴键、站牌和唱片封套 | [retro.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/retro.zip) |
+| 荒原 | 飞行护目镜、越野仪表和路标 | [dust.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/dust.zip) |
+| 极光 | 冰晶切面、雪狐和灯火木屋 | [aurora.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/aurora.zip) |
+| 纯白 | 纸鹤、黑白网格和朱红圆点 | [white.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/white.zip) |
 
 ## 更多字体
 

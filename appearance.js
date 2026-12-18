@@ -30,6 +30,10 @@ export function selectTheme(name){
 export function createAppearance({prefs,compact,listen,enabled,update,fonts,downloads}){
     const body=document.body,root=document.documentElement;
     const engrave=createEngraving();
+    // Outside #chat: a purely decorative margin device. The surrounding
+    // application owns all messages, headings, drawers and input controls.
+    const emblem=node('div');
+    emblem.id='jt33-emblem';emblem.setAttribute('aria-hidden','true');
     const color=node('style'),probe=node('div'),wind=node('div');
     color.id='jt2-colors';wind.id='jt2-weather';wind.setAttribute('aria-hidden','true');
     probe.style.cssText='position:fixed!important;top:0;left:0;display:block!important;visibility:hidden!important;pointer-events:none;contain:strict;z-index:-100;box-sizing:content-box;border:0;min-width:0;max-width:none;';
@@ -193,7 +197,13 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts,down
         body.toggleAttribute('data-jt33-paper',fit&&(!extra||custom));
         const style=palette.extra?palette.id:'',artwork=scene?.extra&&(!fit||!extra||p.art!=='match')?scene.id:'';
         engrave(style);
-        for(const [name,value] of Object.entries({jt33Style:style,jt33Scene:artwork})){
+        const inlay=style&&downloads.inlay(style);
+        if(inlay&&!lite&&!fit&&standard&&desktop&&left>=154&&artwork===style){
+            if(emblem.textContent!==palette.title)emblem.textContent=palette.title;
+            if(!emblem.isConnected)body.append(emblem);
+        }else if(emblem.isConnected)emblem.remove();
+        if(inlay||body.hasAttribute('data-jt33-inlay'))set('inlay',inlay?'url("'+inlay+'")':'none');
+        for(const [name,value] of Object.entries({jt33Style:style,jt33Scene:artwork,jt33Inlay:inlay?style:''})){
             if(value){if(body.dataset[name]!==value)body.dataset[name]=value}
             else if(name in body.dataset)delete body.dataset[name];
         }
@@ -249,7 +259,7 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts,down
         restingWidth=restingHeight=0;
         for(const cl of ['jt3-icons','jt3-pin','jt3-lite','jt3-sheet','jt3-tools-away','jt3-typing'])body.classList.remove(cl);
         delete body.dataset.jt3Layout;
-        engrave('');delete body.dataset.jt33Scene;delete body.dataset.jt33Style;delete body.dataset.jt33Paper;detail=null;
+        emblem.remove();engrave('');delete body.dataset.jt33Scene;delete body.dataset.jt33Style;delete body.dataset.jt33Inlay;delete body.dataset.jt33Paper;detail=null;
         body.classList.remove('jt32-blend');body.removeAttribute('data-jt32-palette');
         landscape('');color.remove();textureStyle=overrideStyle=displayed=null;applied=previous=baseKey='';
         for(const k of css)body.style.removeProperty(k);

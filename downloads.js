@@ -1,15 +1,23 @@
-// A download may only supply a known picture. No markup, CSS, remote fonts or executable data.
-import {resources} from './resources.js';
+// A download may only supply a pair of pinned WebP images. No markup, CSS, fonts or executable data.
+import {resources,originals,plateRevision} from './resources.js';
 import {extraLooks} from './collection.js';
 const revision='92990a5e3e72986f0c520c0b77d296a5e461fffe';
-const mirrors=[
-    'https://raw.githubusercontent.com/xianxing475/jiangting-reader/'+revision+'/',
-    'https://cdn.jsdelivr.net/gh/xianxing475/jiangting-reader@'+revision+'/'
-];
-export const downloadLink=id=>mirrors[0]+id+'.webp';
-const badFile='请选择与当前风格相符的原版 WebP 文件。';
-async function validate(id,blob){
-    const [size,sha]=resources[id];
+const isPack=id=>resources[id]?.length>2;
+export function fileStyle(size){
+    return extraLooks.find(l=>resources[l.id][0]===size||originals[l.id][0]===size);
+}
+function sourcesFor(id){
+    const rev=isPack(id)?plateRevision:revision;
+    if(!rev)return [];
+    const file=id+(isPack(id)?'.zip':'.webp');
+    return [
+        'https://raw.githubusercontent.com/xianxing475/jiangting-reader/'+rev+'/'+file,
+        'https://cdn.jsdelivr.net/gh/xianxing475/jiangting-reader@'+rev+'/'+file
+    ];
+}
+export const downloadLink=id=>sourcesFor(id)[0];
+const badFile='请选择原版单套风格 ZIP，或旧版原画 WebP。';
+async function validate(blob,[size,sha]){
     if(blob.size!==size)throw Error(badFile);
     if(globalThis.crypto?.subtle){
         const bytes=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
@@ -24,7 +32,20 @@ async function validate(id,blob){
             await (await fetch(url,{integrity})).arrayBuffer();
         }catch{throw Error(badFile)}finally{URL.revokeObjectURL(url)}
     }
-    return blob.slice(0,blob.size,'image/webp');
+    return blob;
+}
+async function unpack(id,source){
+    const old=originals[id],pack=resources[id];
+    if(source.size===old[0]){
+        await validate(source,old);
+        return {art:source.slice(0,old[0],'image/webp')};
+    }
+    if(!isPack(id))throw Error(badFile);
+    // Only identical, precomputed image-only archives pass. Never interpret
+    // paths, extract filesystem members, inflate blobs or execute remote code.
+    await validate(source,pack);
+    const [,,a,u,len]=pack;
+    return {art:source.slice(a,a+old[0],'image/webp'),inlay:source.slice(u,u+len,'image/webp')};
 }
 function storage(scope,mode,run,signal){
     return new Promise((resolve,reject)=>{
@@ -48,11 +69,12 @@ async function fetchArt(id,signal,progress){
     const [bytes]=resources[id];
     // The built-in mirrors supply the exact same pinned, hash-checked file.
     // Count an idle connection separately from a slow but advancing transfer.
-    const sources=mirrors.slice();
+    const sources=sourcesFor(id),count=sources.length;
+    if(!count)throw Error('试用期请从本机选择这套风格的 ZIP。');
     let best=0,retry='';
     for(let attempt=0;attempt<sources.length;attempt++){
         if(signal.aborted)return;
-        const base=sources[attempt],last=attempt>=mirrors.length;
+        const base=sources[attempt],last=attempt>=count;
         progress?.(last?'重试中':attempt?'换源中':'连接中');
         const abort=new AbortController(),cancel=()=>abort.abort();
         let timeout,size=0,invalid=false;
@@ -61,7 +83,7 @@ async function fetchArt(id,signal,progress){
         const limit=setTimeout(cancel,45000);
         signal.addEventListener('abort',cancel,{once:true});
         try{
-            const r=await fetch(base+id+'.webp',{signal:abort.signal,credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',mode:'cors'});
+            const r=await fetch(base,{signal:abort.signal,credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',mode:'cors'});
             if(!r.ok){
                 if(r.status>=500||r.status===408)throw Error('连接中断');
                 continue;
@@ -84,37 +106,58 @@ async function fetchArt(id,signal,progress){
             }
             if(size<bytes)throw Error('传输中断');
             invalid=true;
-            return await validate(id,blob);
+            return await unpack(id,blob);
         }catch{
             if(signal.aborted)return;
             if(!invalid&&size>=best&&(size||!retry)){retry=base;best=size}
         }finally{
             clearTimeout(timeout);clearTimeout(limit);signal.removeEventListener('abort',cancel);
-            if(attempt===mirrors.length-1&&retry&&!signal.aborted)sources.push(retry);
+            if(attempt===count-1&&retry&&!signal.aborted)sources.push(retry);
         }
     }
-    throw Error('下载未完成。可重试，或从本机选择这套风格的 WebP。');
+    throw Error('下载未完成。可重试，或从本机选择这套风格的'+(isPack(id)?' ZIP。':' WebP。'));
 }
-export function createDownloads(scope,changed){
-    const urls=new Map();
+export function createDownloads(scope,changed,preferred=()=>[]){
+    const urls=new Map(),layers=new Map();
     let revision=0,disposed=false,job=null;
-    function put(id,blob){
+    function put(id,pair){
         if(disposed)return;
-        if(urls.has(id))URL.revokeObjectURL(urls.get(id));
-        if(blob)urls.set(id,URL.createObjectURL(blob));
-        else urls.delete(id);
+        for(const [cache,blob] of [[urls,pair?.art],[layers,pair?.inlay]]){
+            if(cache.has(id))URL.revokeObjectURL(cache.get(id));
+            if(blob)cache.set(id,URL.createObjectURL(blob));
+            else cache.delete(id);
+        }
         revision++;
     }
     const known=id=>Object.prototype.hasOwnProperty.call(resources,id);
     const available=id=>!known(id)||urls.has(id);
+    async function restore(v){
+        if(disposed||!known(v?.id)||!(v.art instanceof Blob))return;
+        try{
+            const part=isPack(v.id)&&v.inlay instanceof Blob?resources[v.id].slice(4):null;
+            const [pair,inlay]=await Promise.all([
+                unpack(v.id,v.art),
+                part?validate(v.inlay,part).catch(()=>null):null
+            ]);
+            // A newer decoration can fail its check independently of the panorama.
+            if(inlay)pair.inlay=inlay.slice(0,part[0],'image/webp');
+            put(v.id,pair);
+        }catch{/* Ignore obsolete records. */}
+    }
     const ready=(async()=>{
         try{
-            // A single IDB read for the installed pictures only. No network probes.
             const entries=await storage(scope,'readonly',s=>s.getAll());
-            for(const v of entries)if(known(v?.id)&&v.art instanceof Blob){
-                try{put(v.id,await validate(v.id,v.art))}catch{/* Ignore obsolete data. */}
-            }
+            if(disposed||!entries.length)return;
+            // Show the active paper before verifying unrelated saved editions.
+            const wanted=new Set(preferred().filter(known));
+            const hot=entries.filter(v=>wanted.has(v?.id)),rest=entries.filter(v=>!wanted.has(v?.id));
+            await Promise.all(hot.map(restore));
             if(!disposed&&urls.size)changed();
+            const shown=revision;
+            for(let i=0;!disposed&&i<rest.length;i+=3){
+                await Promise.all(rest.slice(i,i+3).map(restore));
+            }
+            if(!disposed&&revision!==shown)changed();
         }catch{/* Private mode: the eight bundled themes keep working. */}
     })();
     const cancel=()=>{job?.abort();job=null};
@@ -124,11 +167,14 @@ export function createDownloads(scope,changed){
         await ready;
         try{
             if(job!==mine||disposed)return false;
-            const art=source?await validate(id,source):await fetchArt(id,mine.signal,progress);
+            if(!source&&layers.has(id))return true;
+            const pair=source?await unpack(id,source):await fetchArt(id,mine.signal,progress);
             if(job!==mine||disposed)return false;
+            if(!pair)throw Error(badFile);
+            if(!pair.inlay&&layers.has(id))return true;
             progress?.('保存中');
-            await storage(scope,'readwrite',s=>s.put({id,art},id),mine.signal);
-            put(id,art);
+            await storage(scope,'readwrite',s=>s.put({id,...pair},id),mine.signal);
+            put(id,pair);
             if(!disposed)changed();
             return job===mine&&!disposed;
         }finally{if(job===mine)job=null}
@@ -141,6 +187,8 @@ export function createDownloads(scope,changed){
         if(!disposed)changed();
     }
     return {ready,available,install,remove,cancel,get revision(){return revision},
-        url:id=>urls.get(id),list:()=>extraLooks.filter(item=>available(item.id)),
-        dispose(){disposed=true;cancel();for(const url of urls.values())URL.revokeObjectURL(url);urls.clear()}};
+        url:id=>urls.get(id),inlay:id=>layers.get(id),
+        canUpdate:id=>isPack(id)&&urls.has(id)&&!layers.has(id),
+        list:()=>extraLooks.filter(item=>available(item.id)),
+        dispose(){disposed=true;cancel();for(const map of [urls,layers]){for(const url of map.values())URL.revokeObjectURL(url);map.clear()}}};
 }

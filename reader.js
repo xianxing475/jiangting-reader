@@ -78,7 +78,10 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
     const account=getCurrentUserHandle();
     const compact=createPlatform(keyRoot+'.'+hash(account),notify,()=>{if(active||isTheme())sync()},listen);
     const prefs=preferenceStore(account,compact,notify);
-    const downloads=createDownloads(prefs.scope,()=>{if(enabled()&&!toolsOnly())update()});
+    const downloads=createDownloads(prefs.scope,()=>{if(enabled()&&!toolsOnly())update()},()=>{
+        const p=prefs.get();
+        return [p.paper,p.art,p.tint,prefs.scheme(),p.light,p.dark];
+    });
     const bridge=createBridge(prefs.scope,listen,open=>{
         sync();
         if(open===true){
