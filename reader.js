@@ -1,3 +1,4 @@
+import {selectPrint} from './press.js';
 import {deferFrame,cancelWork} from './work.js';
 /* 星邪书房 · SillyTavern / TauriTavern
  * No model calls, chat rewrites, telemetry or background downloads. */
@@ -97,7 +98,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
     }
     const render=open=>appearance.paint(open,bridge.sample(kind),kind==='blend'||kind==='fit',bridge.custom,kind==='fit');
     const fonts=fontStore(prefs.scope,picked=>{
-        if(picked==='font'||fontRoles.some(([key])=>key===picked))prefs.patch({[picked]:'local'});
+        if(picked==='font'||fontRoles.some(([key])=>key===picked))prefs.adjust(appearance?.get().press,{[picked]:'local'});
         if(!fonts.name){
             const current=prefs.get(),fallback={};
             if(current.font==='local')fallback.font='song';
@@ -140,7 +141,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             panels.controls();companion.paint(notebook.state().auto);
             composer.sync();excerpts.sync();flow.sync();return;
         }
-        if(preserve==='prose'){
+        if(preserve==='prose'&&!appearance.get().palette?.extra){
             const at=!notebook.state().busy&&!generating()?notebook.anchor(true):null;
             const next=prefs.get().prose;
             body.dataset.jt2Prose=next;
@@ -189,7 +190,9 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             bridge.reset(true);
             // Swatches change the local view, leaving the server's selected theme intact.
             const slot=known.dark?'dark':'light';
-            prefs.patch({tint:known.id,paper:'match',art:'match',auto:'off',[slot]:known.id});
+            const previous=prefs.get();
+            const choice=known.extra&&!previous.printLayouts?.[known.id]&&kind!=='fit'?selectPrint(previous,known.id,'house'):{};
+            prefs.patch({...choice,tint:known.id,paper:'match',art:'match',auto:'off',[slot]:known.id});
             update();
             return;
         }

@@ -1,3 +1,4 @@
+import {printView} from './press.js';
 import {velocity,catalog} from './presets.js';
 import {looks,originals} from './palettes.js';
 import {family,fontRoles,illustration} from './collection.js';
@@ -136,12 +137,16 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts,down
         return layout;
     }
     function paint(open=false,extra=null,foreign=false,custom=false,fit=false){
-        const p=prefs.get(),native=current(),b=measure();
+        const raw=prefs.get(),native=current(),b=measure();
+        let p=raw;
         const wanted=activeLook(p,new Date(),dark.matches)||look(p.tint)?.id||prefs.scheme()||native.id;
         const scheme=downloads.available(wanted)?wanted:native.id;
         const paperId=p.paper==='match'||!downloads.available(p.paper)?scheme:p.paper;
         const art=p.art==='match'||!downloads.available(p.art)?scheme:p.art;
         const palette=extra||look(paperId),scene=look(art);
+        const press=!fit&&palette.extra&&p.prose!=='card'?palette.id:'';
+        const print=press&&p.printLayouts?.[press]?.mode||'mine';
+        if(press&&p.prose!=='card')p=printView(raw,press,compact.matches,print);
         const hostWidth=fit?(byId('chat')?.clientWidth||innerWidth):0;
         const {desktop,narrow,standard,side,panelWidth,dock,air,width,left,gutter,icons}=fit?
             {desktop:!compact.matches,narrow:compact.matches,standard:false,side:false,panelWidth:388,dock:0,air:0,
@@ -165,7 +170,7 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts,down
         const visualHeight=Math.floor(keyboard?view.height:screenHeight);
         const visualTop=Math.floor(keyboard?view.offsetTop:0);
         const ratio=left/screenHeight;
-        layout={scheme,art,paper:paperId,foreign,fit,palette,
+        layout={scheme,art,paper:paperId,foreign,fit,palette,press,print,type:p,
             borrowed:!!extra,pigment:custom?'正在使用导入的配色，选择内置纸色可恢复。':foreign?(extra?(fit?'正在适应当前美化。选择纸色可单独更换正文配色。':'正在使用外部主题配色。选择纸色可单独更换书页。'):'正在使用内置纸色。点击「恢复主题外观」可跟随外部主题。'):'',speed:velocity(p,b),base:b,narrow,visibleWidth:width,font:fonts.name,
             desktop,standard,side,icons,lite,screenWidth,screenHeight,night:palette.dark};
         // Prepare the bundled palettes once. Changing a preset then only selects
@@ -203,7 +208,7 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts,down
             if(!emblem.isConnected)body.append(emblem);
         }else if(emblem.isConnected)emblem.remove();
         if(inlay||body.hasAttribute('data-jt33-inlay'))set('inlay',inlay?'url("'+inlay+'")':'none');
-        for(const [name,value] of Object.entries({jt33Style:style,jt33Scene:artwork,jt33Inlay:inlay?style:''})){
+        for(const [name,value] of Object.entries({jt33Style:style,jt33Scene:artwork,jt33Inlay:inlay?style:'',jtPress:press,jtPrint:press&&print!=='mine'&&p.prose!=='card'?press:'',jtPressMotion:press&&p.motion&&!lite&&!still.matches?'on':''})){
             if(value){if(body.dataset[name]!==value)body.dataset[name]=value}
             else if(name in body.dataset)delete body.dataset[name];
         }
@@ -259,6 +264,8 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts,down
         restingWidth=restingHeight=0;
         for(const cl of ['jt3-icons','jt3-pin','jt3-lite','jt3-sheet','jt3-tools-away','jt3-typing'])body.classList.remove(cl);
         delete body.dataset.jt3Layout;
+        delete body.dataset.jtPress;delete body.dataset.jtPrint;delete body.dataset.jtPressMotion;
+        layout={};
         emblem.remove();engrave('');delete body.dataset.jt33Scene;delete body.dataset.jt33Style;delete body.dataset.jt33Inlay;delete body.dataset.jt33Paper;detail=null;
         body.classList.remove('jt32-blend');body.removeAttribute('data-jt32-palette');
         landscape('');color.remove();textureStyle=overrideStyle=displayed=null;applied=previous=baseKey='';

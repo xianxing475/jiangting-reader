@@ -1,3 +1,4 @@
+import {selectPrint} from './press.js';
 import {look,read,write,normalize} from './state.js';
 import {icon,btn,node,text} from './ui.js';
 import {catalog,kept,recipe,planState,spaces,labels,nearestSpace,previewRecipe} from './presets.js';
@@ -101,7 +102,7 @@ export function createPlans({route,prefs,fonts,downloads,appearance,panel,update
         const hideUndo=!undo||!['plans','profiles'].includes(name);
         if(undoBtn.hidden!==hideUndo)undoBtn.hidden=hideUndo;
         if(name!=='plans')return;
-        const p=prefs.get(),l=appearance.get(),b=l.base,locks=pins(),size=p.size??b.size;
+        const l=appearance.get(),p=l.press?l.type:prefs.get(),b=l.base,locks=pins(),size=p.size??b.size;
         const small=prefs.slot()==='small',state=planState(p,small,locks,b);
         for(const el of panel.querySelectorAll('[data-plan]')){
             if(!feedback)sampleCard(el,catalog.find(item=>item.id===el.dataset.plan),small,p,locks,l);
@@ -131,6 +132,11 @@ export function createPlans({route,prefs,fonts,downloads,appearance,panel,update
         delete patch.drafts;delete patch.selection;delete patch.selectionMenu;
         const missing=['tint','paper','art','dark','light'].map(k=>patch[k]).find(id=>!downloads.available(id));
         if(missing){notify('请先在「更多风格」下载「'+look(missing).title+'」，再使用该方案。');return}
+        const press=appearance.get().press;
+        if(patch.printLayouts)patch.printLayouts={...before.printLayouts,...patch.printLayouts};
+        else if(press&&before.printLayouts?.[press]&& !('paper' in patch||'tint' in patch)&&['size','font','line','indent','gap','weight','letter'].some(k=>k in patch)){
+            Object.assign(patch,selectPrint(before,press,'mine'));
+        }
         // A second tap on the preview must not consume the previous undo.
         const changed=Object.keys(patch).filter(k=>patch[k]!==before[k]);
         const undoInk=('paper' in patch||'tint' in patch)?route('original-ink',true):null;
@@ -222,7 +228,7 @@ export function createPlans({route,prefs,fonts,downloads,appearance,panel,update
         if(action==='plan'){
             const item=catalog.find(s=>s.id===key);if(!item)return;
             const layout=recipe(item,prefs.slot()==='small');
-            apply(kept(layout,p,pins(),appearance.get().base),item.name,true);
+            apply(kept(layout,appearance.get().press?appearance.get().type:p,pins(),appearance.get().base),item.name,true);
             panel.dispatchEvent(new Event('jt3preset'));
         }else if(action==='pinchoice'){
             const v=pins();v[key]=!v[key];
@@ -230,7 +236,7 @@ export function createPlans({route,prefs,fonts,downloads,appearance,panel,update
             controls('plans');
         }else if(action==='space'){
             const [, ,line,gap]=spaces.find(r=>r[0]===key);
-            prefs.patch({line,gap});update();
+            prefs.adjust(appearance.get().press,{line,gap});update();
         }else if(action==='period'){
             const auto=key==='system'?(p.auto==='clock'?'clock':'system'):'off';
             route('original-ink',true);

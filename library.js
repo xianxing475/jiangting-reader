@@ -1,3 +1,4 @@
+import {selector,specimen as typePage} from './press.js';
 import {read,write,look} from './state.js';
 import {node,icon} from './ui.js';
 import {extraLooks,faces,illustration} from './collection.js';
@@ -177,13 +178,24 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
             if(img.isConnected)img.replaceWith(node('small','jt2-blank','当前预览图无法打开，请检查书房文件是否完整。'));
         },{once:true});
         img.src=new URL('art/'+id+'-'+device+'.webp',import.meta.url).href;
-        box.replaceChildren(hero,tools,img);
+        const options=prefs.get(),active=appearance.get().press;
+        const mode=options.printLayouts?.[id]?.mode||(active===id?'mine':'house');
+        const preview=typePage(id,mode,options,device==='phone',!!fonts.name);
+        if(appearance.get().fit||options.prose==='card')box.replaceChildren(hero,tools,img);
+        else box.replaceChildren(hero,tools,selector(id,mode),preview,img);
         content.scrollTop=0;
+    }
+    function chooseType(id,mode){
+        if(!viewing||viewing.id!==id||appearance.get().fit||job)return;
+        prefs.choosePrint(id,mode);
+        if(appearance.get().press===id)update();
+        const proof=box.querySelector('.jp-proof');
+        if(proof)proof.replaceWith(typePage(id,mode,prefs.get(),viewing.device==='phone',!!fonts.name));
     }
     function render(){
         if(!box||page()!==section)return;
         const local=localFaces(),layout=appearance.get(),selected=layout.borrowed?'':layout.paper;
-        const p=prefs.get();
+        const p=layout.press?layout.type:prefs.get();
         const token=[section,filter,viewing?.id,viewing?.device,downloads.revision,job?.id,selected,layout.scheme,p.font,fonts.current,local.map(faceKey),...stars].join('|');
         if(token===signature)return;
         signature=token;stopPreview();
@@ -333,7 +345,7 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
         if(k==='lib-delete'&&byStyle(id))remove(byStyle(id));
         if(k==='lib-face'){
             if(id.startsWith('file.'))void fonts.pick(id.slice(5));
-            else if(faces.some(f=>f.id===id)){prefs.patch({font:id});update()}
+            else if(faces.some(f=>f.id===id)){prefs.adjust(appearance.get().press,{font:id});update()}
         }
         if(k==='lib-preview')void showFace(b,id);
         if(k==='lib-remove'){
@@ -342,5 +354,5 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
         }
         return true;
     }
-    return {open,perform,controls,clear,leaveView};
+    return {chooseType,open,perform,controls,clear,leaveView};
 }

@@ -1,3 +1,4 @@
+import {cleanPrints,adjustPrint,selectPrint} from './press.js';
 import { looks } from './palettes.js';
 import {faces,fontRoles} from './collection.js';
 const fontIds=faces.map(f=>f.id);
@@ -46,6 +47,8 @@ export function normalize(v={}, full=true) {
         if(Number.isFinite(v[k]))out[k]=clamp(+v[k].toFixed(3),lo,hi);
     }
     for(const [k,allowed] of Object.entries(enums))if(allowed.includes(v[k]))out[k]=v[k];
+    const layouts=cleanPrints(v.printLayouts,normalize);
+    if(layouts)out.printLayouts=layouts;
     // Import both global and per-character switches from 2.2.1.
     if(!enums.prose.includes(v.prose)&&typeof v.cardSafe==='boolean')out.prose=v.cardSafe?'card':'smart';
     for(const k of bools)if(typeof v[k]==='boolean')out[k]=v[k];
@@ -103,7 +106,7 @@ export function preferenceStore(account, compact, warn){
     const flush=(k,v)=>{if(!write(k,v))warn('浏览器未能保存，本次调整仅在本页有效。')};
     // Keep only reading and writing choices per role. Privacy and device controls
     // always remain per browser. Never store the role's literal name.
-    const visual=new Set(['font','headingFont','quoteFont','asideFont','quote','aside','actors','grain','letter','weight','title','align','art','paper','motion',
+    const visual=new Set(['printLayouts','font','headingFont','quoteFont','asideFont','quote','aside','actors','grain','letter','weight','title','align','art','paper','motion',
         'light','dark','auto','morning','evening','player','size','gap','line','margin','width','indent',
         'avatar','mode','prose','quietMeta','autoFocus','shortcuts','tint','plan',
         'finish','hints','speed','pace','softRead']);
@@ -176,6 +179,8 @@ export function preferenceStore(account, compact, warn){
         scheme:()=>override&&scheme,
         switchScheme(id){if(override&&look(id)){scheme=id;saveRole()}},
         patch:partial=>set({...get(),...partial}),
+        adjust:(id,partial)=>set({...get(),...adjustPrint(get(),id,partial)}),
+        choosePrint:(id,mode,reset=false)=>set({...get(),...selectPrint(get(),id,mode,reset?null:undefined)}),
         replace:apply,
         resetType(){
             const clean={...get()};

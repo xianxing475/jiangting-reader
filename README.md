@@ -1,6 +1,6 @@
 # 星邪书房1.0 正式版
 
-打开「搭配 → [更多风格](#更多风格)」，可以先看 12 套风格的手机和电脑实景。喜欢哪套就下载哪套。以前装过单张原画，点「更新美化」即可补齐配套界面。
+打开「搭配 → [更多风格](#更多风格)」，点封面试读「雨夜重逢」，用左右箭头比较十二种正文、对白与标题排版。向下滚动可查看手机和电脑实景。喜欢哪套就下载哪套。以前装过单张原画，点「更新美化」即可补齐配套界面。
 
 | 花信 · 手账 | 霓城 · 列车 | 绯月 · 古堡 | 案卷 · 侦探 |
 | --- | --- | --- | --- |
@@ -20,7 +20,7 @@
 https://github.com/xianxing475/jiangting-reader.git
 ```
 
-- **从原链接升级**　在扩展管理中更新「星邪书房」，刷新页面即可。内部版本仍为 **3.3**。看到「搭配」页的三张小封面，就已加载新版。沿用原目录和本机阅读数据，无需重新安装。
+- **从原链接升级**　在扩展管理中更新「星邪书房」，刷新页面即可。内部版本仍为 **3.3**。在完整书页下打开「搭配 → 更多风格」，点封面看到「雨夜重逢」和「正文排版」，就已加载十二风格版。沿用原目录和本机阅读数据，无需重新安装。
 - **手动升级**　先备份旧扩展目录，沿用原目录名。手动安装通常用 `jiangting-study`，从原仓库安装通常用 `jiangting-reader`。选择对应的压缩包，替换目录中的扩展文件，保留版本管理文件。检查目录下能直接看到 `manifest.json`，并且只启用一份书房。
 - **手动安装**　将 `jiangting-study` 文件夹放入当前账号的扩展目录。默认用户常用 `data/default-user/extensions/`。启动或刷新酒馆并启用书房。首次载入会补齐缺少的八套主题。再刷新一次，到「用户设置 → UI 主题」选一种书房主题。也可以直接给已有美化加阅读工具。
 - **手机**　用浏览器连接电脑酒馆时，在那台电脑安装即可。手机自己运行酒馆时，更新手机上的扩展目录。两端的阅读偏好、下载原画和本地字体分别保存。
@@ -74,28 +74,32 @@ https://github.com/xianxing475/jiangting-reader.git
 
 ## 更多风格
 
-打开书房，在「搭配」页点带三张小封面的「更多风格」，也可从「外观」进入。点封面看手机和电脑的实机画面，点左右箭头换一套。点左上角先回列表，再回原来的页面。翻看、星标和切换预览设备都不会下载风格包。
+打开书房，在「搭配」页点带三张小封面的「更多风格」，也可从「外观」进入。点封面先试读，再向下看手机和电脑的实机画面，点左右箭头换一套。点左上角先回列表，再回原来的页面。翻看、星标和切换预览设备都不会下载风格包。
 
 - **首次使用**　在喜欢的风格下点「下载并使用」。每次只获取这一套的背景与界面插画。按「取消」可中止。书房优先从 GitHub 获取，网络不稳时尝试备用来源。全程无需修改酒馆的 UI 主题列表。
 - **以前装过原画**　可继续使用原来的画面，或点「更新美化」装入配套界面。更新不会切换当前风格。尚未使用这套时，再点「使用」即可。
 - **离线安装**　从[风格分支](https://github.com/xianxing475/jiangting-reader/tree/codex/styles-v2)保存一套 ZIP，也可点下表的单套下载链接。打开「更多风格 → 离线安装」，选择下载好的单套文件，例如 `bloom.zip`。单套 ZIP 保持原样。安卓可在文件管理器的下载目录中选择。旧版原始 WebP 仍可导入，截图、重打包文件或总包会被拒绝。
 - **换回和移除**　随时从「搭配」或「外观」切换。点「已下载 → 移除」能删除本机的单套文件，移除正在使用的风格时恢复默认外观。下载和导入的文件只保存在当前浏览器的本站存储中，换设备需重新安装对应风格。
-- **正文**　完整书房排版下，经典标题样式可为普通纯文字章标题配图。电脑侧边空间足够时显示题签，手机用原有阅读按钮显示小图案。没有标题的段落保持连贯。沉浸或跟随第三方美化排版时收起这些装饰。
+- **正文排版**　试读和阅读设置里都能选。「风格原配」沿用你的字号，为正文、标题、对白、旁白分别选字，并安排间距。「保留我的排版」继续用个人设置。「自由调整」把更改留给当前风格。在原配上改字号或行距会自动进入自由调整。
+- **切回和重置**　想临时看看原配，直接切选项，之后再选「自由调整」就能找回改动。选中原配或自由调整时，「重置排版」清掉这套风格的自定义值。保留个人排版时，重置仍作用于个人排版。升级前正在使用的风格沿用个人排版，未设置过的新风格首次应用时采用原配。
+- **试读**　「雨夜重逢」是一段固定样文，字号统一便于对比。样文上方的排版选择按风格记忆。调整正在使用的风格时，当前正文会同步变化。手机和电脑按钮切换下方的面板截图。截图里的数字只代表拍摄时的状态。
+- **目录与书签**　图案显示当前进度和书签数。前八枚书签会逐一亮起，后续书签继续计数。关闭动效也能看到变化。
+- **兼容**　普通正文沿用角色卡和代码保护。纯文字章节题头使用专属排版，沉浸期间收起装饰。仅切换背景不会改变文字。「仅阅读工具」「适应当前美化」保留原来的界面。
 
 | 风格 | 界面细节 | 单套文件 |
 | --- | --- | --- |
-| 花信 | 樱花手账、蝴蝶结和照片书签 | [bloom.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/bloom.zip) |
-| 霓城 | 夜行列车、信号条和电子票根 | [neon.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/neon.zip) |
-| 绯月 | 银翼红宝石、玫瑰蜡封和烛台 | [moon.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/moon.zip) |
-| 案卷 | 纸质卷宗、证物便签和打字机 | [file.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/file.zip) |
-| 星穹 | 机械天文仪、行星航线和观星台 | [cosmos.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/cosmos.zip) |
-| 圣堂 | 玫瑰彩窗、百合花和鎏金手抄本 | [chapel.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/chapel.zip) |
-| 夏日 | 校园课表、汽水瓶和海边列车 | [summer.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/summer.zip) |
-| 潮汐 | 水母、珍珠滑块和潜水舷窗 | [tide.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/tide.zip) |
-| 旧梦 | 收音机琴键、站牌和唱片封套 | [retro.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/retro.zip) |
-| 荒原 | 飞行护目镜、越野仪表和路标 | [dust.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/dust.zip) |
-| 极光 | 冰晶切面、雪狐和灯火木屋 | [aurora.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/aurora.zip) |
-| 纯白 | 纸鹤、黑白网格和朱红圆点 | [white.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/white.zip) |
+| 花信 | 圆体写日记，楷书题笺，手绘对白有一笔粉色荧光。花枝边的四枚分签可以直接翻页。 | [bloom.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/bloom.zip) |
+| 霓城 | 黑体左齐，缩短行距，霓虹斜切标题和粉色对白像车站导视。进度沿着夜车线路延伸。 | [neon.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/neon.zip) |
+| 绯月 | 酒红幕布与月牙卷首，首字放大。宋体叙事紧凑，楷体对白落在细红线上。 | [moon.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/moon.zip) |
+| 案卷 | 仿宋与双线卷首，字落在细横格里。带编号的参数和证物便签把书签串成线索。 | [file.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/file.zip) |
+| 星穹 | 轨道仪和星图刻度。系统字体左齐，旁白拉开字距，行距与段距并排调节。 | [cosmos.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/cosmos.zip) |
+| 圣堂 | 手抄本的描金首字、居中题头和酒红对白。每加一枚书签，玫瑰窗亮起一瓣。 | [chapel.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/chapel.zip) |
+| 夏日 | 圆体练习本、斜贴的漫画标题和浅蓝对白。用课表排进阅读控件，竖排栏标出消息样式。 | [summer.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/summer.zip) |
+| 潮汐 | 小薇宋体与舒展的段落留白。波纹下是浅金对白，声呐外圈标出本次读到的位置。 | [tide.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/tide.zip) |
+| 旧梦 | 仿宋旧报、墨绿双线和竖题唱片。消息样式与收音机刻度左右分栏。 | [retro.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/retro.zip) |
+| 荒原 | 粗黑字、短行距、切角警示牌。字号刻度独占一行，旁白用等宽字体。 | [dust.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/dust.zip) |
+| 极光 | 楷体舒展，手写题头上落着星点。林间小屋随书签亮灯，控件像一排叶片。 | [aurora.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/aurora.zip) |
+| 纯白 | 无首行缩进，靠大段留白和字重分层。黑白网格上只留少量朱红，进度成为最大的数字。 | [white.zip](https://raw.githubusercontent.com/xianxing475/jiangting-reader/ccedcbe45816a6b893caf9149ed12454b2cb3e48/white.zip) |
 
 ## 更多字体
 
