@@ -220,6 +220,63 @@ function engine(){
     }
     return '未识别';
 }
+// Keep this out of quickCheck. Geometry and contrast are sampled only while
+// the user is reviewing a diagnosis. Reports never include message strings.
+function pageFit(id,add){
+    const chat=id('chat');
+    if(!chat?.clientHeight){add('skip','正文与留白','打开聊天后再测。');return}
+    const r=chat.getBoundingClientRect(),view=window.visualViewport;
+    if(view&&Math.abs(view.scale-1)>.03){add('skip','正文与留白','页面正处于缩放状态。恢复比例后再测。');return}
+    const y=view?.offsetTop||0,bottom=y+(view?.height||innerHeight),issues=[];
+    const visible=name=>{
+        const e=id(name),b=e?.getBoundingClientRect();
+        if(!b?.width||!b.height||e.hidden||getComputedStyle(e).visibility!=='visible')return;
+        return b;
+    };
+    const f=visible('send_form'),bar=visible('jt2-foot');
+    const overlap=(a,b)=>a&&b&&Math.min(a.right,b.right)>Math.max(a.left,b.left)+24&&
+        Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)+5;
+    if(overlap(bar,f))issues.push('底栏与其他工具重叠');
+    if(f&&f.bottom>bottom+14&&document.activeElement===id('send_textarea'))issues.push('输入区域可能被键盘遮挡');
+    if(r.left< -10||r.right>innerWidth+10||r.width<Math.min(240,innerWidth*.65))issues.push('正文列宽或左右位置异常');
+    if(document.body.matches('.jt2-focus,.jt33-focus')&&!f){
+        const delta=Math.round(Math.max(r.top-y,bottom-r.bottom));
+        if(delta>64)issues.push('沉浸边缘留白约 '+delta+' 像素');
+    }
+    const w=Math.round(r.width),h=Math.round(r.height);
+    add(issues.length?'warn':'ok','正文与留白',issues.join(' · ')||'可读区域 '+w+' × '+h+'，未见工具互相遮挡。',{
+        detail:issues.length?'先收起键盘和浮窗再检查。外部主题可在「导入与搭配」改用「仅阅读工具」，也可随时切回原来模式。':'按当前窗口与底栏位置测量。浮窗会随输入法、沉浸状态和主题变化。'
+    });
+    const rows=chat.children;
+    let lo=0,hi=rows.length,found=null;
+    while(lo<hi){
+        const mid=lo+hi>>1;
+        if(rows[mid].getBoundingClientRect().bottom<=r.top)lo=mid+1;else hi=mid;
+    }
+    for(let i=lo;i<Math.min(lo+10,rows.length)&&!found;i++){
+        const m=rows[i];
+        if(!m.matches('.mes[is_user=false][is_system=false]'))continue;
+        if(m.getBoundingClientRect().top>=r.bottom)break;
+        const text=m.querySelector(':scope>.mes_block>.mes_text');
+        if(!text)continue;
+        const ps=text.children;
+        let a=0,b=ps.length;
+        while(a<b){const j=a+b>>1;if(ps[j].getBoundingClientRect().bottom<=r.top)a=j+1;else b=j}
+        for(let j=a;j<Math.min(a+10,ps.length);j++){
+            const p=ps[j];
+            if(!p.matches('p:not([class],[style],[hidden])')||p.querySelector('button,details,iframe,[class],[hidden],pre,code'))continue;
+            const box=p.getBoundingClientRect();
+            if(box.height&&box.top<r.bottom&&box.bottom>r.top){found=p;break}
+        }
+    }
+    const ratio=found?contrastMeter()(found):null;
+    if(!ratio||!Number.isFinite(ratio)){add('skip','正文对比度','此处没有可测的普通段落，或底色完全透明。');return}
+    const weak=ratio<4.5;
+    add(weak?'warn':'ok','正文对比度','当前段落约 '+ratio.toFixed(1)+'∶1'+(weak?'，文字和底色偏近。':'。'),{
+        detail:'按文字与多层底色估算，未采样背景图片和阴影。'+(weak?'试试「阅读 → 帮我调一调 → 字色太淡」，或在外观中换一张纸。':'')
+    });
+}
+
 export function inspect({id,status,version,tt,sourceRoot,frames}){
     const connection=status(),state=connection.state;
     const results=[];
@@ -252,6 +309,7 @@ export function inspect({id,status,version,tt,sourceRoot,frames}){
         add('ok','正文排版耗时',w.batches?'最近一批 '+w.lastMs+' ms · 最慢 '+w.peakMs+' ms':'尚无正文需要排版',
             {detail:'本次连接共处理 '+w.batches+' 批、'+w.scans+' 次楼层扫描，前台定时补位 '+w.fallbacks+' 次。仅统计书房扫描正文的脚本耗时，不含酒馆加载、卡片脚本、布局和绘制。'});
     }
+    if(active)check('正文与留白',()=>pageFit(id,add));
     if(active&&['tools','fit'].includes(state?.external)){
         const shown=!!id('jt32-launch')&&!!id('jt2-panel')&&!document.body.classList.contains('jt2-active');
         add(shown?'ok':'warn','阅读工具',shown?'已保留外部主题的聊天布局和配色。':'阅读入口可能未完整挂载，请尝试重新连接。');

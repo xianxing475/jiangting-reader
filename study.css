@@ -1,7 +1,11 @@
-/* 星邪书房1.0 · 3.3 */
+/* 星邪书房1.2 · 3.5 */
 @import url("./library.css");
 @import url("./companion.css");
 @import url("./editions.css");
+@import url("./reading.css");
+@import url("./chapters.css");
+@import url("./binding.css");
+@import url("./guide.css");
 /* base */
 /* 酒馆的 .menu_button 默认用 min-content。先按完整标签量宽，再由按钮组整颗换行。 */
 :where(:is(body,div:where(.jt32-island)).jt2-active) #send_form #qr--bar {
@@ -664,7 +668,7 @@ body.jt2-active .jt2-ui ::selection {background:color-mix(in srgb,var(--jt-accen
 }
 #chat > .mes.jt2-reveal > .jt2-folded svg {transform:rotate(180deg)}
 
-body.jt2-active:not(.jt2-focus) #chat>.mes[is_system=false]:not(.smallSysMes)>.mesAvatarWrapper>.avatar {
+body.jt2-active #chat>.mes[is_system=false]:not(.smallSysMes)>.mesAvatarWrapper>.avatar {
     outline-color:color-mix(in srgb,var(--actor,var(--jt-bronze)) 58%,transparent);
     box-shadow:0 0 0 2px var(--jt-page),0 2px 7px var(--jt-shade);
 }
@@ -1004,8 +1008,6 @@ body.jt2-active #sheld #form_sheld #send_form:has(#send_textarea:focus) {
 @media(max-height:485px){
     :is(body.jt2-active,body.jt33-external) #send_form #jt2-composer>.jt2-cue{display:none}
     body.jt2-active #sheld #send_form #send_textarea{max-height:25dvh}
-    :is(body.jt2-active,body.jt33-external) #sheld #jt2-flow{min-height:26px}
-    :is(body.jt2-active,body.jt33-external) #sheld #jt2-flow button{min-height:26px;height:26px}
 }
 @media(max-height:430px) {
     body.jt2-active:not(.jt2-focus) #sheld:has(#send_textarea:focus) #jt2-foot{display:none}
@@ -1165,6 +1167,22 @@ body.jt2-active.jt2-focus:not(.jt2-peek):not(.jt2-working) #sheld #jt2-foot {
     padding-bottom:max(4px,env(safe-area-inset-bottom,0px));
 }
 body.jt2-active.jt2-focus #top-bar::before {display:none}
+/* The full reader retains its real footer and writing row. Release the
+   original toolbar space on both flex containers in external themes. */
+body.jt2-active.jt32-blend.jt2-standard.jt2-focus:not(.movingUI,.waifuMode) :is(#top-bar,#top-settings-holder):not(:has(.openDrawer)){
+    visibility:hidden!important;pointer-events:none!important
+}
+html body.jt2-active.jt32-blend.jt2-standard.jt2-focus:not(.movingUI,.waifuMode,.jt2-keyboard,.jt3-typing) #sheld#sheld{
+    top:env(safe-area-inset-top,0px)!important;bottom:auto!important;
+    height:calc(100dvh - env(safe-area-inset-top,0px))!important;
+    min-height:0!important;max-height:none!important;box-sizing:border-box!important;
+    margin-block:0!important;padding-block:0!important;transition-property:none!important
+}
+html body.jt2-active.jt32-blend.jt2-standard.jt2-focus:not(.movingUI,.waifuMode,.jt2-keyboard,.jt3-typing) #sheld>#chat{
+    top:auto!important;bottom:auto!important;min-height:0!important;max-height:none!important;
+    height:auto!important;flex:1 1 0%!important;margin-top:0!important;
+    overflow-y:auto!important;transition-property:none!important
+}
 body.jt2-active.jt2-keyboard.jt2-standard:not(.movingUI):not(.waifuMode) #sheld {
     top:calc(var(--jt2-visual-top) + var(--topBarBlockSize));
     height:calc(var(--jt2-visual-height) - var(--topBarBlockSize));
@@ -1175,46 +1193,25 @@ body.jt2-active.jt2-keyboard #sheld #send_form #send_textarea {max-height:calc(v
 body.jt2-active.jt2-keyboard #sheld #send_form #qr--bar {max-height:calc(var(--jt2-visual-height) * .17)}
 body.jt2-active.jt2-keyboard #jt2-shelf[open] { top:var(--jt2-visual-top); bottom:auto; height:var(--jt2-visual-height); margin-block:0 }
 
-:is(body.jt2-active,body.jt33-external) #sheld #jt2-flow {
-    display:flex;align-items:center;justify-content:center;min-height:34px;flex:none;gap:6px;
-    padding:2px max(12px,calc(var(--jt2-margin)*.68));background:var(--jt2-soft);
-    border-top:1px solid var(--jt2-edge);color:var(--jt-sub);font-size:12px;
-}
-:is(body.jt2-active,body.jt33-external) #jt2-flow>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:auto;font-variant-numeric:tabular-nums}
-:is(body.jt2-active,body.jt33-external) #sheld #jt2-flow button{min-height:31px;padding:3px 9px;font-size:12.5px}
-:is(body.jt2-active,body.jt33-external) #sheld #jt2-flow [data-jt=head] {background:var(--jt2-focus);color:var(--jt-accent);font-weight:600}
-
-:is(body.jt2-active,body.jt33-external) #sheld #jt2-flow.jt2-has-cursor [data-jt=again] {font-weight:650;color:var(--jt-accent)}
-@media(max-width:480px){
-    :is(body.jt2-active,body.jt33-external) #sheld #jt2-flow.jt2-has-cursor>span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
-    :is(body.jt2-active,body.jt33-external) #sheld #jt2-flow.jt2-has-cursor{justify-content:space-between}
-    :is(body.jt2-active,body.jt33-external) #sheld #jt2-flow.jt2-has-cursor button:not(.jt2-icon){flex:1;min-width:0;white-space:nowrap}
-}
-
 /* ST offsets scrollTop when the viewport height changes. Let the scrollport
    extend under the mobile toolbar, with matching end padding. Showing and
    hiding the bar won't nudge the user back a line. Mirror visibility on
    #sheld so a scrolling #chat never invalidates a parent :has() query. */
 body.jt2-active #sheld {
     --jt2-foot-gap:0px;
-    --jt2-note-gap:0px;
-    --jt2-note-height:36px;
     --jt2-foot-height:42px;
 }
 @media(max-width:650px) and (min-height:481px){
-    body.jt2-active #sheld{--jt2-foot-height:47px;--jt2-note-height:43px}
+    body.jt2-active #sheld{--jt2-foot-height:47px}
 }
-@media(max-height:480px){body.jt2-active #sheld{--jt2-note-height:31px}}
-body.jt2-active #sheld.jt2-note-overlay {--jt2-note-gap:var(--jt2-note-height)}
 body.jt2-active:not(.jt2-desk,.jt2-focus,.jt2-keyboard,.jt2-working) #sheld.jt2-has-foot {
     --jt2-foot-gap:var(--jt2-foot-height);
 }
 @media(max-height:430px){
     body.jt2-active #sheld.jt2-has-foot:has(#send_textarea:focus){--jt2-foot-gap:0px}
 }
-body.jt2-active #sheld.jt2-note-overlay>#chat,
 body.jt2-active:not(.jt2-desk,.jt2-focus) #sheld.jt2-has-foot>#chat {
-    --jt2-controls:calc(var(--jt2-note-gap) + var(--jt2-foot-gap));
+    --jt2-controls:var(--jt2-foot-gap);
     margin-bottom:calc(0px - var(--jt2-controls));
     padding-bottom:calc(var(--jt2-controls) + var(--jt2-end-space,0px));
     scroll-padding-bottom:calc(14px + var(--jt2-controls));
@@ -1224,14 +1221,10 @@ body.jt2-active:not(.jt2-desk,.jt2-focus) #sheld.jt2-has-foot>#chat {
 body.jt2-active.jt2-working:not(.jt2-desk,.jt2-focus,.jt2-keyboard) #sheld.jt2-has-foot>#chat {
     --jt2-end-space:var(--jt2-foot-height);
 }
-:is(body.jt2-active,body.jt33-external) #sheld #jt2-flow,
 body.jt2-active:not(.jt2-desk,.jt2-focus,.jt2-working) #sheld #jt2-foot {
     position:relative;z-index:31;background-color:var(--jt-page);
 }
-:is(body.jt2-active,body.jt33-external) #sheld #jt2-flow {background:var(--jt-panel)}
-:is(body.jt2-active,body.jt33-external) #sheld #jt2-flow.jt2-overlay {height:var(--jt2-note-height);z-index:32}
 body.jt2-active:not(.jt2-desk,.jt2-focus,.jt2-working) #sheld #jt2-foot {height:var(--jt2-foot-height)}
-:is(body.jt2-active,body.jt33-external) #sheld #jt2-flow button{white-space:nowrap}
 /* Respect the host preference without disabling anchoring in older messages. */
 body.jt2-active.jt2-working #sheld #chat.jt2-manual-scroll>.mes.last_mes {overflow-anchor:none}
 /* In immersive reading the composer is collapsed. Keep the real stop
@@ -1376,7 +1369,7 @@ body.jt2-active #completion_prompt_manager #completion_prompt_manager_list .comp
 
 /* diagnosis */
 /* Independent recovery surface, including when no Jiangting theme is active. */
-#jt2-host,#jt3-diagnostics {--jt3-sheet-version:3.3}
+#jt2-host,#jt3-diagnostics {--jt3-sheet-version:3.5}
 #jt2-host output[data-log]:not([hidden]) {display:block;white-space:pre-line;font-size:13px;margin-top:8px}
 body.jt3-notice #jt2-panel .jt3-log-link, body.jt3-notice #jt2-host [data-diagnose] {font-weight:650}
 body.jt3-notice #jt2-panel .jt3-log-link::before,body.jt3-notice #jt2-host [data-diagnose]::before {
@@ -2313,7 +2306,7 @@ body.jt2-active.jt2-desk[data-jt33-inlay=file] #jt2-dock.jt2-ui>.jt2-tool{
     border:1px solid #775130;border-left:3px solid #805c3e;background:var(--xx-banner);color:#322217;
     box-shadow:2px 2px 5px #26150742;border-radius:0 8px 8px 0
 }
-body.jt2-active.jt2-desk[data-jt33-inlay=file] #jt2-dock.jt2-ui>.jt2-tool:is(:hover,[aria-pressed=true],[data-jt=marks]){
+body.jt2-active.jt2-desk[data-jt33-inlay=file] #jt2-dock.jt2-ui>.jt2-tool:is(:hover,[aria-pressed=true]){
     background:#8c3320;color:#fff0d2
 }
 body.jt2-active[data-jt33-inlay=file] #sheld #jt2-foot .jt2-under>b::after{
@@ -2838,7 +2831,7 @@ body[data-jt33-inlay=white] #jt33-emblem::after{background:#fff;rotate:0deg;bord
 /* Only the complete, plugin-owned layout gets book margins and illuminated
    chapter headings. Decorative rules never target descendants of a card. */
 #jt33-emblem{display:none}
-body.jt2-active.jt2-standard.jt2-desk[data-jt33-inlay]:not(.jt2-focus,.jt2-native,.jt3-lite,.jt2-safe,.jt2-keyboard) #jt33-emblem{
+body.jt2-active.jt2-standard.jt2-desk[data-jt33-inlay]:not(.jt2-native,.jt3-lite,.jt2-safe,.jt2-keyboard) #jt33-emblem{
     display:flex;flex-direction:column;align-items:center;justify-content:center;
     position:fixed;left:calc(var(--jt2-left) / 2);top:44dvh;transform:translate(-50%,-50%);
     width:min(calc(var(--jt2-left) - 30px),var(--fo-side));pointer-events:none;user-select:none;z-index:1;
@@ -2852,20 +2845,20 @@ body[data-jt33-inlay=bloom] #jt33-emblem::before{rotate:-7deg;filter:drop-shadow
 body[data-jt33-inlay=moon] #jt33-emblem::after{background:radial-gradient(ellipse,#1b0714 45%,transparent 71%);border:0;box-shadow:none;inset:auto -20% -8px}
 body[data-jt33-inlay=neon] #jt33-emblem::after{height:51px;clip-path:var(--fo-cut);transform:skew(-9deg);background:#0a1938;border-top:3px solid var(--fo-pink);border-bottom:3px solid var(--fo-cyan)}
 body[data-jt33-inlay=file] #jt33-emblem::after{background:var(--fo-cover);border:1px solid #8d6945;height:100px}
-body.jt2-active.jt2-standard[data-jt33-inlay]:not(.jt2-safe,.jt3-lite,.jt2-focus)[data-jt2-title=classic]:not([data-jt2-mode=talk]) #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text>:is(h1,h2):not([style],[class],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role],:has(*)){
+body.jt2-active.jt2-standard[data-jt33-inlay]:not(.jt2-safe,.jt3-lite)[data-jt2-title=classic]:not([data-jt2-mode=talk]) #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text>:is(h1,h2):not([style],[class],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role],:has(*)){
     position:relative;isolation:isolate;padding:15px min(19%,118px);min-height:94px;
     text-align:center;padding-block:max(16px,calc((94px - 1.5em) / 2));
     background:var(--fo-chapter,var(--fo-lead));border-block:var(--fo-rule);
     color:var(--fo-title);line-height:1.5;letter-spacing:.06em;
     overflow-wrap:anywhere;box-sizing:border-box;margin-inline:0;width:100%
 }
-body.jt2-active.jt2-standard[data-jt33-inlay]:not(.jt2-safe,.jt3-lite,.jt2-focus)[data-jt2-title=classic]:not([data-jt2-mode=talk]) #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text>:is(h1,h2):not([style],[class],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role],:has(*))::before,
-body.jt2-active.jt2-standard[data-jt33-inlay]:not(.jt2-safe,.jt3-lite,.jt2-focus)[data-jt2-title=classic]:not([data-jt2-mode=talk]) #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text>:is(h1,h2):not([style],[class],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role],:has(*))::after{
+body.jt2-active.jt2-standard[data-jt33-inlay]:not(.jt2-safe,.jt3-lite)[data-jt2-title=classic]:not([data-jt2-mode=talk]) #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text>:is(h1,h2):not([style],[class],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role],:has(*))::before,
+body.jt2-active.jt2-standard[data-jt33-inlay]:not(.jt2-safe,.jt3-lite)[data-jt2-title=classic]:not([data-jt2-mode=talk]) #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text>:is(h1,h2):not([style],[class],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role],:has(*))::after{
     content:"";display:block;position:absolute;pointer-events:none;width:min(17%,83px);
     height:auto;aspect-ratio:var(--fo-scene-r);background:var(--fo-scene);margin:0;
     top:50%;left:3px;right:auto;transform:translateY(-50%);z-index:-1;mask:none;opacity:1
 }
-body.jt2-active.jt2-standard[data-jt33-inlay]:not(.jt2-safe,.jt3-lite,.jt2-focus)[data-jt2-title=classic]:not([data-jt2-mode=talk]) #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text>:is(h1,h2):not([style],[class],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role],:has(*))::after{
+body.jt2-active.jt2-standard[data-jt33-inlay]:not(.jt2-safe,.jt3-lite)[data-jt2-title=classic]:not([data-jt2-mode=talk]) #sheld #chat>.mes[is_system=false]>.mes_block>.mes_text>:is(h1,h2):not([style],[class],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role],:has(*))::after{
     left:auto;right:3px;aspect-ratio:var(--fo-bookend-r,var(--fo-badge-r));background:var(--fo-bookend,var(--fo-badge));
     transform:translateY(-50%) rotate(var(--fo-turn,0deg))
 }
@@ -2873,38 +2866,12 @@ body[data-jt33-inlay=bloom]{--fo-chapter:radial-gradient(ellipse,#fff7ee,#fff4f4
 body[data-jt33-inlay=neon]{--fo-chapter:var(--fo-grid),linear-gradient(109deg,#072c48,#2c134c);--fo-bookend:var(--folio-art1);--fo-bookend-r:var(--folio-ratio1)}
 body[data-jt33-inlay=moon]{--fo-bookend:var(--folio-art0);--fo-bookend-r:var(--folio-ratio0)}
 body[data-jt33-inlay=file]{--fo-bookend:var(--folio-art0);--fo-bookend-r:var(--folio-ratio0);--fo-turn:4deg}
-body.jt2-active.jt2-standard[data-jt33-inlay]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working) #sheld #chat>.mes[is_user=false][is_system=false]>.mes_block>.ch_name .name_text:before{
+body.jt2-active.jt2-standard[data-jt33-inlay]:not(.jt2-safe,.jt3-lite) #sheld #chat>.mes[is_user=false][is_system=false]>.mes_block>.ch_name .name_text:before{
     display:inline-block;content:"";width:1.64em;aspect-ratio:var(--fo-mark-r);vertical-align:middle;
     background:var(--fo-mark);margin-right:.42em;pointer-events:none;max-height:1.8em
 }
-body.jt2-active.jt2-standard[data-jt33-inlay=file]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working) #sheld #chat>.mes[is_user=false][is_system=false]>.mes_block>.ch_name .name_text:before{
+body.jt2-active.jt2-standard[data-jt33-inlay=file]:not(.jt2-safe,.jt3-lite) #sheld #chat>.mes[is_user=false][is_system=false]>.mes_block>.ch_name .name_text:before{
     width:1.15em
-}
-body.jt2-active.jt2-standard[data-jt33-inlay]:not(.jt2-safe,.jt3-lite,.jt2-focus) #jt2-dock.jt2-ui>.jt2-tool[data-jt=reading]>svg{
-    background:var(--fo-mark);width:24px;aspect-ratio:var(--fo-mark-r);height:auto;max-height:25px;overflow:hidden
-}
-body.jt2-active.jt2-standard[data-jt33-inlay]:not(.jt2-safe,.jt3-lite,.jt2-focus) #jt2-dock.jt2-ui>.jt2-tool[data-jt=reading]>svg path{display:none}
-body.jt2-active.jt2-standard[data-jt33-inlay=file] #jt2-dock.jt2-ui>.jt2-tool[data-jt=reading]>svg{background:var(--folio-art0);aspect-ratio:var(--folio-ratio0)}
-/* The mobile reader can have no chapter headings. Keep a small themed entry
-   in its existing reading button, without making an overlay on the text. */
-body.jt2-active.jt2-standard[data-jt33-inlay]:not(.jt2-safe,.jt3-lite,.jt2-focus) #sheld #jt2-foot.jt2-ui .jt2-mreading>svg{
-    background:var(--fo-mark);width:min(26px,calc(19px * var(--fo-mark-r)));
-    aspect-ratio:var(--fo-mark-r);height:auto;flex-shrink:0
-}
-body.jt2-active.jt2-standard[data-jt33-inlay]:not(.jt2-safe,.jt3-lite,.jt2-focus) #sheld #jt2-foot.jt2-ui .jt2-mreading>svg path{display:none}
-body.jt2-active.jt2-standard[data-jt33-inlay=file]:not(.jt2-safe,.jt3-lite,.jt2-focus) #sheld #jt2-foot.jt2-ui .jt2-mreading>svg{
-    background:var(--folio-art0);aspect-ratio:var(--folio-ratio0);width:20px
-}
-body.jt2-active.jt2-standard[data-jt33-inlay]:not(.jt2-safe,.jt3-lite,.jt2-focus) #sheld #jt2-foot.jt2-ui{
-    background:var(--xx-rail);border-radius:0;color:var(--fo-color)
-}
-body.jt2-active.jt2-standard[data-jt33-inlay]:not(.jt2-safe,.jt3-lite,.jt2-focus) #sheld #jt2-foot.jt2-ui>button:not(.jt2-continue,.jt2-out){color:var(--fo-color)}
-body.jt2-active.jt2-standard[data-jt33-inlay]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working) #jt2-return.jt2-ui b{
-    background:var(--fo-mark);aspect-ratio:var(--fo-mark-r);width:30px;height:auto;
-    max-height:32px;mask:none;-webkit-mask:none
-}
-body.jt2-active.jt2-standard[data-jt33-inlay=file]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working) #jt2-return.jt2-ui b{
-    background:var(--folio-art0);aspect-ratio:var(--folio-ratio0)
 }
 body.jt2-active.jt2-standard[data-jt33-inlay]:not(.jt2-safe,.jt3-lite,.jt2-focus) #sheld #send_form{
     border-top:1px solid var(--xx-edge);border-image:none
@@ -3032,7 +2999,7 @@ body.jt2-active[data-jt-press] #jt2-panel.jt2-ui[data-page=reading] .jp-layout i
 body.jt2-active[data-jt-press] #jt2-panel.jt2-ui[data-page=reading] .jp-face .jt2-heading:has(.jt33-more){flex-wrap:wrap}
 body.jt2-active[data-jt-press] #jt2-panel.jt2-ui[data-page=reading] .jp-plate+.jp-switch{border-bottom:1px solid color-mix(in srgb,var(--jt-line) 66%,transparent)}
 /* "Keep mine" returns to the host's normal type. Decorations never touch a structured card. */
-body.jt2-active.jt2-standard[data-jt-print]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role],:has(*)){
+body.jt2-active.jt2-standard[data-jt-print]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role],:has(*)){
  min-height:0;position:relative;isolation:isolate;line-height:1.42;overflow-wrap:anywhere;letter-spacing:.055em;max-width:100%;box-sizing:border-box;word-break:normal
 }
 
@@ -3076,19 +3043,19 @@ body.jt2-active[data-jt-press=bloom] #jt2-panel.jt2-ui[data-page=reading] .jp-sw
 body.jt2-active[data-jt-press=bloom] #jt2-panel.jt2-ui[data-page=marks] #jt2-index>.jt2-index-row:nth-child(even){margin-inline:4px 1px;background-color:#fffef8}
 body.jt2-active[data-jt-press=bloom] #jt2-panel.jt2-ui[data-page=toc] #jt2-index>.jt2-index-row .jt2-place span{font:18px/1.55 "Xingxie-mashan",var(--jt-serif)}
 body.jt2-active[data-jt-press=bloom] #jt2-panel.jt2-ui .jp-layout .jt2-segment>button{border-radius:20px 9px 20px 9px}
-body.jt2-active.jt2-standard[data-jt-print=bloom]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*)),
+body.jt2-active.jt2-standard[data-jt-print=bloom]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment))),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=bloom]:not(.jp-mine) h3{padding:.45em 16% .44em .31em;text-align:left;border:0;background:linear-gradient(transparent 70%,#f6acbd55 70% 85%,transparent 85%);color:#a13a5a}
-body.jt2-active.jt2-standard[data-jt-print=bloom]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::before,
+body.jt2-active.jt2-standard[data-jt-print=bloom]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::before,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=bloom]:not(.jp-mine) h3::before{display:none}
-body.jt2-active.jt2-standard[data-jt-print=bloom]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::after,
+body.jt2-active.jt2-standard[data-jt-print=bloom]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::after,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=bloom]:not(.jp-mine) h3::after{width:14%;right:3px;top:49%;aspect-ratio:var(--fo-detail-r);height:auto;background:var(--fo-detail);transform:translateY(-50%) rotate(7deg)}
-body.jt2-active.jt2-standard[data-jt-print=bloom]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=bloom]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=bloom]:not(.jp-mine):not(.jp-plain) q{background:linear-gradient(transparent 60%,#f1a6af55 61% 93%,transparent 94%);box-decoration-break:clone;-webkit-box-decoration-break:clone}
-body.jt2-active.jt2-standard[data-jt-print=bloom]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=bloom]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=bloom]:not(.jp-mine):not(.jp-flat) em{color:#824d43;font-style:normal}
-body.jt2-active.jt2-standard[data-jt-print=bloom]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):first-child:not(:has(*)),
+body.jt2-active.jt2-standard[data-jt-print=bloom]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):first-child:not(:has(*)),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=bloom]:not(.jp-mine) h3+p{background:linear-gradient(#d4998436,#d4998436) left bottom/100% 1px no-repeat}
-body.jt2-active.jt2-standard[data-jt-print=bloom]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]) #jt2-dock.jt2-ui{border-radius:22px 7px 20px 6px;border:1px dashed #c76e83}
+body.jt2-active.jt2-standard[data-jt-print=bloom]:not(.jt2-safe,.jt3-lite,.jt2-focus,[data-jt2-mode=talk]) #jt2-dock.jt2-ui{border-radius:22px 7px 20px 6px;border:1px dashed #c76e83}
 body #jt2-panel .jp-proof[data-print-sample=bloom]{background:linear-gradient(90deg,transparent 18px,#eea39d5e 19px,transparent 20px),repeating-linear-gradient(#fffaf1 0 27px,#f2e2de 27px 28px);padding-left:24px}
 
 /* Underground departure board. Native range inputs remain full hit areas. */
@@ -3114,18 +3081,18 @@ body.jt2-active[data-jt-press=neon] #jt2-panel.jt2-ui[data-page=reading] .jp-sca
 body.jt2-active[data-jt-press=neon] #jt2-panel.jt2-ui[data-page=toc] #jt2-index{padding-left:5px;border-inline-start:2px solid #804d9c}
 body.jt2-active[data-jt-press=neon] #jt2-panel.jt2-ui[data-page=toc] #jt2-index>.jt2-index-row:nth-child(3n+2){margin-inline-start:12px}
 body.jt2-active[data-jt-press=neon] #jt2-panel.jt2-ui .jp-mode .jt2-segment{margin-bottom:6px}
-body.jt2-active.jt2-standard[data-jt-print=neon]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*)),
+body.jt2-active.jt2-standard[data-jt-print=neon]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment))),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=neon]:not(.jp-mine) h3{padding:.55em 10px .55em .82em;border:0;border-left:.2em solid #69fcff;background:linear-gradient(108deg,#08334b,#231532);text-align:start;color:#92f8ff;letter-spacing:.12em;clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
-body.jt2-active.jt2-standard[data-jt-print=neon]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::before,
+body.jt2-active.jt2-standard[data-jt-print=neon]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::before,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=neon]:not(.jp-mine) h3::before{display:none}
-body.jt2-active.jt2-standard[data-jt-print=neon]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::after,
+body.jt2-active.jt2-standard[data-jt-print=neon]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::after,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=neon]:not(.jp-mine) h3::after{width:54px;height:4px;inset:auto 18px 0 auto;transform:none;background:repeating-linear-gradient(120deg,#ff80d7 0 4px,transparent 4px 7px)}
-body.jt2-active.jt2-standard[data-jt-print=neon]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=neon]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=neon]:not(.jp-mine):not(.jp-plain) q{box-decoration-break:clone;-webkit-box-decoration-break:clone;background:linear-gradient(96deg,#283d5b99,#65306c45);border-inline-start:2px solid #58edf7;padding-inline:.25em;text-shadow:0 0 .5em #fc5bb755}
-body.jt2-active.jt2-standard[data-jt-print=neon]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=neon]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=neon]:not(.jp-mine):not(.jp-flat) em{color:#c8b8ed;font-style:normal}
-body.jt2-active.jt2-standard[data-jt-print=neon]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>blockquote[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]){border-inline-start:3px solid #59f9ff;background:#091424;padding:.45em .7em}
-body.jt2-active.jt2-standard[data-jt-print=neon]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]) #jt2-dock.jt2-ui{border-inline-start:2px solid #64faff;border-radius:0;box-shadow:0 0 0 1px #622d6d}
+body.jt2-active.jt2-standard[data-jt-print=neon]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>blockquote[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]){border-inline-start:3px solid #59f9ff;background:#091424;padding:.45em .7em}
+body.jt2-active.jt2-standard[data-jt-print=neon]:not(.jt2-safe,.jt3-lite,.jt2-focus,[data-jt2-mode=talk]) #jt2-dock.jt2-ui{border-inline-start:2px solid #64faff;border-radius:0;box-shadow:0 0 0 1px #622d6d}
 body #jt2-panel .jp-proof[data-print-sample=neon]{background:repeating-linear-gradient(0deg,#090f2200 0 21px,#6bc0e60c 21px 22px),#101225;border-left:3px solid #64fafe;border-radius:0}
 
 /* Case notes. The editing surface is ruled like a typewritten form. */
@@ -3153,19 +3120,19 @@ body.jt2-active[data-jt-press=file] #jt2-panel.jt2-ui[data-page=marks] #jt2-inde
 body.jt2-active[data-jt-press=file] #jt2-panel.jt2-ui[data-page=marks] #jt2-index>.jt2-index-row:nth-child(even){margin-left:8px}
 body.jt2-active[data-jt-press=file] #jt2-panel.jt2-ui[data-page=marks] #jt2-index>.jt2-index-row+.jt2-index-row::after{content:"";position:absolute;top:-18px;left:24px;height:23px;width:2px;background:#932e21;rotate:19deg;pointer-events:none}
 body.jt2-active[data-jt-press=file] #jt2-panel.jt2-ui[data-page=toc] #jt2-index>.jt2-index-row{border-radius:0 6px 0 0;box-shadow:0 -2px 0 #b59668;margin-top:10px;border-bottom:0}
-body.jt2-active.jt2-standard[data-jt-print=file]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*)),
+body.jt2-active.jt2-standard[data-jt-print=file]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment))),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=file]:not(.jp-mine) h3{padding:.36em .35em .4em;text-align:left;border-block:3px double #533f32;background:transparent;color:#3d3026;font-size:1.26em;letter-spacing:.2em}
-body.jt2-active.jt2-standard[data-jt-print=file]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::before,
+body.jt2-active.jt2-standard[data-jt-print=file]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::before,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=file]:not(.jp-mine) h3::before{display:none}
-body.jt2-active.jt2-standard[data-jt-print=file]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::after,
+body.jt2-active.jt2-standard[data-jt-print=file]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::after,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=file]:not(.jp-mine) h3::after{display:none}
-body.jt2-active.jt2-standard[data-jt-print=file]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=file]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=file]:not(.jp-mine):not(.jp-plain) q{font-variant-numeric:tabular-nums;text-decoration:underline #9546319c 1px;text-underline-offset:.22em}
-body.jt2-active.jt2-standard[data-jt-print=file]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=file]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=file]:not(.jp-mine):not(.jp-flat) em{font-style:normal;color:#863123;background:linear-gradient(transparent 76%,#bc613320 76%)}
-body.jt2-active.jt2-standard[data-jt-print=file]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=file]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=file]:not(.jp-mine) p{font-variant-numeric:tabular-nums;background:repeating-linear-gradient(to bottom,transparent 0 calc(1lh - 1px),#82543220 calc(1lh - 1px) 1lh)}
-body.jt2-active.jt2-standard[data-jt-print=file]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]) #jt2-dock.jt2-ui{border-radius:0 2px 2px 0;border-block:3px double #735139}
+body.jt2-active.jt2-standard[data-jt-print=file]:not(.jt2-safe,.jt3-lite,.jt2-focus,[data-jt2-mode=talk]) #jt2-dock.jt2-ui{border-radius:0 2px 2px 0;border-block:3px double #735139}
 body #jt2-panel .jp-proof[data-print-sample=file]{border:1px solid #998464;background:linear-gradient(90deg,transparent 12px,#8a302852 12px 13px,transparent 13px),#f7f1e4;padding-left:23px}
 
 /* A deep-sea instrument. Arc and figures report the real reading position. */
@@ -3192,18 +3159,18 @@ body.jt2-active[data-jt-press=tide] #jt2-panel.jt2-ui[data-page=reading] .jp-sca
 body.jt2-active[data-jt-press=tide] #jt2-panel.jt2-ui[data-page=toc] #jt2-index>.jt2-index-row{border-bottom:1px dashed #78cae274;border-radius:0}
 body.jt2-active[data-jt-press=tide] #jt2-panel.jt2-ui[data-page=toc] #jt2-index{padding-inline-start:12px;background:repeating-linear-gradient(#89d7eb88 0 1px,transparent 1px 8px) left 0/5px 100% no-repeat}
 body.jt2-active[data-jt-press=tide] #jt2-panel.jt2-ui[data-page=marks] .jt2-index-row{border-radius:34px 18px 30px 7px}
-body.jt2-active.jt2-standard[data-jt-print=tide]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*)),
+body.jt2-active.jt2-standard[data-jt-print=tide]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment))),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=tide]:not(.jp-mine) h3{color:#afece0;text-align:center;padding:1.15em 0 .95em;letter-spacing:.26em;background:radial-gradient(ellipse at 50% 0%,#4cb5ae33,transparent 70%);border:0}
-body.jt2-active.jt2-standard[data-jt-print=tide]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::before,
+body.jt2-active.jt2-standard[data-jt-print=tide]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::before,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=tide]:not(.jp-mine) h3::before{width:9px;height:9px;top:7px;left:50%;transform:none;background:transparent;border:1px solid currentColor;border-radius:50%;box-shadow:12px 6px 0 -3px currentColor,-9px 8px 0 -3px currentColor}
-body.jt2-active.jt2-standard[data-jt-print=tide]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::after,
+body.jt2-active.jt2-standard[data-jt-print=tide]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::after,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=tide]:not(.jp-mine) h3::after{inset:auto 24% 0;width:52%;height:8px;background:radial-gradient(ellipse at 50% -2px,transparent 52%,#7fd4dc 55% 62%,transparent 65%) center/24px 9px repeat-x;transform:none}
-body.jt2-active.jt2-standard[data-jt-print=tide]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=tide]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=tide]:not(.jp-mine):not(.jp-plain) q{color:#ffd9b3;letter-spacing:.09em}
-body.jt2-active.jt2-standard[data-jt-print=tide]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=tide]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=tide]:not(.jp-mine):not(.jp-flat) em{color:#98e9e6;font-style:normal}
-body.jt2-active.jt2-standard[data-jt-print=tide]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>blockquote[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]){border:none;text-align:center;margin-block:1.1em;color:#9cebe1}
-body.jt2-active.jt2-standard[data-jt-print=tide]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]) #jt2-dock.jt2-ui{border-radius:30px;border:1px solid #568992;background:linear-gradient(152deg,#174a56,#081d2c)}
+body.jt2-active.jt2-standard[data-jt-print=tide]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>blockquote[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]){border:none;text-align:center;margin-block:1.1em;color:#9cebe1}
+body.jt2-active.jt2-standard[data-jt-print=tide]:not(.jt2-safe,.jt3-lite,.jt2-focus,[data-jt2-mode=talk]) #jt2-dock.jt2-ui{border-radius:30px;border:1px solid #568992;background:linear-gradient(152deg,#174a56,#081d2c)}
 body #jt2-panel .jp-proof[data-print-sample=tide]{background:radial-gradient(ellipse at 60% -40%,#285d75,#0c2f38 74%);border-radius:60px 60px 12px 12px;padding:21px 24px}
 
 /* The theatre. Matte velvet wings, a lunette, and gilt type on the programme. */
@@ -3226,19 +3193,19 @@ body.jt2-active[data-jt-press=moon] #jt2-panel.jt2-ui[data-page=reading] .jp-mod
 body.jt2-active[data-jt-press=moon] #jt2-panel.jt2-ui[data-page=reading] .jp-mode .jt2-segment button[aria-pressed=true]{background:linear-gradient(90deg,transparent,#9d2349,transparent);color:#fff0dc}
 body.jt2-active[data-jt-press=moon] #jt2-panel.jt2-ui[data-page=reading] .jp-scale .jt2-rows{padding:6px 10px;border:1px solid #ac7b58;outline:1px solid #92695a66;outline-offset:-5px;box-shadow:0 0 24px #0005;background:#29151f}
 body.jt2-active[data-jt-press=moon] #jt2-panel.jt2-ui:is([data-page=toc],[data-page=marks]) #jt2-index .jt2-index-row{border-block:1px solid #99695088;background:linear-gradient(105deg,#53182a,#321522);border-radius:2px 20px}
-body.jt2-active.jt2-standard[data-jt-print=moon]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*)),
+body.jt2-active.jt2-standard[data-jt-print=moon]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment))),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=moon]:not(.jp-mine) h3{position:relative;text-align:center;font-weight:500;color:#f7cf98;padding:1.15em .5em .85em;letter-spacing:.21em;border:none;background:radial-gradient(ellipse at 50% 115%,#90244675,transparent 70%)}
-body.jt2-active.jt2-standard[data-jt-print=moon]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::before,
+body.jt2-active.jt2-standard[data-jt-print=moon]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::before,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=moon]:not(.jp-mine) h3::before{inset:0 auto auto calc(50% - .35em);width:.7em;height:.7em;background:transparent;transform:rotate(-30deg);border-radius:100%;box-shadow:inset .18em -.075em currentColor}
-body.jt2-active.jt2-standard[data-jt-print=moon]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::after,
+body.jt2-active.jt2-standard[data-jt-print=moon]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::after,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=moon]:not(.jp-mine) h3::after{inset:auto 10% .1em;width:80%;height:4px;border-top:1px solid #bc926f;border-bottom:1px solid #bc926f80;background:none;transform:none}
-body.jt2-active.jt2-standard[data-jt-print=moon]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))+p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::first-letter,
+body.jt2-active.jt2-standard[data-jt-print=moon]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))+p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::first-letter,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=moon]:not(.jp-mine) h3+p::first-letter{font-family:"Xingxie-xiaowei",var(--jt-serif);font-size:1.75em;line-height:1;color:#f1b487;padding-right:.05em}
-body.jt2-active.jt2-standard[data-jt-print=moon]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=moon]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=moon]:not(.jp-mine):not(.jp-plain) q{color:#ffcfaf;text-decoration:underline;text-decoration-color:#a83b5d;text-underline-offset:.26em}
-body.jt2-active.jt2-standard[data-jt-print=moon]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=moon]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=moon]:not(.jp-mine):not(.jp-flat) em{color:#f6a3b5;letter-spacing:.1em}
-body.jt2-active.jt2-standard[data-jt-print=moon]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>blockquote[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]){border:0;border-block:1px solid #cd966655;text-align:center;padding:.8em 1em}
+body.jt2-active.jt2-standard[data-jt-print=moon]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>blockquote[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]){border:0;border-block:1px solid #cd966655;text-align:center;padding:.8em 1em}
 
 /* A celestial atlas. Plotting marks, nested rings, two small axis controls. */
 body.jt2-active[data-jt-press=cosmos] #jt2-panel.jt2-ui[data-page=reading]>.jt2-content{background:radial-gradient(circle,#9ec2dc44 .65px,transparent 1px) 4px 3px/17px 17px,#101f38}
@@ -3263,17 +3230,17 @@ body.jt2-active[data-jt-press=cosmos] #jt2-panel.jt2-ui[data-page=reading] .jp-f
 body.jt2-active[data-jt-press=cosmos] #jt2-panel.jt2-ui[data-page=reading] .jp-face .jt2-segment button[aria-pressed=true]{border:3px double #f9d78c;box-shadow:0 0 12px #71bdff35}
 body.jt2-active[data-jt-press=cosmos] #jt2-panel.jt2-ui[data-page=toc] #jt2-index{background:linear-gradient(#6581ab,#6581ab) 6px 0/1px 100% no-repeat;padding-left:12px}
 body.jt2-active[data-jt-press=cosmos] #jt2-panel.jt2-ui[data-page=toc] .jt2-index-row{border:0;border-bottom:1px dotted #c59d72;border-radius:0}
-body.jt2-active.jt2-standard[data-jt-print=cosmos]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*)),
+body.jt2-active.jt2-standard[data-jt-print=cosmos]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment))),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=cosmos]:not(.jp-mine) h3{color:#ffe1a9;border:0;text-align:left;padding:1.25em 0 .48em .1em;letter-spacing:.14em;background:linear-gradient(90deg,#9ebed8 40%,transparent 40%) left 0 bottom 0/11px 1px repeat-x}
-body.jt2-active.jt2-standard[data-jt-print=cosmos]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::before,
+body.jt2-active.jt2-standard[data-jt-print=cosmos]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::before,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=cosmos]:not(.jp-mine) h3::before{inset:0 auto auto 0;width:1.55em;height:.63em;border-radius:100%;border:1px solid currentColor;background:radial-gradient(circle,currentColor .25em,transparent .26em);transform:rotate(-22deg)}
-body.jt2-active.jt2-standard[data-jt-print=cosmos]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::after,
+body.jt2-active.jt2-standard[data-jt-print=cosmos]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::after,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=cosmos]:not(.jp-mine) h3::after{inset:.32em 3% auto 19%;height:6px;width:78%;background:radial-gradient(circle,#ffe3a9 2px,transparent 3px) right/33% 6px repeat-x,linear-gradient(90deg,transparent,#8099ad) center/100% 1px no-repeat;transform:none}
-body.jt2-active.jt2-standard[data-jt-print=cosmos]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=cosmos]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=cosmos]:not(.jp-mine):not(.jp-plain) q{font-weight:600;color:#cfe7ff;letter-spacing:.075em}
-body.jt2-active.jt2-standard[data-jt-print=cosmos]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=cosmos]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=cosmos]:not(.jp-mine):not(.jp-flat) em{font-style:normal;letter-spacing:.15em;color:#e5c998}
-body.jt2-active.jt2-standard[data-jt-print=cosmos]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>blockquote[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]){border:1px dashed #80a3c488;padding:.75em 1.15em;background:#1e304f66}
+body.jt2-active.jt2-standard[data-jt-print=cosmos]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>blockquote[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]){border:1px dashed #80a3c488;padding:.75em 1.15em;background:#1e304f66}
 
 /* Summer exercise book. A comic sun, a loose memo and a school timetable. */
 body.jt2-active[data-jt-press=summer] #jt2-panel.jt2-ui[data-page=reading]>.jt2-content{padding:14px 16px 20px;background:linear-gradient(#9bd5e638 1px,transparent 1px) 0 0/17px 17px,linear-gradient(90deg,#9bd5e638 1px,transparent 1px) 0 0/17px 17px,#fcffff}
@@ -3302,17 +3269,17 @@ body.jt2-active[data-jt-press=summer] #jt2-panel.jt2-ui[data-page=reading] .jp-s
 body.jt2-active[data-jt-press=summer] #jt2-panel.jt2-ui[data-page=reading] .jp-scale .jt2-row label{flex:0 0 43px;text-align:center;font:16px/1.2 "Xingxie-kuaile",var(--jt-sans)}
 body.jt2-active[data-jt-press=summer] #jt2-panel.jt2-ui[data-page=marks] #jt2-index>.jt2-index-row{border:1.5px solid #193c53;background:#fffbe1;border-radius:0;box-shadow:3px 3px #7bcad9}
 body.jt2-active[data-jt-press=summer] #jt2-panel.jt2-ui[data-page=toc] #jt2-index>.jt2-index-row:nth-child(odd){background-color:#fff2ad}
-body.jt2-active.jt2-standard[data-jt-print=summer]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*)),
+body.jt2-active.jt2-standard[data-jt-print=summer]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment))),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=summer]:not(.jp-mine) h3{margin:1em 0 1.15em;text-align:left;width:fit-content;max-width:96%;color:#103d57;background:#ffe069;padding:.12em .6em;border:2px solid #153b50;border-radius:2px;box-shadow:4px 4px #1893b1;letter-spacing:.06em;transform:rotate(-2deg)}
-body.jt2-active.jt2-standard[data-jt-print=summer]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::before,
+body.jt2-active.jt2-standard[data-jt-print=summer]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::before,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=summer]:not(.jp-mine) h3::before{display:none;content:none}
-body.jt2-active.jt2-standard[data-jt-print=summer]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::after,
+body.jt2-active.jt2-standard[data-jt-print=summer]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::after,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=summer]:not(.jp-mine) h3::after{width:1em;height:.9em;right:-1.2em;left:auto;top:-.4em;transform:rotate(23deg);background:repeating-conic-gradient(from 4deg at 0 100%,#17526d 0 7deg,transparent 7deg 31deg);clip-path:polygon(0% 70%,27% 0%,99% 9%,100% 71%,28% 100%)}
-body.jt2-active.jt2-standard[data-jt-print=summer]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=summer]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=summer]:not(.jp-mine):not(.jp-plain) q{border-radius:.7em .7em .7em 0;background:#d4f4ff;color:#155070;box-shadow:0 1px #3f98ac;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:.04em .15em;font-weight:650}
-body.jt2-active.jt2-standard[data-jt-print=summer]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=summer]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=summer]:not(.jp-mine):not(.jp-flat) em{color:#13516a;background:linear-gradient(transparent 68%,#ffdf72 68%);font-style:normal}
-body.jt2-active.jt2-standard[data-jt-print=summer]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>blockquote[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]){border:1px dashed #397a8a;background:#fff9d8;border-radius:4px}
+body.jt2-active.jt2-standard[data-jt-print=summer]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>blockquote[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]){border:1px dashed #397a8a;background:#fff9d8;border-radius:4px}
 
 /* Illuminated folios. Gold rules, jewel panes, a versal and an altar's symmetry. */
 body.jt2-active[data-jt-press=chapel] #jt2-panel.jt2-ui[data-page=reading]>.jt2-content{background:linear-gradient(90deg,#8c6b3455 1px,transparent 1px) left 6px top/3px 100% no-repeat,linear-gradient(-90deg,#8c6b3455 1px,transparent 1px) right 6px top/3px 100% no-repeat,radial-gradient(ellipse at top,#fff9ea,#efe2bf);padding-inline:17px}
@@ -3338,19 +3305,19 @@ body.jt2-active[data-jt-press=chapel] #jt2-panel.jt2-ui[data-page=reading] .jp-s
 body.jt2-active[data-jt-press=chapel] #jt2-panel.jt2-ui[data-page=toc] #jt2-index{counter-reset:verses;border:3px double #b39052;padding:4px}
 body.jt2-active[data-jt-press=chapel] #jt2-panel.jt2-ui[data-page=toc] .jt2-index-row{counter-increment:verses;border-radius:0;border-bottom:1px solid #c59f5f}
 body.jt2-active[data-jt-press=chapel] #jt2-panel.jt2-ui[data-page=marks] #jt2-index>.jt2-index-row{border-inline-start:5px solid #8b3240;border-radius:0}
-body.jt2-active.jt2-standard[data-jt-print=chapel]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*)),
+body.jt2-active.jt2-standard[data-jt-print=chapel]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment))),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=chapel]:not(.jp-mine) h3{color:#762239;padding:1.05em 0 .32em;border:0;border-bottom:3px double #b88b47;font-weight:400;text-align:center;letter-spacing:.2em}
-body.jt2-active.jt2-standard[data-jt-print=chapel]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::before,
+body.jt2-active.jt2-standard[data-jt-print=chapel]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::before,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=chapel]:not(.jp-mine) h3::before{width:1.25em;height:1.25em;top:-.18em;left:calc(50% - .62em);border-radius:50%;transform:none;border:2px solid #a97b37;background:radial-gradient(circle,#d4ab64 12%,transparent 16%),repeating-conic-gradient(#832e45 0 17deg,#c29d55 17deg 22deg,#275377 22deg 40deg,#c29d55 40deg 45deg)}
-body.jt2-active.jt2-standard[data-jt-print=chapel]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::after,
+body.jt2-active.jt2-standard[data-jt-print=chapel]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::after,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=chapel]:not(.jp-mine) h3::after{width:70%;inset:.4em 15% auto;height:3px;background:linear-gradient(90deg,transparent,#aa8146 35%,transparent 35% 65%,#aa8146 65%,transparent);transform:none}
-body.jt2-active.jt2-standard[data-jt-print=chapel]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))+p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::first-letter,
+body.jt2-active.jt2-standard[data-jt-print=chapel]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))+p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::first-letter,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=chapel]:not(.jp-mine) h3+p::first-letter{display:inline;color:#ffe8ad;background:#79223b;font:1.62em/1 "Xingxie-mashan",var(--jt-serif);border:3px double #c6964b;margin-right:.11em;padding:0 .1em}
-body.jt2-active.jt2-standard[data-jt-print=chapel]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=chapel]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=chapel]:not(.jp-mine):not(.jp-plain) q{color:#80253f;font-weight:600;letter-spacing:.1em}
-body.jt2-active.jt2-standard[data-jt-print=chapel]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=chapel]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=chapel]:not(.jp-mine):not(.jp-flat) em{font-style:normal;color:#164b67}
-body.jt2-active.jt2-standard[data-jt-print=chapel]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>blockquote[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]){margin:1.2em .3em;text-align:center;border:3px double #af8949;background:#fff8e9}
+body.jt2-active.jt2-standard[data-jt-print=chapel]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>blockquote[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]){margin:1.2em .3em;text-align:center;border:3px double #af8949;background:#fff8e9}
 
 /* The record shop. Letterpress masthead, sleeve and two columns of print. */
 body.jt2-active[data-jt-press=retro] #jt2-panel.jt2-ui[data-page=reading]>.jt2-content{padding-inline:15px;background:linear-gradient(90deg,#82622a0e 50%,transparent 50%) center/5px 100%,#f6ebce}
@@ -3384,19 +3351,19 @@ body.jt2-active[data-jt-press=retro] #jt2-panel.jt2-ui[data-page=reading] .jp-fa
 body.jt2-active[data-jt-press=retro] #jt2-panel.jt2-ui[data-page=reading] .jp-face .jt2-segment button[data-choice]{border:0;border-radius:0}
 body.jt2-active[data-jt-press=retro] #jt2-panel.jt2-ui[data-page=toc] .jt2-index-row{border-radius:0;border-bottom:3px double #275144}
 body.jt2-active[data-jt-press=retro] #jt2-panel.jt2-ui[data-page=marks] .jt2-index-row{background:linear-gradient(90deg,#183e37 4px,#fcf3d7 4px);border:1px solid #9b774c;border-radius:0}
-body.jt2-active.jt2-standard[data-jt-print=retro]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*)),
+body.jt2-active.jt2-standard[data-jt-print=retro]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment))),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=retro]:not(.jp-mine) h3{width:100%;text-align:center;padding:.23em .8em;border:0;border-top:4px double #12453c;border-bottom:2px solid #12453c;color:#23362d;letter-spacing:.23em;font-weight:600}
-body.jt2-active.jt2-standard[data-jt-print=retro]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::before,
+body.jt2-active.jt2-standard[data-jt-print=retro]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::before,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=retro]:not(.jp-mine) h3::before{inset:15% auto auto 0;width:.38em;height:70%;background:repeating-linear-gradient(90deg,#a7351d 0 2px,transparent 2px 4px);transform:none}
-body.jt2-active.jt2-standard[data-jt-print=retro]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::after,
+body.jt2-active.jt2-standard[data-jt-print=retro]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::after,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=retro]:not(.jp-mine) h3::after{inset:15% 0 auto auto;width:.38em;height:70%;background:repeating-linear-gradient(90deg,#a7351d 0 2px,transparent 2px 4px);transform:none}
-body.jt2-active.jt2-standard[data-jt-print=retro]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=retro]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=retro]:not(.jp-mine) p{font-variant-numeric:oldstyle-nums}
-body.jt2-active.jt2-standard[data-jt-print=retro]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=retro]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=retro]:not(.jp-mine):not(.jp-plain) q{color:#7c241e;letter-spacing:.085em;text-decoration:underline dotted #a87156;text-underline-offset:.22em}
-body.jt2-active.jt2-standard[data-jt-print=retro]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=retro]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=retro]:not(.jp-mine):not(.jp-flat) em{color:#1d5447;font-style:normal}
-body.jt2-active.jt2-standard[data-jt-print=retro]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>blockquote[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]){border-block:1px solid #8e754f;border-inline:5px double #1f5446;padding:.5em 1em}
+body.jt2-active.jt2-standard[data-jt-print=retro]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>blockquote[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]){border-block:1px solid #8e754f;border-inline:5px double #1f5446;padding:.5em 1em}
 
 /* Field radio. Cut sheet metal and a surveyor's diagonal warning stripe. */
 body.jt2-active[data-jt-press=dust] #jt2-panel.jt2-ui[data-page=reading]>.jt2-content{padding-inline:13px;background:radial-gradient(ellipse at right top,#604636,#281f1a 55%),#2f241f}
@@ -3421,19 +3388,19 @@ body.jt2-active[data-jt-press=dust] #jt2-panel.jt2-ui[data-page=reading] .jp-mod
 body.jt2-active[data-jt-press=dust] #jt2-panel.jt2-ui[data-page=reading] .jp-layout .jt2-heading{padding-right:6px}
 body.jt2-active[data-jt-press=dust] #jt2-panel.jt2-ui[data-page=marks] .jt2-index-row{border-radius:0;background:linear-gradient(105deg,#503623 60%,#38291f 60%);border:1px solid #bd8758}
 body.jt2-active[data-jt-press=dust] #jt2-panel.jt2-ui[data-page=toc] #jt2-index{border-left:3px dashed #fbb45f;padding-left:5px}
-body.jt2-active.jt2-standard[data-jt-print=dust]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*)),
+body.jt2-active.jt2-standard[data-jt-print=dust]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment))),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=dust]:not(.jp-mine) h3{background:#f2aa58;color:#291d12;border:none;padding:.21em .45em .23em .6em;width:fit-content;max-width:100%;font-weight:800;letter-spacing:.025em;text-align:left;box-shadow:4px 4px #15110e;clip-path:polygon(0 0,100% 0,100% calc(100% - .36em),calc(100% - .36em) 100%,0 100%)}
-body.jt2-active.jt2-standard[data-jt-print=dust]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::before,
+body.jt2-active.jt2-standard[data-jt-print=dust]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::before,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=dust]:not(.jp-mine) h3::before{inset:0 auto 0 0;width:.27em;height:100%;background:repeating-linear-gradient(-45deg,#2f2019 0 3px,transparent 3px 6px);transform:none}
-body.jt2-active.jt2-standard[data-jt-print=dust]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::after,
+body.jt2-active.jt2-standard[data-jt-print=dust]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::after,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=dust]:not(.jp-mine) h3::after{display:none;content:none}
-body.jt2-active.jt2-standard[data-jt-print=dust]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):first-child:not(:has(*)),
+body.jt2-active.jt2-standard[data-jt-print=dust]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):first-child:not(:has(*)),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=dust]:not(.jp-mine) h3+p{border-left:3px solid #e9914c;padding-left:.65em}
-body.jt2-active.jt2-standard[data-jt-print=dust]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=dust]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=dust]:not(.jp-mine):not(.jp-plain) q{color:#ffcf83;font-weight:700;background:#542a16;padding-inline:.09em}
-body.jt2-active.jt2-standard[data-jt-print=dust]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=dust]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=dust]:not(.jp-mine):not(.jp-flat) em{color:#edc19e;font-style:normal;letter-spacing:.05em}
-body.jt2-active.jt2-standard[data-jt-print=dust]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>blockquote[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]){border:1px dashed #eaa35d;border-inline-start:6px solid #eaa35d;background:#2e1e16;padding:.5em .75em}
+body.jt2-active.jt2-standard[data-jt-print=dust]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>blockquote[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]){border:1px dashed #eaa35d;border-inline-start:6px solid #eaa35d;background:#2e1e16;padding:.5em .75em}
 
 /* Arctic picture-book, distant pines, snow and the lights in a cabin. */
 body.jt2-active[data-jt-press=aurora] #jt2-panel.jt2-ui[data-page=reading]>.jt2-content{background:radial-gradient(circle at 40% -15%,#3e6866,transparent 55%),#112c30;padding-inline:15px}
@@ -3463,17 +3430,17 @@ body.jt2-active[data-jt-press=aurora] #jt2-panel.jt2-ui[data-page=reading] .jp-s
 body.jt2-active[data-jt-press=aurora] #jt2-panel.jt2-ui[data-page=reading] .jp-scale .jt2-row output{font:italic 14px/1.1 Georgia,var(--jt-serif);color:#d5ccff}
 body.jt2-active[data-jt-press=aurora] #jt2-panel.jt2-ui[data-page=marks] #jt2-index .jt2-index-row{border-radius:24px 8px 32px 8px;border-top:2px solid #a8dcd8;background:linear-gradient(115deg,#243e47,#133b3b)}
 body.jt2-active[data-jt-press=aurora] #jt2-panel.jt2-ui[data-page=toc] #jt2-index .jt2-index-row{border-bottom:1px dashed #91c2c388}
-body.jt2-active.jt2-standard[data-jt-print=aurora]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*)),
+body.jt2-active.jt2-standard[data-jt-print=aurora]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment))),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=aurora]:not(.jp-mine) h3{text-align:center;letter-spacing:.125em;font-weight:400;color:#cbffe7;padding:1.16em 0 .45em;border:0;background:linear-gradient(150deg,transparent 16%,#6afbe129 41%,transparent 52%,#c4a0ff35 61%,transparent 80%);border-radius:65% 35% 75% 22%/55% 30% 40% 28%}
-body.jt2-active.jt2-standard[data-jt-print=aurora]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::before,
+body.jt2-active.jt2-standard[data-jt-print=aurora]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::before,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=aurora]:not(.jp-mine) h3::before{width:7px;height:7px;inset:.35em auto auto 43%;transform:rotate(45deg);border-radius:1px;background:#e7ceff;box-shadow:12px -18px 0 -1px #d8fff2,24px -22px 0 -2px #ffdd99,-18px 24px 0 -2px #a9efef,24px -46px 0 -2px #a9ffff}
-body.jt2-active.jt2-standard[data-jt-print=aurora]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::after,
+body.jt2-active.jt2-standard[data-jt-print=aurora]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::after,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=aurora]:not(.jp-mine) h3::after{inset:auto 16% -.02em;width:68%;height:4px;border:0;background:radial-gradient(circle,#beebf8 1px,transparent 2px) center/16px 4px;transform:none}
-body.jt2-active.jt2-standard[data-jt-print=aurora]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=aurora]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=aurora]:not(.jp-mine):not(.jp-plain) q{color:#dcceff;background:linear-gradient(transparent 75%,#987ec13b 75%);letter-spacing:.05em}
-body.jt2-active.jt2-standard[data-jt-print=aurora]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=aurora]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=aurora]:not(.jp-mine):not(.jp-flat) em{font-style:normal;color:#a3e8d8}
-body.jt2-active.jt2-standard[data-jt-print=aurora]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>blockquote[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]){background:linear-gradient(130deg,#285254,#1b3542);border-radius:26px 6px;border:none;padding:.8em 1em}
+body.jt2-active.jt2-standard[data-jt-print=aurora]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>blockquote[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]){background:linear-gradient(130deg,#285254,#1b3542);border-radius:26px 6px;border:none;padding:.8em 1em}
 
 /* A Swiss poster pared down to figures, a single spot colour and one baseline. */
 body.jt2-active[data-jt-press=white] #jt2-panel.jt2-ui[data-page=reading]>.jt2-content{background:#fcfcfa;padding:12px 18px 20px}
@@ -3506,17 +3473,17 @@ body.jt2-active[data-jt-press=white] #jt2-panel.jt2-ui[data-page=reading] .jp-sc
 body.jt2-active[data-jt-press=white] #jt2-panel.jt2-ui[data-page=reading] .jp-scale .jt2-row input[type=range]::-webkit-slider-thumb{background:#b93223;border:0;border-radius:0;box-shadow:none;width:8px;height:20px;clip-path:none}
 body.jt2-active[data-jt-press=white] #jt2-panel.jt2-ui:is([data-page=marks],[data-page=toc]) #jt2-index .jt2-index-row{border:0;border-top:1px solid #141e22;border-radius:0;box-shadow:none;background:none}
 body.jt2-active[data-jt-press=white] #jt2-panel.jt2-ui[data-page=marks] #jt2-index .jt2-index-row.is-current{border-left:4px solid #b93827}
-body.jt2-active.jt2-standard[data-jt-print=white]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*)),
+body.jt2-active.jt2-standard[data-jt-print=white]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment))),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=white]:not(.jp-mine) h3{text-align:left;padding:0 0 .48em 0;margin:1.4em 0 .92em;font:800 calc(var(--jt2-size)*1.67)/1.18 var(--jt2-headingFont,var(--jp-head));letter-spacing:-.035em;color:#161c1e;border:0;border-bottom:2px solid #161c1e;background:none}
-body.jt2-active.jt2-standard[data-jt-print=white]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::before,
+body.jt2-active.jt2-standard[data-jt-print=white]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::before,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=white]:not(.jp-mine) h3::before{display:none;content:none}
-body.jt2-active.jt2-standard[data-jt-print=white]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(*))::after,
+body.jt2-active.jt2-standard[data-jt-print=white]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk])[data-jt2-title=classic] #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>:is(h1,h2):not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]):not(:has(:not(span.text_segment)))::after,
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=white]:not(.jp-mine) h3::after{width:.34em;height:.34em;inset:auto auto -1px 0;transform:none;background:#b83c28}
-body.jt2-active.jt2-standard[data-jt-print=white]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=white]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-quote #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) q[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=white]:not(.jp-mine):not(.jp-plain) q{color:#121719;font-weight:700;letter-spacing:0}
-body.jt2-active.jt2-standard[data-jt-print=white]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
+body.jt2-active.jt2-standard[data-jt-print=white]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]).jt2-aside #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>p[data-jt2-prose=paragraph]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]) em[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]),
 body #jt2-panel.jt2-ui .jp-proof[data-print-sample=white]:not(.jp-mine):not(.jp-flat) em{color:#526261;font-style:normal}
-body.jt2-active.jt2-standard[data-jt-print=white]:not(.jt2-safe,.jt3-lite,.jt2-focus,.jt2-working,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>blockquote[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]){border:0;border-inline-start:3px solid #b83c28;padding-inline:1em 0;background:none}
+body.jt2-active.jt2-standard[data-jt-print=white]:not(.jt2-safe,.jt3-lite,[data-jt2-mode=talk]) #sheld #chat>.mes[is_user=false][is_system=false]:not(.smallSysMes)>.mes_block>.mes_text>blockquote[data-jt2-prose]:not([class],[style],[hidden],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[role]){border:0;border-inline-start:3px solid #b83c28;padding-inline:1em 0;background:none}
 
 @media (prefers-reduced-motion:reduce){body.jt2-active[data-jt-press] #jt2-panel.jt2-ui .jp-plate *{animation:none!important;transition:none!important}}
 body.jt3-lite #jt2-panel.jt2-ui .jp-plate{display:none}

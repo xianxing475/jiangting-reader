@@ -60,6 +60,7 @@ export const editions={
     file:{
         detail:'打字机、纸质卷宗与证物便签',
         crest:'M2 19V5h7l2 3h10v3M2 19l3-8h17l-3 9H2zM9 15h7M13 4h6',
+        book:'M3 5C6 4 9 4 12 6C15 4 18 4 21 5V19C18 18 15 18 12 20C9 18 6 18 3 19ZM12 6V20M16 5V12L18 10L20 12V5',
         line:'M0 8H180M0 46H180M8 15V39M13 15V39M16 15V39M24 15V39M26 15V39M32 15V39M35 15V39M41 15V39M45 15V39M52 15V39M57 15V39M59 15V39M67 15V39M74 15V39M77 15V39M84 15V39M90 15V39M98 15V39M100 15V39M120 15H170M120 21H159M120 27H164M120 33H153M120 39H157',
         bookmark:'M5 4h9l5 5v12H5zM14 4v5h5M8 12h8M8 15h7M8 18h4',
         index:'M2 5h7l3 3h10v12H2zM6 12h11M6 16h7'
@@ -106,7 +107,7 @@ export function createEngraving(){
         // All paths, labels and rules come from this fixed local catalogue.
         const scope='body[data-jt33-style="'+id+'"]';
         style.textContent=scope+'{--xx-crest:'+crest(id)+';--xx-map:'+mask(e.line,180,54,1.3)+';'+
-            '--xx-book:path("'+e.crest+'");--xx-pin:path("'+e.bookmark+'");--xx-list:path("'+e.index+'")}';
+            '--xx-book:path("'+(e.book||e.crest)+'");--xx-pin:path("'+e.bookmark+'");--xx-list:path("'+e.index+'")}';
         if(!style.isConnected)document.head.append(style);
     };
 }

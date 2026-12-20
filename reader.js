@@ -1,3 +1,10 @@
+import {chapterSettings} from './chapter-settings.js';
+import {createMigration} from './migration.js';
+import {createPostcard} from './postcard.js';
+import {createFootprints} from './footprints.js';
+import {createStory} from './story.js';
+import {createComfort} from './comfort.js';
+import {createRecall} from './recall.js';
 import {selectPrint} from './press.js';
 import {deferFrame,cancelWork} from './work.js';
 /* 星邪书房 · SillyTavern / TauriTavern
@@ -14,6 +21,7 @@ import {createSurface} from './surface.js';
 import {journal} from './journal.js';
 import {createShelf} from './shelf.js';
 import {createDialog} from './dialogs.js';
+import {createGuide} from './guide.js';
 import {createFlow} from './flow.js';
 import {createComposer} from './compose.js';
 import {createExcerpts} from './excerpts.js';
@@ -52,7 +60,7 @@ export function ensureThemes(audit){
 }
 export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagnose(){globalThis.toastr?.warning('请刷新页面，让书房各组件更新到同一版本。')}}){
     bindHost(lookup);
-    const chat=byId('chat'),prose=createProse(chat,()=>byId('chat'));
+    const chat=byId('chat'),prose=createProse(chat,()=>byId('chat'),row=>notebook?.streamChapter(row));
     const body=document.body;
     const controller=new AbortController(),off=[];
     const listen=(el,name,fn,options={})=>el?.addEventListener(name,fn,{...options,signal:controller.signal});
@@ -64,7 +72,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
     let layoutFailed=false,starting=false;
     let active=false,disposed=false,switching=false,scheduled=0,resizeJob=0;
     let notebook,panels,surface,shelf,appearance,lastSlot,previousLayout;
-    let pop,composer,excerpts,flow,autoFrame=0,autoOwned=false;
+    let pop,guide,composer,excerpts,flow,autoFrame=0,autoOwned=false;
     let kind='off',pendingView=null;
     const enabled=()=>active&&!disposed;
     const toolsOnly=()=>kind==='tools';
@@ -96,7 +104,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
         if(enabled()&&notebook.state().auto)notebook.pause(true);
         bridge.open();
     }
-    const render=open=>appearance.paint(open,bridge.sample(kind),kind==='blend'||kind==='fit',bridge.custom,kind==='fit');
+    const render=open=>appearance.paint(open,bridge.sample(kind),kind==='blend'||kind==='fit',bridge.custom,kind==='fit',comfort.value());
     const fonts=fontStore(prefs.scope,picked=>{
         if(picked==='font'||fontRoles.some(([key])=>key===picked))prefs.adjust(appearance?.get().press,{[picked]:'local'});
         if(!fonts.name){
@@ -146,7 +154,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             const next=prefs.get().prose;
             body.dataset.jt2Prose=next;
             body.classList.toggle('jt2-safe',next==='card');
-            prose.sync(next);panels.controls();
+            prose.sync(next);notebook.syncChapters();panels.controls();
             if(at)notebook.settle(at);
             return;
         }
@@ -170,6 +178,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             audit.probe();
         }
         prose.sync(prefs.get().prose);
+        notebook.syncChapters();
         panels.controls();
         if(island()){
             companion.tint(layout.palette);companion.sync();surface.adapt();companion.paint(notebook.state().auto);
@@ -212,6 +221,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
     function route(id,arg={}){
         if(!enabled())return;
         switch(id){
+            case 'guide':guide.manual();break;
             case 'bridge':imports();break;
             case 'original-ink':return bridge.reset(arg===true);
             case 'diagnose':
@@ -230,6 +240,15 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             case 'custom-write':composer.configure();break;
             case 'clear-drafts':composer.clearDrafts();break;
             case 'note':excerpts.note(arg);break;
+            case 'recall':recall.open(arg);break;
+            case 'comfort':comfort.open();break;
+            case 'recap':story.recap();break;
+            case 'chapter-settings':chapterSettings({pop,journal:notebook,route,toolsOnly});break;
+            case 'archive':story.archive();break;
+            case 'metrics':metrics();break;
+            case 'postcard':postcard(arg);break;
+            case 'backup':migration();break;
+            case 'new-file':story.edit(arg);break;
             case 'shelf':
                 if(generating()){notify('回复完成后可打开书架。');return}
                 closeDrawers();shelf.open();break;
@@ -241,9 +260,12 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
                 closeDrawers();panels.close();surface.nativeBar(false);break;
             case 'native-default':if(full())surface.nativeBar(Boolean(arg));break;
             case 'focus':
-                if(island()){notebook.holdViewport();composer.pinWriting()}
+                flow.cancel();
+                if(island()||kind==='blend')notebook.holdViewport();
+                if(island())composer.pinWriting();
                 autoOwned=false;closeDrawers();panels.close();activeUI().focus(!activeUI().focused);break;
             case 'write':
+                flow.cancel();
                 if(island())notebook.holdViewport();
                 composer.pinWriting();
                 activeUI().showForm(!activeUI().peek,!activeUI().peek);break;
@@ -263,6 +285,9 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             case 'slower':case 'faster':
                 prefs.patch({speed:appearance.get().speed+(id==='faster'?2:-2),pace:'manual'});
                 update(false);break;
+            case 'recent':
+                if(generating()){notify('回复生成完毕后即可跳转。');return}
+                composer.releasePin();panels.close();flow.open();break;
             case 'resume':{
                 const saved=notebook.state().restore;
                 if(saved)route('jump',{id:saved.id,opts:{...saved,resume:true}});
@@ -274,6 +299,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
                 panels.close();
                 void notebook.jump(arg.id,arg.opts);break;
             case 'generating':
+                flow.prepare();
                 notebook.pause();shelf.close();pop.close();excerpts.hide();
                 if(island())companion.focus(false);
                 if(!appearance.get().side)panels.close();
@@ -347,8 +373,8 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
         }
         panels.controls();surface.panelPage(panels.page(),layout);
     }
-    panels=createPanels({compact,panelChange,prefs,fonts,downloads,listen,enabled,journal:notebook,appearance,update,route,theme,notify});
-    shelf=createShelf({scope:prefs.scope,listen,onOpen:()=>{notebook.pause();notebook.record();notebook.flush();panels.close()},
+    panels=createPanels({pageGuide:page=>guide?.welcome(page),recent:()=>flow?.recent(),compact,panelChange,prefs,fonts,downloads,listen,enabled,journal:notebook,appearance,update,route,theme,notify});
+    shelf=createShelf({scope:prefs.scope,listen,route,onOpen:()=>{notebook.pause();notebook.record();notebook.flush();panels.close()},
         afterClose:action=>{
             if(action!=='native'||!enabled())return;
             if(full())route('bar');
@@ -357,11 +383,19 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
         },notify});
     const shared={prefs,listen,on,enabled,notify,route,surface:{
         get focused(){return activeUI().focused},get peek(){return activeUI().peek},
-        get running(){return activeUI().running},showForm:(...args)=>activeUI().showForm(...args)
+        get running(){return activeUI().running},showForm:(...args)=>activeUI().showForm(...args),
+        restore:()=>activeUI().focus(true)
     },journal:notebook,closePanel:()=>panels.close()};
     pop=createDialog(shared);
-    flow=createFlow(shared);
+    guide=createGuide({...shared,pop,toolsOnly,panel:panels.panel});
+    const recall=createRecall({...shared,pop});
+    const story=createStory({...shared,pop,recall});
+    const metrics=createFootprints({...shared,pop,update});
+    const postcard=createPostcard({...shared,pop});
+    const comfort=createComfort({...shared,pop,appearance,update});
+    flow=createFlow({...shared,changed:()=>{if(enabled()&&panels?.page()==='toc')panels.controls()}});
     composer=createComposer({...shared,pop});
+    const migration=createMigration({...shared,pop,composer,downloads,fonts});
     excerpts=createExcerpts({...shared,pop,composer});
     function applyView(){
         const view=pendingView;
@@ -374,7 +408,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
         if(chat.isConnected)notebook.record(pendingView?.at);
         active=false;lastLook='';notebook.leave();
         cancelWork(autoFrame);pop.close();panels.close();shelf.close();
-        frames.clear();prose.clear();composer.clear();flow.clear();excerpts.clear();
+        frames.clear();prose.clear();composer.clear();flow.clear();excerpts.clear();recall.clear();
         if(island()){companion.clear();if(kind==='fit')surface.clearAdaptive()}else surface.clear();
         appearance.clear();
         for(const cl of [...body.classList])if(cl.startsWith('jt2-'))body.classList.remove(cl);
@@ -521,7 +555,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             disposed=true;bridge.close();controller.abort();prose.clear();
             observer.disconnect();bodyWatch.disconnect();restoreNames();cancelWork(scheduled);cancelWork(resizeJob);
             for(const remove of off)remove();
-            notebook.destroy();panels.destroy();appearance.destroy();downloads.dispose();fonts.dispose();compact.destroy();
+            guide.clear();notebook.destroy();panels.destroy();appearance.destroy();downloads.dispose();fonts.dispose();compact.destroy();
         }
     }
     try{sync();void fonts.restore()}catch(e){destroy();throw e}

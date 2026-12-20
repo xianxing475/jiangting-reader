@@ -97,19 +97,18 @@ body.jt33-external {
     --jt2-soft:color-mix(in srgb,var(--jt-ink) 6%,transparent);
     --jt2-edge:color-mix(in srgb,var(--jt-sub) 23%,transparent);
     --jt2-focus:color-mix(in srgb,var(--jt-accent) 13%,var(--jt-panel));
-    --jt2-note-height:36px;--jt2-margin:14px;
+    --jt2-margin:14px;
 }
-body.jt33-external :is(#jt2-flow,#jt2-composer){min-width:0;max-width:100%;box-sizing:border-box;font:400 14px/1.5 var(--jt-sans);text-shadow:none}
-body.jt33-external :is(#jt2-flow,#jt2-composer) button,body.jt33-fit #chat .mes>button.jt2-folded{
+body.jt33-external #jt2-composer{min-width:0;max-width:100%;box-sizing:border-box;font:400 14px/1.5 var(--jt-sans);text-shadow:none}
+body.jt33-external #jt2-composer button,body.jt33-fit #chat .mes>button.jt2-folded{
     display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;cursor:pointer;box-sizing:border-box;
     width:auto;border:0;background:transparent;box-shadow:none;color:var(--jt-accent);font:500 13px/1.4 var(--jt-sans);
     padding:2px 6px;text-indent:0;letter-spacing:0;text-shadow:none;touch-action:manipulation
 }
-body.jt33-external :is(#jt2-flow,#jt2-composer) svg{flex:none;pointer-events:none}
-body.jt33-external :is(#jt2-flow,#jt2-composer)[hidden],body.jt33-external :is(#jt2-flow,#jt2-composer) [hidden]{display:none!important}
+body.jt33-external #jt2-composer svg{flex:none;pointer-events:none}
+body.jt33-external #jt2-composer[hidden],body.jt33-external #jt2-composer [hidden]{display:none!important}
 body.jt33-external #send_form #jt2-composer {background:var(--jt-panel);border-radius:8px;padding:3px 5px;flex:0 0 100%;min-width:0}
 body.jt33-external #send_form #jt2-composer .jt2-pairs{min-width:0}
-body.jt33-external #sheld #jt2-flow {padding:1px 9px}
 @media(max-width:740px),(pointer:coarse) and (max-width:1024px){
     #jt32-tools.jt32-island #jt2-panel{
         top:calc(var(--jt33-y,0px) + var(--jt33-h,100dvh));left:var(--jt33-x,0px);right:auto;

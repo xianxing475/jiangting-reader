@@ -1,0 +1,127 @@
+/* Bind the controls to the paper. Only the narrow rule follows progress.
+   No layout, animation, hit testing or native ST buttons are replaced. */
+body:where(.jt2-active.jt2-standard)[data-jt33-style]{
+    --edge-paper:var(--jt-page);--edge-mark:var(--jt-accent);
+    --edge-rule:var(--edge-mark);--edge-width:1.5px;
+    --edge-ink:color-mix(in srgb,var(--jt-ink) 80%,var(--jt-sub));
+    --edge-soft:color-mix(in srgb,var(--edge-mark) 19%,transparent);
+    --edge-sigil:var(--edge-mark);--edge-cut:50%;--edge-size:5px;--edge-angle:0deg;
+}
+/* Constellation / terminus lights / stained glass / gilt bookbinding */
+body.jt2-standard[data-jt33-style=cosmos]{
+    --edge-paper:radial-gradient(ellipse at 50% 105%,#4078a82b,transparent 70%),#101c34;
+    --edge-mark:#b7dbff;--edge-sigil:#ffdc9a;
+    --edge-rule:linear-gradient(90deg,#5683bd,#bfddf7);--edge-width:1px;
+}
+body.jt2-standard[data-jt33-style=neon]{
+    --edge-paper:linear-gradient(100deg,#15162e 10%,#17142e 92%);
+    --edge-rule:linear-gradient(90deg,#48dfd9,#8fb0ff 72%,#f98bcc);
+    --edge-sigil:#ff93d2;--edge-size:6px;--edge-cut:1px;--edge-angle:45deg;
+}
+body.jt2-standard[data-jt33-style=chapel]{
+    --edge-paper:linear-gradient(90deg,#925c1212,transparent 15% 85%,#925c1212),#faf1db;
+    --edge-rule:linear-gradient(90deg,#9b712f,#275784,#862d4a);--edge-width:2px;
+    --edge-cut:0;--edge-angle:45deg;--edge-sigil:#8c3041;
+}
+body.jt2-standard[data-jt33-style=moon]{
+    --edge-paper:linear-gradient(90deg,#25151f,#331927,#25151f);
+    --edge-mark:#f7c88f;--edge-rule:#c69769;--edge-width:1px;
+    --edge-sigil:#f696a1;--edge-cut:55% 0;--edge-angle:45deg;--edge-size:7px;
+}
+/* Washi / exercise book / diving depth gauge / tram ticket */
+body.jt2-standard[data-jt33-style=bloom]{
+    --edge-paper:radial-gradient(ellipse at 9% 105%,#f5a6ab29,transparent 55%),#fff5ef;
+    --edge-rule:linear-gradient(90deg,#dfada8,#bc626e);--edge-sigil:#ac455c;
+    --edge-size:7px;--edge-cut:70% 15%;--edge-angle:20deg;
+}
+body.jt2-standard[data-jt33-style=summer]{
+    --edge-paper:linear-gradient(0deg,#e9f6fb,#f4fbfc);
+    --edge-rule:#528aa5;--edge-width:1px;--edge-sigil:#bd7614;--edge-cut:50% 50% 0;
+}
+body.jt2-standard[data-jt33-style=tide]{
+    --edge-paper:radial-gradient(ellipse at 42% 100%,#137c8526,transparent 75%),#092833;
+    --edge-rule:linear-gradient(90deg,#368391,#89eee3);--edge-sigil:#e1fffb;--edge-size:5px;
+}
+body.jt2-standard[data-jt33-style=retro]{
+    --edge-paper:linear-gradient(180deg,#f4ecd7,#eee4cc);
+    --edge-rule:#37645a;--edge-width:2px;--edge-sigil:#964130;--edge-cut:1px;--edge-size:6px;
+}
+/* Pencil rule and red thread / survey tape / polar light / printer's dot */
+body.jt2-standard[data-jt33-style=file]{
+    --edge-paper:linear-gradient(90deg,transparent 10px,#963c2a26 10px 11px,transparent 11px),#f1ede3;
+    --edge-ink:#3e362e;--edge-rule:#994733;--edge-width:1px;--edge-cut:0;--edge-size:5px;
+}
+body.jt2-standard[data-jt33-style=dust]{
+    --edge-paper:linear-gradient(105deg,#30251f,#382c25);
+    --edge-rule:linear-gradient(90deg,#ca804b,#f9c888);--edge-cut:1px;--edge-angle:45deg;
+}
+body.jt2-standard[data-jt33-style=aurora]{
+    --edge-paper:linear-gradient(108deg,#102527,#123033 53%,#212c40);
+    --edge-rule:linear-gradient(90deg,#63e8c1,#bcbaff 75%,#b7fbea);--edge-sigil:#cafff6;
+}
+body.jt2-standard[data-jt33-style=white]{
+    --edge-paper:#fbfbfa;--edge-ink:#202526;--edge-width:1px;
+    --edge-rule:#202526;--edge-sigil:#c43529;--edge-size:6px;
+}
+
+body.jt2-active.jt2-standard[data-jt33-style]:not(.jt2-safe,.jt3-lite) #sheld #jt2-foot.jt2-ui{
+    background:var(--edge-paper);box-shadow:none;border-radius:0;color:var(--edge-ink)
+}
+body.jt2-active.jt2-standard[data-jt33-style]:not(.jt2-safe,.jt3-lite) #sheld #jt2-foot.jt2-ui .jt2-under{
+    height:var(--edge-width);background:var(--edge-soft)
+}
+body.jt2-active.jt2-standard[data-jt33-style]:not(.jt2-safe,.jt3-lite) #sheld #jt2-foot.jt2-ui .jt2-under i{
+    background:var(--edge-rule);border-radius:0
+}
+body.jt2-active.jt2-standard[data-jt33-style]:not(.jt2-safe,.jt3-lite) #sheld #jt2-foot.jt2-ui .jt2-under>b{
+    left:var(--edge-size);right:2px
+}
+body.jt2-active.jt2-standard[data-jt33-style]:not(.jt2-safe,.jt3-lite) #sheld #jt2-foot.jt2-ui .jt2-under>b::after{
+    width:var(--edge-size);height:var(--edge-size);background:var(--edge-sigil);
+    mask:none;-webkit-mask:none;clip-path:none;border-radius:var(--edge-cut);transform:translateY(-12%) rotate(var(--edge-angle))
+}
+body.jt2-active.jt2-standard[data-jt33-style]:not(.jt2-safe,.jt3-lite) #sheld #jt2-foot.jt2-ui:not(.is-rolling)>button:not(.jt2-continue,.jt2-write,.jt2-out){
+    color:var(--edge-ink);font-family:var(--xx-font);font-weight:500
+}
+body.jt2-active.jt2-standard[data-jt33-style]:not(.jt2-safe,.jt3-lite) #sheld #jt2-foot.jt2-ui>button>svg{
+    color:var(--edge-mark);width:1.32em;height:1.32em;stroke-width:1.75;flex:none
+}
+body.jt2-active.jt2-standard[data-jt33-style]:not(.jt2-safe,.jt3-lite) #sheld #jt2-foot.jt2-ui>button:is(:focus-visible,:active,[aria-pressed=true]){
+    background:var(--edge-soft);border-radius:var(--xx-round)
+}
+body.jt2-active.jt2-standard[data-jt33-style]:not(.jt2-safe,.jt3-lite) #jt2-return.jt2-ui{
+    color:var(--edge-mark);border:0;background:transparent;box-shadow:none
+}
+body.jt2-active.jt2-standard[data-jt33-style]:not(.jt2-safe,.jt3-lite) #jt2-return.jt2-ui b{color:inherit}
+body.jt2-active.jt2-standard[data-jt33-style]:not(.jt2-safe,.jt3-lite) #sheld #send_form{
+    border-color:color-mix(in srgb,var(--edge-ink) 25%,transparent);border-top-width:1px
+}
+/* Keep the desktop silhouette and the same ink as the page. */
+body.jt2-active.jt2-standard.jt2-desk[data-jt33-style]:not(.jt2-safe,.jt3-lite) #jt2-dock.jt2-ui,
+body.jt2-active.jt2-standard[data-jt33-style]:not(.jt2-safe,.jt3-lite) #jt2-excerpt.jt2-ui{
+    color:var(--edge-ink);background:var(--edge-paper);border-color:var(--edge-soft)
+}
+body.jt2-active.jt2-standard.jt2-desk[data-jt33-style=file] #jt2-dock.jt2-ui>.jt2-tool{
+    border:0;border-inline-start:2px solid #785a3f55;background:#f4efe5;box-shadow:0 1px 2px #513a232b;
+    color:var(--edge-ink);border-radius:0 5px 5px 0
+}
+body.jt2-active.jt2-standard.jt2-desk[data-jt33-style=file] #jt2-dock.jt2-ui>.jt2-tool:is(:hover,[aria-pressed=true]){
+    background:#833022;color:#fff5e6;border-inline-start-color:#68371a
+}
+body.jt2-active.jt2-standard[data-jt33-style=file] #sheld #jt2-foot.jt2-ui:not(.is-rolling)>button{
+    font-family:var(--jt-serif);letter-spacing:.045em
+}
+body.jt2-active.jt2-standard[data-jt33-style=file] #sheld #send_form:not(:focus-within){
+    background-color:var(--jt-panel);border-radius:6px;box-shadow:0 1px 2px #5b452421
+}
+/* Give the name, especially a longer generated name, the full column. */
+body[data-jt33-inlay=file] #jt2-panel.jt2-ui[data-page=toc] .jt2-index-row .jt2-place{gap:8px}
+body[data-jt33-inlay=file] #jt2-panel.jt2-ui[data-page=toc] .jt2-index-row .jt2-place small{
+    min-width:37px;font-weight:500;padding-inline:4px
+}
+body[data-jt33-inlay=file] #jt2-panel.jt2-ui[data-page=toc] .jt2-index-row.is-current .jt2-place small{
+    background:#8b301e14;color:#832b1a;border-left:3px solid currentColor
+}
+body #jt2-panel.jt2-ui[data-page=toc] .jt2-index-row .jt2-place span{
+    min-width:0;overflow-wrap:anywhere;white-space:normal;line-height:1.52
+}

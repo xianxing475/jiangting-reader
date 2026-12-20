@@ -160,5 +160,5 @@ body.jt2-active.jt2-desk:not(.jt2-focus) #sheld.jt3-extra-foot #jt2-foot {
     height:42px;margin-top:-41px;box-shadow:0 -1px var(--jt2-edge);
 }
 body.jt2-active.jt2-desk:not(.jt2-focus) #sheld.jt3-extra-foot>#chat {
-    padding-bottom:calc(41px + var(--jt2-note-gap));scroll-padding-bottom:calc(55px + var(--jt2-note-gap));
+    padding-bottom:41px;scroll-padding-bottom:55px;
 }

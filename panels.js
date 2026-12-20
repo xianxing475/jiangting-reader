@@ -1,7 +1,7 @@
 import {decoratePanel,illustrate,allowed} from './press.js';
 import {hostValue,mirrorThemes} from './theme-names.js';
 import {deferFrame,cancelWork} from './work.js';
-import {look,byId,clamp,ctx,defaults,tools,readingPercent} from './state.js';
+import {generating,look,byId,clamp,ctx,defaults,tools,readingPercent} from './state.js';
 import {icon,btn,node,make,buildPanel,showPage,renderControls,text} from './ui.js';
 import {createLibrary} from './library.js';
 import {createPlans} from './plans.js';
@@ -78,7 +78,7 @@ function createDiscovery(panel,styles,thumbnail,arrow){
     };
 }
 
-export function createPanels({compact,panelChange,prefs,fonts,downloads,listen,enabled,journal,appearance,update,route,theme,notify}){
+export function createPanels({pageGuide,recent,compact,panelChange,prefs,fonts,downloads,listen,enabled,journal,appearance,update,route,theme,notify}){
     const panel=buildPanel();
     const discovery=createDiscovery(panel,extraLooks,item=>illustration(item),icon('right',17));
     const font=make('input','jt2-font-upload',''),file=make('input','jt2-profile-upload','');
@@ -111,6 +111,17 @@ export function createPanels({compact,panelChange,prefs,fonts,downloads,listen,e
         }
         if(str)alertTimer=setTimeout(()=>{alert.hidden=true;restoreTitle()},2500);
     }
+    function undoRemoval(restore){
+        if(!restore)return;
+        flash('');alert.hidden=false;
+        const b=node('button','jt2-link','撤销');
+        b.type='button';b.dataset.jt='undo-removal';
+        alert.replaceChildren(node('span','','已删除'),b);
+        b.addEventListener('click',e=>{
+            e.stopPropagation();flash(restore()?'已恢复':'条目已变化，无法恢复。');
+        },{once:true});
+        alertTimer=setTimeout(()=>flash(''),8000);
+    }
     function ask(message,yes){
         confirm=yes;callout.hidden=!yes;
         text('span',message||'',callout);
@@ -137,9 +148,9 @@ export function createPanels({compact,panelChange,prefs,fonts,downloads,listen,e
             const r=hits[i],row=node('div','jt2-index-row'),lost=r.at<0;
             row.dataset.floor=String(r.at);
             const main=node('button','jt2-place');main.type='button';main.dataset.jt='go-'+i;main.disabled=lost;
-            main.title=lost?'原楼层已变动，请编辑重新定位。':r.quote||r.title;
+            main.title=lost?'原楼层已变动，请编辑重新定位。':r.quote||r.display||r.title;
             const idx=node('small','',lost?'失效':'#'+r.at);
-            main.append(idx,node('span','',r.quote?(r.note?'批注 · ':'摘录 · ')+r.title:r.title));
+            main.append(idx,node('span','',r.quote?(r.note?'批注 · ':'摘录 · ')+r.title:r.display||r.title));
             if(page()==='marks'&&document.body.dataset.jt33Inlay){
                 const extra=String(r.note||r.quote||'').trim();
                 if(extra&&extra!==r.title){
@@ -149,7 +160,7 @@ export function createPanels({compact,panelChange,prefs,fonts,downloads,listen,e
             }
             row.append(main);
             row.insertAdjacentHTML('beforeend',btn('edit-'+i,r.uid?'修改':'自定章名',icon('edit',16),'jt2-icon')+
-                (r.uid?btn('remove-'+i,'删除',icon('trash',16),'jt2-icon'):''));
+                (r.uid?btn('remove-'+i,r.chapter?'恢复自动章名':'删除',icon('trash',16),'jt2-icon'):''));
             if(lost)row.classList.add('lost');
             fragment.append(row);
         }
@@ -162,17 +173,20 @@ export function createPanels({compact,panelChange,prefs,fonts,downloads,listen,e
         const marks=page()==='marks',s=journal.state(),box=q('#jt2-index');
         if(fresh)rows=marks?journal.resolveList('marks'):journal.titles();
         const query=q('#jt2-query').value.trim().toLocaleLowerCase();
-        hits=rows.filter(r=>!query||[r.title,r.note,r.quote].some(s=>typeof s==='string'&&s.toLocaleLowerCase().includes(query))||'#'+r.at===query||String(r.at)===query);
+        hits=rows.filter(r=>!query||[r.title,r.display,r.note,r.quote].some(s=>typeof s==='string'&&s.toLocaleLowerCase().includes(query))||'#'+r.at===query||String(r.at)===query);
         const title=marks?'书签':'章节';
         text('#jt2-count',title+' · '+format(hits.length),panel);
         button('create').disabled=!s.available;
+        const setup=button('chapter-settings');
+        setup.disabled=!s.available||generating();
+        setup.setAttribute('aria-pressed',String(!!s.book.division?.enabled));
         button('create').setAttribute('aria-label',marks?'添加书签':'添加章节');
         button('goto-floor').disabled=!s.available;
         q('#jt2-query').placeholder='搜索'+title+'或输入楼层号';
         box.replaceChildren();max=0;
         if(!hits.length)box.append(node('div','jt2-blank',!s.available?'打开角色聊天后，就能在这里整理故事。':
             query?'没有匹配项。输入楼层号并点击「定位」可直接跳转。':marks?
-            '读到喜欢的地方，点「添加」给这段故事起个名字。':'会自动识别章节名和 Markdown 标题，也可以给当前楼层添加章名。'));
+            '读到喜欢的地方，点「添加」给这段故事起个名字。':s.book.division?.enabled?'有了角色的正文回复，章节就会出现在这里。':'会自动识别章节名和 Markdown 标题，也可以给当前楼层添加章名。'));
         more();
     }
     function highlight(id){
@@ -186,9 +200,10 @@ export function createPanels({compact,panelChange,prefs,fonts,downloads,listen,e
     function editor(r=null){
         if(!journal.state().available){notify('请先打开一段聊天。');return}
         const s=journal.state(),marks=page()==='marks';
-        editing=r?.uid||null;
         const input=q('#jt2-item-name'),floor=q('#jt2-item-id');
         const id=r&&r.at>=0?r.at:s.position.id;
+        if(!marks&&!r&&s.book.division?.enabled)r=rows.find(row=>row.at===s.position.id&&row.chapter);
+        editing=r?.uid||null;
         input.value=r?.title||'';
         input.placeholder=marks?'给书签起名':'输入章名';
         floor.value=id;floor.max=s.count-1;
@@ -259,12 +274,18 @@ export function createPanels({compact,panelChange,prefs,fonts,downloads,listen,e
     function controls(){
         if(!page())return;
         if(isList(page())){
-            const section=q('#jt2-last'),long=journal.longReply();
-            section.hidden=!long||page()!=='toc';
-            if(long){
-                section.dataset.reply=long.code;
-                button('reply-resume').disabled=!long.cursor;
-                text('small',long.cursor?'上次读到 '+asPercent(long.progress):'#'+long.id,section);
+            const section=q('#jt2-last'),notice=recent(),long=journal.longReply(notice?.id);
+            if(page()==='toc')button('chapter-settings').disabled=!journal.state().available||generating();
+            section.hidden=(!long&&!notice)||page()!=='toc';
+            if(!section.hidden){
+                section.dataset.reply=long?.code||'';
+                const head=button('reply-head'),resume=button('reply-resume');
+                head.textContent=notice?.unread?'读新内容':'从头读';
+                head.title=notice?.unread?'从未读处开始':'从这条回复开头读';
+                head.setAttribute('aria-label',head.title);
+                resume.hidden=resume.disabled=!long?.cursor;
+                text('strong',notice?'最新回复':'最近的长回复',section);
+                text('small',notice?.label||(long.cursor?'上次读到 '+asPercent(long.progress):'#'+long.id),section);
             }
         }
         const l=appearance.get(),raw=prefs.get();
@@ -292,6 +313,7 @@ export function createPanels({compact,panelChange,prefs,fonts,downloads,listen,e
         if(isList(name))renderIndex();
         panelChange();
         discovery.opened(name,previous);
+        pageGuide(name);
         if(name==='toc'){
             const row=q('.is-current');
             if(row&&row.offsetTop>content.clientHeight){
@@ -306,7 +328,7 @@ export function createPanels({compact,panelChange,prefs,fonts,downloads,listen,e
         plans.clear();library.clear();delete panel.dataset.sheet;
         panel.hidden=true;confirm=null;editing=null;rows=[];hits=[];scrubbing=false;
         panel.style.removeProperty('translate');
-        content.replaceChildren();flash('');
+        pageGuide('');content.replaceChildren();flash('');
         if(enabled())panelChange();
     }
     function refresh(reason,arg){
@@ -315,7 +337,9 @@ export function createPanels({compact,panelChange,prefs,fonts,downloads,listen,e
             ask('要额外载入约 '+format(arg.left)+' 层，可能需要一段时间。继续跳转吗？',()=>jump(arg.id,{...arg.options,confirmed:true}));
         }
         if(reason==='change'){
+            library.clearSample();
             ask();closeEditor();
+            if(q('[data-jt=undo-removal]'))flash('');
             if(q('#jt2-query'))q('#jt2-query').value='';
         }
         if(['saved','indexed','change'].includes(reason))renderIndex();
@@ -343,6 +367,7 @@ export function createPanels({compact,panelChange,prefs,fonts,downloads,listen,e
             const value=b.getAttribute('aria-checked')!=='true';
             prefs.adjust(layout.press,{[b.dataset.toggle]:value});
             if(b.dataset.toggle==='resume'&&!value)journal.ignoreRestore();
+            if(b.dataset.toggle==='paceMemory'&&!value)journal.resetPace();
             if(b.dataset.toggle==='dockNative')route('native-default',value);
             update();return;
         }
@@ -355,7 +380,9 @@ export function createPanels({compact,panelChange,prefs,fonts,downloads,listen,e
         if(['keep','up','down'].includes(action)){orderAction(action,key);return}
         if(library.perform(b)||plans.perform(b))return;
         if(action==='reply'){
-            const long=journal.longReply();
+            const notice=recent();
+            if(notice&&key==='head'){route('recent');return}
+            const long=journal.longReply(notice?.id);
             if(!long||long.code!==q('#jt2-last').dataset.reply){controls();notify('回复已变动，请重新选择。');return}
             if(key==='resume'&&long.cursor)jump(long.id,{...long.cursor,resume:true});
             else if(key==='head')jump(long.id);
@@ -363,12 +390,12 @@ export function createPanels({compact,panelChange,prefs,fonts,downloads,listen,e
         }
         if(['go','edit','remove'].includes(action)){
             const r=hits[idx];if(!r)return;
-            if(action==='go')jump(r.at,{fraction:r.fraction,segment:r.segment,part:r.part,title:r.title});
+            if(action==='go')jump(r.at,{fraction:r.fraction,segment:r.segment,part:r.part,title:r.title,chapter:r.chapter});
             else if(action==='edit'&&r.quote&&r.at>=0)route('note',r);
             else if(action==='edit')editor(r);
             else{
                 const collection=type();
-                ask('删除「'+r.title+'」？',()=>{journal.remove(collection,r.uid);closeEditor()});
+                ask(r.chapter?'清除「'+r.title+'」的手动改名，恢复自动章名？':'删除「'+r.title+'」？',()=>{const restore=journal.remove(collection,r.uid);closeEditor();undoRemoval(restore)});
             }
             return;
         }
@@ -389,6 +416,7 @@ export function createPanels({compact,panelChange,prefs,fonts,downloads,listen,e
             case 'import-font':pickFont();break;
             case 'forget-font':ask('移除当前浏览器保存的书房字体？',()=>fonts.remove());break;
             case 'goto-floor':locate();break;
+            case 'recall':route(k,{query:q('#jt2-query').value});break;
             case 'more':more();break;
             case 'create':editor();break;
             case 'editor-cancel':closeEditor();break;

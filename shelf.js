@@ -1,16 +1,19 @@
+import {bookplates} from './bookplate.js';
 import {ctx,bookKey,read,write,byId,generating,hash,readingPercent} from './state.js';
 import {node,icon,btn,make} from './ui.js';
-import {looks} from './palettes.js';
+import {originals as looks} from './palettes.js';
 
 const categories=[['all','全部'],['history','最近读过'],['pinned','珍藏'],['group','群聊']];
 const isFav=v=>v===true||v==='true'||v===1;
-export function createShelf({scope,listen,onOpen,afterClose,notify}){
+export function createShelf({scope,route,listen,onOpen,afterClose,notify}){
     const dialog=make('dialog','jt2-shelf',
         '<header><div><span class="jt2-seal">星邪</span><h2>我的书架</h2><small></small></div>'+
+        btn('organize','整理书架',icon('edit',16)+'<span>整理</span>','jt2-link')+
         btn('close','关闭书架',icon('close',22),'jt2-icon')+'</header>'+
         '<div class="jt2-filter"><nav>'+categories.map(([id,s])=>btn(id,s,s)).join('')+'</nav>'+
         '<label>'+icon('search',18)+'<input type="search" aria-label="查找角色或群聊" placeholder="查找角色或群聊" autocomplete="off"></label></div>'+
         '<div class="jt2-books"></div><footer><span role="status"></span>'+btn('next','查看更多','再看一页','jt2-link')+
+        btn('metrics','阅读足迹',icon('activity',16)+'阅读足迹','jt2-link')+
         btn('native','管理角色',icon('settings',16)+'角色管理','jt2-link')+'</footer>');
     dialog.setAttribute('aria-label','我的书架');
     const filter=dialog.querySelector('input'),grid=dialog.querySelector('.jt2-books');
@@ -18,6 +21,9 @@ export function createShelf({scope,listen,onOpen,afterClose,notify}){
     const favKey=scope+'.pins',stored=read(favKey,[]);
     const pins=new Set(Array.isArray(stored)?stored.filter(k=>typeof k==='string'):[]);
     let tab='all',items=[],filtered=[],limit=0,pending=false;
+    const plate=bookplates(scope,dialog,listen,render);
+    const favorite=it=>pins.has(it.token)||it.liked;
+    const display=it=>plate.data(it.token).name||it.name;
     function inventory(){
         const c=ctx();
         const all=[];
@@ -35,7 +41,7 @@ export function createShelf({scope,listen,onOpen,afterClose,notify}){
             const pct=v?.position?.ratio!=null?readingPercent(v.position.ratio):null;
             const note=current?'正在阅读':group?'群聊 · '+(x.members?.length||0)+' 人':pct!=null?'读至 '+pct+'%':last?'继续阅读':'打开故事';
             const liked=isFav(x.fav)||isFav(x.data?.extensions?.fav);
-            all.push({id,group,token,avatar:x.avatar,name:x.name,current,thumb,note,liked,when:Math.max(last,Number(v?.seen)||0),tag:looks[parseInt(token.split('.')[0],36)%looks.length]});
+            all.push({id,pct,group,token,avatar:x.avatar,name:x.name,current,thumb,note,liked,when:Math.max(last,Number(v?.seen)||0),tag:looks[parseInt(token.split('.')[0],36)%looks.length]});
         }
         (c.characters||[]).forEach((x,i)=>add(x,i,false));
         (c.groups||[]).forEach(x=>add(x,x.id,true));
@@ -46,7 +52,7 @@ export function createShelf({scope,listen,onOpen,afterClose,notify}){
         const el=node('button','jt2-pin');
         el.type='button';el.dataset.pin=it.token;
         el.innerHTML=icon('star',16);el.setAttribute('aria-pressed',String(marked));
-        el.title=marked?'从书房珍藏移除':'加入书房珍藏';el.setAttribute('aria-label',el.title+' '+it.name);
+        el.title=marked?'从书房珍藏移除':'加入书房珍藏';el.setAttribute('aria-label',el.title+' '+display(it));
         return el;
     }
     function more(){
@@ -55,20 +61,22 @@ export function createShelf({scope,listen,onOpen,afterClose,notify}){
         for(let j=limit;j<end;j++){
             const it=filtered[j],tile=node('article','jt2-volume');
             const button=node('button','jt2-cover');button.type='button';button.dataset.open=String(j);
-            button.title=it.name;
+            const personal=plate.data(it.token);
+            button.title=display(it);
             const art=node('div','jt2-cover-art');
-            art.style.backgroundImage='url("'+new URL('art/'+it.tag.id+'L.webp',import.meta.url).href+'")';
-            if(it.thumb){
+            art.style.backgroundImage='url("'+new URL('art/'+(personal.cover||it.tag.id)+'L.webp',import.meta.url).href+'")';
+            if(it.thumb&&!plate.private&&!personal.cover){
                 const img=node('img');img.alt='';img.loading='lazy';img.draggable=false;
                 img.addEventListener('error',()=>img.remove(),{once:true});img.src=it.thumb;
                 art.append(img);
             }
             if(it.current)tile.classList.add('current');
-            art.append(node('span','jt2-band',it.group?'群像':it.current?'在读':it.liked?'收藏':'人物'));
-            const name=node('strong','',it.name);
-            const details=node('small','',it.note);
+            art.append(node('span','jt2-band',personal.group?.slice(0,5)||(it.group?'群像':it.current?'在读':it.liked?'收藏':'人物')));
+            const name=node('strong','',display(it));
+            const details=node('small','',personal.note||it.note);
+            if(personal.note)details.title=personal.note;
             if(it.liked)details.title='酒馆收藏';
-            button.append(art,name,details);tile.append(button,pinButton(it));fragment.append(tile);
+            button.append(art,name,details);tile.append(button,pinButton(it));plate.decorate(tile,it);fragment.append(tile);
         }
         limit=end;grid.append(fragment);
         if(!filtered.length)grid.append(node('div','jt2-blank',filter.value?'没有匹配的故事':tab==='pinned'?'点封面右上的星标即可珍藏，酒馆收藏也会显示在这里。':'这个分栏还没有故事。'));
@@ -78,11 +86,16 @@ export function createShelf({scope,listen,onOpen,afterClose,notify}){
     function render(){
         const query=filter.value.trim().toLocaleLowerCase();
         filtered=items.filter(it=>{
-            if(query&&!it.name.toLocaleLowerCase().includes(query))return false;
+            const p=plate.data(it.token);
+            if(plate.group&&p.group!==plate.group)return false;
+            if(query&&![it.name,p.name,p.group,p.note].some(s=>s?.toLocaleLowerCase().includes(query)))return false;
             if(tab==='pinned')return pins.has(it.token)||it.liked;
             if(tab==='history')return it.current||it.when>0;
             return tab!=='group'||it.group;
         });
+        if(plate.order==='name')filtered.sort((a,b)=>display(a).localeCompare(display(b),'zh-Hans-CN'));
+        if(plate.order==='progress')filtered.sort((a,b)=>(b.pct??-1)-(a.pct??-1));
+        if(plate.order==='pinned')filtered.sort((a,b)=>Number(favorite(b))-Number(favorite(a)));
         for(const b of dialog.querySelectorAll('nav button'))b.setAttribute('aria-pressed',String(b.dataset.jt===tab));
         grid.replaceChildren();limit=0;more();grid.scrollTop=0;
     }
@@ -90,6 +103,7 @@ export function createShelf({scope,listen,onOpen,afterClose,notify}){
         if(dialog.open)return;
         onOpen();
         items=inventory();filter.value='';tab='all';
+        plate.open();
         dialog.querySelector('header small').textContent=items.length+' 本';
         render();dialog.showModal();
     }
@@ -126,14 +140,22 @@ export function createShelf({scope,listen,onOpen,afterClose,notify}){
             }
             return;
         }
-        if(b.dataset.open!=null)return void select(filtered[+b.dataset.open]);
+        if(b.closest('.jt34-book-edit,.jt34-shelf-tools'))return;
+        if(b.dataset.jt==='organize'){plate.toggle();return}
+        if(b.dataset.jt==='metrics'){close();route('metrics');return}
+        if(b.dataset.arrange){plate.edit(items.find(x=>x.token===b.dataset.arrange));return}
+        if(b.dataset.open!=null){
+            const it=filtered[+b.dataset.open];
+            if(plate.managing)plate.edit(it);else void select(it);
+            return;
+        }
         if(b.dataset.pin){
             const token=b.dataset.pin;
             const old=pins.has(token);
             if(old)pins.delete(token);else pins.add(token);
             if(!write(favKey,[...pins]))info.textContent='本次珍藏暂时无法持久保存。';
             const it=items.find(i=>i.token===token);
-            if(old&&tab==='pinned'&&!it.liked)render();
+            if(plate.order==='pinned'||old&&tab==='pinned'&&!it.liked)render();
             else b.replaceWith(pinButton(it));
             if(old&&it.liked)info.textContent='已移除书房星标，酒馆原有收藏仍保留。';
             return;
@@ -149,6 +171,6 @@ export function createShelf({scope,listen,onOpen,afterClose,notify}){
     });
     listen(filter,'input',render);
     listen(dialog,'keydown',e=>e.stopPropagation());
-    listen(dialog,'close',()=>{grid.replaceChildren();items=[];filtered=[];afterClose()});
+    listen(dialog,'close',()=>{plate.close();grid.replaceChildren();items=[];filtered=[];afterClose()});
     return {dialog,open,close};
 }

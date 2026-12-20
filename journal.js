@@ -1,3 +1,7 @@
+import {chapterPages,replyList,chapterStamp,locateChapter} from './chapters.js';
+import {division} from './chapter-prompt.js';
+import {createRhythm} from './rhythm.js';
+import {blocks,signature,pointAt,textPoint,wordsOf,flashRange,version} from './passage.js';
 import {deferFrame} from './work.js';
 import {createScroller} from './scroll.js';
 import {byId,ctx,bookKey,renamedBooks,stamp,locate,analyze,clamp,read,write,forget,hash,generating} from './state.js';
@@ -6,13 +10,16 @@ const frame=()=>new Promise(done=>deferFrame(done));
 const limit=n=>Math.max(0,Math.min(1,Number(n)||0));
 const two=n=>String(n).padStart(2,'0');
 export const elapsed=t=>t>=3600?Math.floor(t/3600)+' 时 '+two(Math.floor(t/60)%60)+' 分':Math.floor(t/60)+' 分 '+two(Math.floor(t)%60)+' 秒';
-const empty=()=>({marks:[],chapters:[],cursors:[],position:null,seconds:0,seen:0});
-function getBook(key){
-    const v=key?read(key):null;
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate())};
+const dayTable=v=>Object.fromEntries(Object.entries(v||{}).filter(([k,t])=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&Number.isFinite(t)&&t>=0&&t<=86400).sort(([a],[b])=>a.localeCompare(b)).slice(-366));
+const empty=()=>({marks:[],chapters:[],archive:[],days:{},cursors:[],position:null,seconds:0,seen:0});
+function getBook(key){return cleanBook(key?read(key):null)}
+export function cleanBook(v){
     if(!v)return empty();
     const rows=x=>Array.isArray(x)?x.filter(r=>r&&Number.isSafeInteger(r.id)&&r.id>=0&&typeof r.title==='string'&&typeof r.uid==='string').slice(0,1000):[];
     return {
-        marks:rows(v.marks),chapters:rows(v.chapters),
+        marks:rows(v.marks),chapters:rows(v.chapters),archive:rows(v.archive),days:dayTable(v.days),
+        division:v.division?division(v.division):undefined,
         cursors:Array.isArray(v.cursors)?v.cursors.filter(s=>s&&typeof s.code==='string'&&Number.isFinite(s.fraction)).slice(0,8):[],
         position:v.position&&Number.isInteger(v.position.id)?v.position:null,
         seconds:Number.isFinite(v.seconds)?Math.max(0,v.seconds):0,
@@ -27,16 +34,30 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
     let busy=false,dirty=false,destroyed=false,canRecord=false,touched=0,time=performance.now(),idle=time;
     let epoch=0,jumpToken=0,blocked=false;
     let paused=false,gestureTop=null;
+    const light=flashRange();
+    let landing=null;
+    function unpin(){landing=null;light.clear()}
+    function pinned(){
+        if(!landing||Math.abs(chat.scrollTop-landing.top)>2)return null;
+        const source=ctx().chat?.[landing.at.id];
+        return source&&replyCode(source)===landing.code?landing.at:null;
+    }
+    const rhythm=createRhythm(chat,prefs,speed);
     const scroller=createScroller(chat,{
-        speed,alive:()=>enabled()&&!busy&&!destroyed,
+        speed:rhythm.speed,alive:()=>enabled()&&!busy&&!destroyed,
         blocked:()=>generating()||key!==getKey(),
-        heartbeat:store=>{progress(false);if(store)record()},
+        heartbeat:store=>{rhythm.heartbeat();progress(false);if(store)record()},
         done:()=>pause()
     });
     const item=id=>chat.querySelector(':scope > .mes[mesid="'+Number(id)+'"]');
     const available=()=>Boolean(enabled()&&key&&ctx().chat?.length);
     const getKey=()=>bookKey(prefs.scope,ctx());
     const state=()=>({book,count,words,position,headings,busy,paused,auto:scroller.active,available:available(),restore});
+    const pages=chapterPages({on,enabled,book:()=>book,current:()=>available()&&key===getKey(),
+        titles,anchor,settle,busy:()=>busy,notify,save:()=>flush(true)});
+    function namesChanged(){
+        pages.sync(true);refresh('saved');
+    }
     function flush(force=false){
         if(!key||(!dirty&&!force))return true;
         const ok=write(key,book);
@@ -51,10 +72,11 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
     }
     function resolveList(collection){
         const messages=ctx().chat||[];
-        return book[collection].map(r=>({...r,at:locate(messages,r)})).sort((a,b)=>(a.at<0?Infinity:a.at)-(b.at<0?Infinity:b.at)||a.fraction-b.fraction);
+        return book[collection].map(r=>({...r,at:(collection==='chapters'?locateChapter:locate)(messages,r)})).sort((a,b)=>(a.at<0?Infinity:a.at)-(b.at<0?Infinity:b.at)||a.fraction-b.fraction);
     }
     function titles(){
         const custom=resolveList('chapters');
+        if(book.division?.enabled)return replyList(measurements,custom);
         const overrides=new Set(custom.filter(r=>r.at>=0).map(r=>r.at));
         return [...headings.filter(r=>!overrides.has(r.id)).map(r=>({...r,at:r.id})),...custom].sort((a,b)=>(a.at<0?Infinity:a.at)-(b.at<0?Infinity:b.at)||(a.part||0)-(b.part||0));
     }
@@ -68,10 +90,21 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         const here=anchor(true)||position,isHere=idx===here.id;
         const prev=list.find(r=>r.uid===uid);
         if(!prev&&list.length>=1000)throw Error('这段聊天的收藏已达上限。');
-        if(type==='chapters'&&list.some(r=>r.uid!==uid&&locate(data,r)===idx))throw Error('这层已有自定章名，可以直接编辑。');
-        const ref=prev&&locate(data,prev)===idx?prev:type==='marks'&&isHere?here:null;
+        if(type==='chapters'&&list.some(r=>r.uid!==uid&&locateChapter(data,r)===idx))throw Error('这层已有自定章名，可以直接编辑。');
+        const ref=prev&&(type==='chapters'?locateChapter:locate)(data,prev)===idx?prev:type!=='chapters'&&isHere?here:null;
         const record={uid:prev?.uid||hash(Date.now()+'-'+Math.random()),id:idx,title:label,stamp:stamp(data[idx]),
+            ...(type==='chapters'?{origin:chapterStamp(data[idx])}:{}),
             fraction:ref?.fraction||0,segment:ref?.segment};
+        if(type==='archive'){
+            const file=extra||prev;
+            record.topic=['person','place','object','event','clue'].includes(file?.topic)?file.topic:'event';
+            record.note=String(file?.note||'').trim().slice(0,1200);
+            record.done=record.topic==='clue'&&file?.done===true;
+            record.updated=Date.now();
+            record.swipe=extra?.swipe??prev?.swipe??version(data[idx]);
+            if(extra?.segment)record.segment=extra.segment;
+            if(Number.isFinite(extra?.fraction))record.fraction=limit(extra.fraction);
+        }
         if(type==='marks'&&(extra?.quote||prev?.quote)){
             const copy=extra||prev;
             record.quote=String(copy.quote).slice(0,4000);record.note=String(copy.note||'').slice(0,1200);
@@ -81,14 +114,22 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         const old=list.slice();
         if(prev)list.splice(list.indexOf(prev),1,record);else list.push(record);
         if(!flush(true)){book[type]=old;throw Error('这次保存没有成功。')}
-        refresh('saved');return record;
+        type==='chapters'?namesChanged():refresh('saved');return record;
     }
     function remove(type,uid){
         const list=book[type],entry=list.find(r=>r.uid===uid);
         if(!entry)return;
         book[type]=list.filter(r=>r!==entry);
-        if(!flush(true))book[type]=list;
-        refresh('saved');
+        if(!flush(true)){book[type]=list;notify('移除未保存，已保留原条目。');return}
+        const source=key,index=list.indexOf(entry);
+        type==='chapters'?namesChanged():refresh('saved');
+        return ()=>{
+            if(!available()||source!==key||key!==getKey()||book[type].length>=1000||book[type].some(x=>x.uid===uid))return false;
+            if(type==='chapters'&&book[type].some(x=>locateChapter(ctx().chat,x)===locateChapter(ctx().chat,entry)))return false;
+            const before=book[type];book[type]=before.slice();book[type].splice(index,0,entry);
+            if(!flush(true)){book[type]=before;return false}
+            type==='chapters'?namesChanged():refresh('saved');return true;
+        };
     }
     // The host can announce a newly opened chat once per rendered message
     // and again with CHAT_CHANGED. Publish the count immediately and merge
@@ -114,20 +155,20 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
             for(;i<scanCount;i++){
                 const m=messages[i];
                 const before=allowCache&&measurements[i];
-                const item=before&&before.node===m&&before.source===m?.mes&&before.system===m?.is_system?
-                   before:{...analyze(m,i),node:m,source:m?.mes,system:m?.is_system};
+                const item=before&&before.node===m&&before.source===m?.mes&&before.system===m?.is_system&&
+                    before.user===m?.is_user&&before.small===m?.extra?.isSmallSys&&before.type===m?.extra?.type?
+                   before:{...analyze(m,i),node:m,source:m?.mes,system:m?.is_system,user:m?.is_user,small:m?.extra?.isSmallSys,type:m?.extra?.type};
                 fresh.push(item);characters+=item.words;
                 if(item.titles.length)rows.push(...item.titles);
                 if((i%4===3||item.source?.length>12000)&&performance.now()-start>=6){i++;indexJob=setTimeout(step,12);return}
             }
             if(key!==getKey()||destroyed||version!==epoch)return;
-            words=characters;headings=rows;measurements=fresh;refresh('indexed');progress(false);
+            words=characters;headings=rows;measurements=fresh;pages.sync(true);refresh('indexed');progress(false);
         };
         step();
     }
     // Find the first readable floor without forcing layout for every message.
-    const sections='.mes_text > :is(h1,h2,h3,h4,p,blockquote,ul,ol):not([class],[style])';
-    const signature=el=>hash(el.tagName+'#'+el.textContent.trim().slice(0,80));
+    const sections='.mes_text > '+blocks;
     function selectedAt(message,el){
         const p=el.closest(sections),r=message.getBoundingClientRect();
         if(!p||!message.contains(p))return {fraction:0};
@@ -147,7 +188,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         if(!node?.matches(sections))return;
         const rect=node.getBoundingClientRect();
         if(rect.height<1||rect.top>y+50)return;
-        return {i:lo,key:signature(node),offset:Math.max(-5,Math.min(1,(y-rect.top)/rect.height))};
+        return {i:lo,key:signature(node),point:pointAt(node,y),offset:Math.max(-5,Math.min(1,(y-rect.top)/rect.height))};
     }
     function segmentTarget(message,part){
         if(!part||!Number.isInteger(part.i)||!Number.isFinite(part.offset))return;
@@ -193,7 +234,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         // bookmarks and reflow. Multi-floor progress still includes history
         // the host has not rendered yet.
         const ratio=end||travel<=3?1:count===1?limit(top/travel):limit((id+fraction)/count);
-        const segment=detail&&fraction>0&&!end?segmentAt(node,r.top):undefined;
+        const segment=detail?segmentAt(node,r.top):undefined;
         return {id,fraction,end,ratio,segment};
     }
     // One small cursor per reply version. Only store hashes, segment offsets
@@ -229,9 +270,10 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
     }
     function record(at=null){
         if(!chat.isConnected||!canRecord||busy||!key||key!==getKey()||!available()||restore||typing?.()||generating())return;
-        const current=at?.id!=null?at:anchor(true);
+        const current=at?.id!=null?at:pinned()||anchor(true);
         if(!current)return;
-        book.position={...current,stamp:stamp(ctx().chat[current.id])};
+        const m=ctx().chat[current.id];
+        book.position={...current,stamp:stamp(m),swipe:version(m),code:replyCode(m)};
         keepCursor(current);
         queueWrite();
     }
@@ -257,7 +299,8 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         gestureTop=null;
         position=at;paint(state());
         clearTimeout(recordJob);
-        if(canRecord)record(at);
+        if(canRecord)record(pinned()||at);
+        rhythm.moved();
     }
     function queueProgress(){
         if(scroller.active||!enabled()||destroyed)return;
@@ -266,6 +309,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
     function pause(remember=false){
         if(!scroller.active)return;
         paused=remember===true;
+        if(paused)rhythm.pause();
         scroller.stop();
         if(enabled()&&!destroyed)progress();
     }
@@ -275,10 +319,10 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         if(generating()||busy){notify('请等待当前回复或跳转完成。');return false}
         if(chat.scrollTop+chat.clientHeight>=chat.scrollHeight-2){notify('已到末尾。');return false}
         clearTimeout(recordJob);clearTimeout(progressJob);progressJob=0;
-        paused=false;scroller.start(device.options.lite);
+        paused=false;unpin();rhythm.start();scroller.start(device.options.lite);
         paint(state());return true;
     }
-    function settle(request,block=0){
+    function settle(request,block=0,context=false){
         if(!request||!key||!enabled())return;
         if(request.end){chat.scrollTop=chat.scrollHeight;return}
         if(count===1&&Number.isFinite(request.scrub)){
@@ -290,7 +334,13 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         const part=segmentTarget(n,request.segment);
         const rect=(part||n).getBoundingClientRect(), box=chat.getBoundingClientRect();
         const fraction=part?clamp(request.segment.offset,-5,1):limit(request.fraction);
-        chat.scrollTop+=rect.top-box.top+rect.height*fraction-block;
+        const point=part&&textPoint(part,request.segment.point);
+        if(point){
+            const above=context?Math.min(box.height*.16,point.height*3):point.lead*point.height;
+            chat.scrollTo({top:chat.scrollTop+point.top-box.top-above-block,behavior:'instant'});
+            return part;
+        }
+        chat.scrollTo({top:chat.scrollTop+rect.top-box.top+rect.height*fraction-block,behavior:'instant'});
     }
     // Immersion changes height, not the text column. ST may adjust the
     // scroll offset after our own ResizeObserver, including under desktop
@@ -344,7 +394,8 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         if(!available()||key!==getKey())return false;
         id=Number(id);
         if(!Number.isSafeInteger(id)||!ctx().chat[id]){notify('该楼层已不存在，请重新定位。');return false}
-        if(!busy&&canRecord&&!options.resume&&!restore&&!generating())keepCursor(anchor(true));
+        if(!busy&&canRecord&&!options.resume&&!restore&&!generating())keepCursor(pinned()||anchor(true));
+        unpin();
         paused=false;pause();
         const ticket=++jumpToken;
         const current=()=>!destroyed&&ticket===jumpToken&&enabled()&&key&&key===getKey();
@@ -373,9 +424,14 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
             // status strip just changed height. Let it finish before positioning.
             await frame();if(!current())return false;
             await frame();if(!current())return false;
+            if((options.resume&&options.code&&options.code!==replyCode(ctx().chat[id]))||
+                (options.verify&&!options.verify(ctx().chat[id]))){notify('回复已变化，请重新查找。');return false}
+            const segment=options.match?options.match(target):options.segment;
+            if(options.match&&!segment){notify('原文已经变化，未跳到其他段落。');return false}
+            let marked;
             const scroll=()=>{
                 const part=options.part;
-                let head=null;
+                let head=options.chapter?target.querySelector(':scope > .mes_block > .jt35-chapter'):null;
                 if(Number.isInteger(part)){
                    const els=Array.from(target.querySelectorAll('.mes_text > :is(h1,h2,h3,h4,p)'));
                    const match=options.title?.trim();
@@ -384,7 +440,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
                 }
                 if(head){
                    chat.scrollTop+=head.getBoundingClientRect().top-chat.getBoundingClientRect().top-25;
-                }else settle({...options,id},options.fraction?0:6);
+                }else marked=settle({...options,id,segment},options.fraction||segment?0:6,options.resume||options.focusText);
             };
             scroll();
             // The first visible frame resolves deferred row heights. A second
@@ -398,9 +454,20 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
             }
             if(!current())return false;
             restore=null;canRecord=true;
-            if(!options.resume&&!options.end){
+            const anchored=marked&&textPoint(marked,segment.point);
+            let lit=false;
+            if(anchored&&!options.silent){
+                const range=segment.length?wordsOf(marked).range(segment.point.at,segment.point.at+segment.length):anchored.range;
+                lit=light.show(range);
+            }
+            if(anchored&&options.resume){
+                const {fraction,ratio,end}=options;
+                landing={top:chat.scrollTop,code:replyCode(ctx().chat[id]),at:{id,segment,fraction,ratio:ratio??anchor()?.ratio,end:!!end}};
+            }
+            if(!lit&&!options.resume&&!options.end&&!options.silent){
                 target.classList.add('jt2-arrived');setTimeout(()=>target.classList.remove('jt2-arrived'),980);
             }
+            options.arrived?.();
             return true;
         }catch(e){
             if(current())notify('这次定位没有完成，可稍后重试。');
@@ -414,8 +481,14 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         // approximation by floor, not a reliable "finished reading" signal.
         const saved=book.position;
         if(!prefs.get().resume||!saved||saved.end||saved.ratio===1)return null;
-        const n=locate(ctx().chat,saved);
-        return n>=0?{...saved,id:n}:null;
+        const rows=ctx().chat,n=locate(rows,saved);
+        const id=n>=0?n:saved.code&&rows[saved.id]?.swipes?.length>1?saved.id:-1;
+        if(id<0)return null;
+        if(n<0||Number.isInteger(saved.swipe)&&saved.swipe!==version(rows[id])){
+            const cursor=book.cursors.find(r=>r.code===replyCode(rows[id]));
+            return cursor?{...cursor,id}:null;
+        }
+        return {...saved,id,code:replyCode(rows[id])};
     }
     function start(){
         if(!enabled()||destroyed)return;
@@ -445,9 +518,12 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
     }
     function ignoreRestore(){restore=null;canRecord=true;record();paint(state())}
     function leave(){
+        rhythm.clear();
+        unpin();
         paused=false;gestureTop=null;pause();epoch++;jumpToken++;busy=false;
         clearTimeout(indexJob);clearTimeout(recordJob);clearTimeout(arrival);clearTimeout(saveJob);
         clearTimeout(progressJob);progressJob=0;
+        pages.clear();
         flush();book=empty();key='';words=count=0;measurements=[];headings=[];restore=null;canRecord=false;
     }
     function event(){
@@ -465,7 +541,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         const {from:oldKey,to:nextKey}=pair;
         const data=oldKey===key?book:read(oldKey);
         const dest=key===nextKey?book:read(nextKey);
-        if(data&&!dest?.position&&!dest?.chapters?.length&&!dest?.marks?.length&&!dest?.cursors?.length&&write(nextKey,data)){
+        if(data&&!dest?.division&&!dest?.position&&!dest?.chapters?.length&&!dest?.marks?.length&&!dest?.archive?.length&&!dest?.cursors?.length&&write(nextKey,data)){
             const reloaded=key===nextKey;
             if(key===oldKey)key=nextKey;
             if(key===nextKey){
@@ -474,7 +550,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
                 // Let the pending arrival use the migrated position, without
                 // scheduling a second jump after the reader has already moved.
                 if(reloaded&&!canRecord&&!busy)restore=resumeCandidate();
-                refresh('change');
+                pages.sync(true);refresh('change');
             }
             forget(oldKey);
         }
@@ -482,6 +558,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
     if('onscrollend' in chat)listen(chat,'scrollend',queueProgress,{passive:true});
     else listen(chat,'scroll',queueProgress,{passive:true});
     function interrupt(){
+        unpin();
         if(restore&&gestureTop===null)gestureTop=chat.scrollTop;
         clearTimeout(progressJob);progressJob=0;
         idle=performance.now();touched++;pause(true);
@@ -498,11 +575,19 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
     tick=setInterval(()=>{
         const t=performance.now(),dt=t-time;time=t;
         if(!enabled()||!key||document.hidden||(!scroller.active&&t-idle>120000)||dt>9000||key!==getKey())return;
-        book.seconds+=dt/1000;dirty=true;
-        if(Math.floor(book.seconds)%15===0)flush();
+        if(prefs.get().keepTime&&!byId('jt2-pop')?.open&&!byId('jt2-shelf')?.open&&!typing?.()){
+            const day=today();
+            if(!book.days[day]&&Object.keys(book.days).length>=366)delete book.days[Object.keys(book.days).sort()[0]];
+            book.days[day]=Math.min(86400,(book.days[day]||0)+dt/1000);
+            book.seconds+=dt/1000;dirty=true;
+        }
+        if(prefs.get().keepTime&&Math.floor(book.seconds)%15===0)flush();
         refreshTime?.(state);
     },1000);
-    return {state,edit,remove,resolveList,titles,progress,anchor,selectedAt,settle,holdViewport,changingLayout,start,leave,auto,pause,jump,index,ignoreRestore,flush,record,keepCursor,longReply,
+    return {state,
+        syncBook(){if(key&&key===getKey()){book=getBook(key);dirty=false;namesChanged()}},
+        syncChapters:pages.sync,configureChapters:pages.configure,streamChapter:pages.stream,
+        resetPace:rhythm.forget,edit,remove,resolveList,titles,progress,anchor,selectedAt,settle,holdViewport,changingLayout,start,leave,auto,pause,jump,index,ignoreRestore,flush,record,keepCursor,longReply,
        destroy(){record();destroyed=true;clearInterval(tick);leave()}
     }
 }

@@ -182,8 +182,6 @@ body.jt2-active:not(.jt2-desk).jt2-focus:not(.jt2-peek) #sheld #jt2-foot {
 }
 body.jt2-active:not(.jt2-desk)[data-jt2-hand=left] #sheld #jt2-foot {flex-direction:row-reverse}
 body.jt2-active:not(.jt2-desk) #sheld #chat>.mes[is_user=true]::before {display:none}
-body.jt2-active:not(.jt2-desk) #sheld #jt2-flow .jt2-icon {width:40px}
-body.jt2-active:not(.jt2-desk) #sheld #jt2-flow button {min-height:36px}
 body.jt2-active:not(.jt2-desk) #send_form #jt2-fold {min-height:38px}
 body.jt2-active:not(.jt2-desk) #sheld #send_form #jt2-composer .jt2-penrow button {min-height:39px}
 body.jt2-active:not(.jt2-desk) #sheld #send_form #jt2-composer .jt2-penops button {min-width:38px}

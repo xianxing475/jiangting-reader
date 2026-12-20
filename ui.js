@@ -82,7 +82,9 @@ const themeDeck=()=>'<div class="jt2-looks">'+originals.map(p=>btn('look-'+p.id,
 const fontList=segment('font',[['song','宋体'],['sans','黑体'],['kai','楷体'],['local','本地']],'正文字体');
 const modeSwitch=segment('mode',[['novel','小说'],['scene','剧情'],['talk','对话']],'消息排版');
 const paceSwitch=segment('pace',rates,'按行高自动调速');
-const paceSettings=paceSwitch+slider('speed','滚速')+'<small class="jt2-pace-note"></small>';
+const paceSettings=paceSwitch+slider('speed','滚速')+'<small class="jt2-pace-note"></small>'+
+    toggle('rhythm','按内容放慢','分段、章名和插图处留出时间')+
+    toggle('paceMemory','记住我的节奏','参考暂停后的回读与快进，关闭即清除');
 const group=(title,body,expanded=false)=>'<details class="jt2-more"'+(expanded?' open':'')+'><summary>'+title+icon('down',16)+'</summary>'+body+'</details>';
 const deviceToggle=(k,label)=>toggle(k,label).replace('data-toggle','data-device');
 const handset=choose('hand','操作侧',[['left','左手'],['right','右手']])+toggle('safeTouch','防止误切回复','保护输入框、选区与旧楼层的横滑操作');
@@ -95,13 +97,14 @@ const frameSwitch=choose('frames','深色卡片底色',[['auto','智能适配'],
 const recent='<section id="jt2-last" hidden>'+sub('最近的长回复','<small></small>')+
     '<div class="jt2-segment">'+btn('reply-head','从这条回复开头读','从头读')+btn('reply-resume','接着上次的位置阅读','接着读')+'</div></section>';
 const rp=choose('shortcuts','书写工具',[['typing','输入时显示'],['always','常驻'],['off','隐藏']])+
+    toggle('quietWrite','写完回到沉浸','发送后收起书写栏，保留未发草稿')+
     toggle('hints','输入时提示上句对白')+toggle('drafts','本机草稿','按聊天保存，关闭后停止读写')+
     btn('custom-write','设置书写工具',icon('write',17)+'符号、常用语与快捷回复'+icon('right',17),'jt2-navigate')+
     setBtn('clear-drafts','清除本机书房草稿','trash');
 const selectMenu=choose('selectionMenu','划词菜单',[['study','书房菜单'],['native','原生菜单'],['both','同时使用']]);
 const more=(name,title)=>btn(name,title,title+icon('right',14),'jt2-link jt33-more');
 const fontSettings=group('分项字体',fontRoles.map(([k,title])=>choose(k,title,[['inherit','跟随正文'],...faces.map(f=>[f.id,f.name])])).join(''));
-const reading=mobile=>sub('消息样式')+modeSwitch+
+const reading=mobile=>sub('消息样式',more('comfort','帮我调一调'))+modeSwitch+
     '<div id="jt3-mode-note" class="jt2-help"></div>'+
     sub('正文字体',more('fonts','更多字体')+setBtn('import-font','导入字体','load'))+fontList+'<small id="jt33-current-face" class="jt2-muted" hidden></small>'+ 
     '<div class="jt2-fontnote" hidden><small></small>'+setBtn('forget-font','移除','close')+'</div>'+
@@ -125,12 +128,13 @@ const appearance=(mobile,touch,fit,downloads)=>{
     '<div id="jt2-times"><label>日间开始<input type="time" data-time="morning"></label><label>夜间开始<input type="time" data-time="evening"></label></div></div>'+
     setBtn('match-theme','恢复主题外观','reset');
 };
-const options=(mobile,touch,fit)=>group('阅读习惯',
+const guide=()=>nav('guide','书房手册','reading');
+const options=(mobile,touch,fit)=>guide()+group('阅读习惯',
     toggle('resume','接续上次阅读')+(fit?'':toggle('readout',mobile?'底部阅读工具':'显示阅读进度')+
     toggle('softRead','阅读时淡化工具'))+toggle('autoFocus','进入聊天时自动沉浸')+
     choose('player','沉浸时的发言',[['show','显示'],['fold','折叠'],['hide','隐藏']])+
     toggle('avatar','显示我的头像')+toggle('quietMeta','淡化时间与操作')+
-    toggle('finish','回复完成提示')+selectMenu)+
+    toggle('finish','在目录显示新回复')+toggle('smartFollow','读前文时留在原处')+selectMenu)+
     (mobile?btn('focus','切换沉浸阅读',icon('focus',17)+'切换沉浸阅读','jt2-navigate','hidden'):'')+
     group('角色扮演与书写',rp)+
     group('自动滚读',paceSettings+btn('auto','自动滚读',icon('auto',16)+'开始滚读','jt2-wide jt2-autobtn'))+
@@ -139,7 +143,8 @@ const options=(mobile,touch,fit)=>group('阅读习惯',
         '<p class="jt2-help">轻量渲染会省去纸纹和动态装饰。过窄的窗口会自动使用紧凑布局。</p>')+
     btn('diagnose','诊断中心与运行日志',icon('activity',18)+'诊断中心<span class="jt3-log-link">'+(document.body.classList.contains('jt3-notice')?'建议检查':'自检与日志')+'</span>'+icon('right',17),'jt2-navigate')+
     btn('profiles','保存与分享方案',icon('stack',17)+'我的方案'+icon('right',17),'jt2-navigate')+
-    '<div class="jt2-note">星邪书房1.0<small>阅读偏好与草稿仅保存在本机。</small></div>';
+    nav('backup','备份与迁移','save')+
+    '<div class="jt2-note">星邪书房1.2<small>阅读偏好与草稿仅保存在本机。</small></div>';
 const nav=(name,label,glyph)=>btn(name,label,icon(glyph,17)+label+icon('right',15),'jt2-navigate');
 const companion=(mobile,touch,fit)=>
     '<div class="jt33-actions">'+btn('focus','沉浸阅读',icon('focus',19)+'<span>沉浸</span>','jt2-filled')+
@@ -150,9 +155,10 @@ const companion=(mobile,touch,fit)=>
     nav('bridge','导入与搭配','load')+
     group('滚读速度',paceSettings)+
     '<small class="jt2-help jt33-hint">'+(fit?'书房排版 · 根据当前美化调整正文。':'仅阅读工具 · 保留当前美化与正文。')+'</small>';
-const preferences=()=>selectMenu+toggle('resume','接续上次阅读')+toggle('autoFocus','进入聊天时自动沉浸')+
-    toggle('finish','回复完成提示')+group('角色扮演与书写',rp)+
+const preferences=()=>guide()+selectMenu+toggle('resume','接续上次阅读')+toggle('autoFocus','进入聊天时自动沉浸')+
+    toggle('finish','在目录显示新回复')+toggle('smartFollow','读前文时留在原处')+group('角色扮演与书写',rp)+
     group('更多操作',setBtn('reset-launch','重置悬浮按钮','reset')+toggle('safeTouch','防止误切回复'))+
+    nav('backup','备份与迁移','save')+
     nav('diagnose','诊断中心','activity');
 const pages={companion,preferences,styles:'',fonts:fontSettings,plans:'',reading,art:appearance,options,
  tools:'<p class="jt2-help">调整常驻工具及顺序。阅读和酒馆入口始终保留。</p><div id="jt2-order"></div>'+setBtn('reset-tools','恢复工具栏','reset'),
@@ -166,8 +172,8 @@ const pages={companion,preferences,styles:'',fonts:fontSettings,plans:'',reading
     '<output id="jt2-percent" for="jt2-progress">0%</output></div>'+
     '<div id="jt2-resume" hidden>'+btn('resume','继续上次阅读',icon('pin',16)+'继续上次阅读','jt2-link')+btn('dismiss-resume','忽略进度','忽略','jt2-link')+'</div>'+
     '<div class="jt2-locate"><label>'+icon('search',17)+'<input type="search" id="jt2-query" autocomplete="off" placeholder="搜索章节或输入楼层号" aria-label="搜索或定位"></label>'+
-    btn('goto-floor','定位楼层','定位','jt2-link')+'</div>'+
-    '<div class="jt2-heading"><strong id="jt2-count"></strong>'+btn('create','新增',icon('plus',16)+'添加','jt2-link')+'</div>'+
+    btn('goto-floor','定位楼层','定位','jt2-link')+btn('recall','查前文','查前文','jt2-link')+'</div>'+
+    '<div class="jt2-heading"><strong id="jt2-count"></strong><div class="jt34-actions">'+more('recap','前情回顾')+more('archive','故事档案')+'</div>'+btn('create','新增',icon('plus',16)+'添加','jt2-link')+'</div>'+
     '<div id="jt2-editor" hidden><div class="jt2-inputline"><input id="jt2-item-name" type="text" maxlength="72" placeholder="名称" aria-label="名称">'+
     '<label>#<input id="jt2-item-id" type="number" inputmode="numeric" min="0" aria-label="楼层号"></label></div>'+
     '<div class="jt2-end">'+btn('editor-cancel','取消','取消','jt2-link')+btn('editor-save','保存','保存','jt2-filled')+'</div></div>'+
@@ -175,7 +181,7 @@ const pages={companion,preferences,styles:'',fonts:fontSettings,plans:'',reading
 };
 export function buildPanel(){
     const panel=make('aside','jt2-panel',
-    '<header><h2 id="jt2-title" aria-live="polite"></h2>'+btn('undo','撤销方案切换',icon('reset',16)+'撤销','jt2-link','hidden')+setBtn('reset','重置排版','reset')+btn('close','关闭面板',icon('close'),'jt2-icon')+'</header>'+
+    '<header><h2 id="jt2-title" aria-live="polite"></h2>'+btn('undo','撤销方案切换',icon('reset',16)+'撤销','jt2-link','hidden')+setBtn('reset','重置排版','reset')+btn('chapter-settings','章节设置',icon('settings',15)+'章节设置','jt2-link','hidden')+btn('close','关闭面板',icon('close'),'jt2-icon')+'</header>'+
     '<nav class="jt2-tabs"></nav><div class="jt2-content"></div>'+
     '<div class="jt2-alert" role="status" hidden></div>'+
     '<div id="jt2-confirm" hidden><span></span><div class="jt2-end">'+btn('decline','取消','取消','jt2-link')+btn('confirm','确认','确认','jt2-filled')+'</div></div>');
@@ -192,8 +198,11 @@ export function showPage(panel,name,mobile,touch,downloads){
     const content=pages[entries?'entries':name];
     changes.innerHTML=typeof content==='function'?content(mobile,touch,fit,downloads):content;
     if(touch)changes.querySelector('.jt3-keys')?.remove();
+    if(name==='marks')changes.querySelector('[data-jt=recall]')?.remove();
+    if(entries)changes.querySelector(name==='marks'?'[data-jt=recap]':'[data-jt=archive]')?.remove();
     panel.querySelector('header h2').innerHTML=(back?btn(back,'返回'+titles[back],icon('left',19),'jt2-icon'):'<i></i>')+paneLabel[name];
     panel.querySelector('[data-jt="reset"]').hidden=name!=='reading';
+    panel.querySelector('[data-jt=chapter-settings]').hidden=name!=='toc';
     const tabs=panel.querySelector('.jt2-tabs');
     const names=island&&(entries||name==='companion')?['companion','toc','marks']:settings?['plans','reading','art','options']:entries?['toc','marks']:[];
     tabs.hidden=!names.length;

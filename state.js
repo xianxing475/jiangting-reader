@@ -29,9 +29,10 @@ const enums = {
     light:looks.filter(t=>!t.dark).map(t=>t.id), dark:looks.filter(t=>t.dark).map(t=>t.id)
 };
 const bools = ['indent','quote','aside','actors','motion','resume','dockNative','toolFold','readout',
-    'hints','drafts','selection','avatar','autoFocus','finish','quietMeta','safeTouch','softRead'];
+    'hints','drafts','selection','avatar','autoFocus','finish','quietMeta','safeTouch','softRead','smartFollow','quietWrite','rhythm','paceMemory','keepTime'];
 const actualDefault = {
     tint:'native',plan:'custom',pace:'manual',softRead:true,
+    smartFollow:true,quietWrite:true,rhythm:false,paceMemory:false,keepTime:true,
     mode:'scene',shortcuts:'typing',hints:true,drafts:true,selection:true,selectionMenu:'study',
     headingFont:'inherit',quoteFont:'inherit',asideFont:'inherit',
     prose:'smart',avatar:true,autoFocus:false,finish:true,quietMeta:true,safeTouch:true,
@@ -109,7 +110,7 @@ export function preferenceStore(account, compact, warn){
     const visual=new Set(['printLayouts','font','headingFont','quoteFont','asideFont','quote','aside','actors','grain','letter','weight','title','align','art','paper','motion',
         'light','dark','auto','morning','evening','player','size','gap','line','margin','width','indent',
         'avatar','mode','prose','quietMeta','autoFocus','shortcuts','tint','plan',
-        'finish','hints','speed','pace','softRead']);
+        'finish','hints','speed','pace','softRead','rhythm']);
     const subset=value=>Object.fromEntries(Object.entries(value).filter(([k])=>visual.has(k)));
     let profiles=sanitize(read(key,[]));
     let roleKey='',override=null,merged=null,scheme=null;
@@ -172,8 +173,12 @@ export function preferenceStore(account, compact, warn){
         const next={...item,name,cover:look(item.cover)?.id,star:item.star===true};
         saveProfiles(i<0?[next,...profiles]:profiles.map((v,n)=>n===i?next:v));
     }
-    return {scope,slot,get,loadRole,link,
+    return {scope,slot,get,loadRole,link,sanitizeProfiles:sanitize,
         target:()=>override?roleKey:scope+'.'+slot(),
+        snapshot(){
+            const id=this.target(),saved=get();
+            return ()=>{if(id!==this.target())return false;set(saved);return true};
+        },
         inspect,
         forRole:subset,canLink:()=>Boolean(roleKey),linked:()=>Boolean(override),
         scheme:()=>override&&scheme,
@@ -383,23 +388,36 @@ export function locate(chat,mark){
 const chapter=/^(?:[【《「〈]?第[零〇一二两三四五六七八九十百千万廿壹贰叁肆伍陆柒捌玖拾\d０-９]+[章节回卷幕篇集折场话部季]|(?:序章|楔子|终章|尾声|引子|后记|番外|卷[一二三四五六七八九十\d]+)(?:$|[\s·、:：—【「])|(?:chapter|part|book|prologue|epilogue)\s+(?:\d+|[ivxlcdm]+)\b)/i;
 export function analyze(m,id){
     if(!m||m.is_system||m.extra?.isSmallSys)return {titles:[],words:0};
-    const s=String(m.mes??'')
+    const raw=String(m.mes??'');
+    const s=raw
+        .replace(/<!--[\s\S]*?(?:-->|$)/g,'\n')
         .replace(/(?:^|\n)[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n[ \t]*\1[^\n]*|$)/g,'\n')
-        .replace(/<(script|style|iframe|think|thinking|reasoning|details|pre|code|svg|statusbar|updatevariable)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi,' ')
+        .replace(/<(script|style|iframe|think|thinking|reasoning|simple_thinking|dream_scene|dream_parallel_event|dream_rpg|details|pre|code|svg|canvas|form|select|button|statusbar|status_bar|status|updatevariable|variableupdate|statebar|metadata|summary)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi,' ')
+        .replace(/<(div|span|section|aside|p|header|footer|h[1-6])\b(?=[^>]*(?:\shidden\b|aria-hidden=["']?true|data-jt2-ignore|display\s*:\s*none|visibility\s*:\s*hidden|(?:class|id)=["'][^"']*(?:status-?bar|status[_-]?panel|hud|mvu|custom-dream-scene-bar|状态栏)))[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi,' ')
         .replace(/<h[1-4]\b[^>]*>/gi,'\n## ').replace(/<\/(?:h[1-4]|p)>|<br\s*\/?>/gi,'\n')
         .replace(/<[^>\n]{1,1500}>/g,'').replace(/\{\{[^}]{0,2000}\}\}|!\[[^\]]*\]\([^)]*\)/g,'');
     const titles=[];
+    let first=true,front='',hasBody=false;
     if(!m.is_user)for(const line of s.split(/\r?\n/)){
         const trimmed=line.trim();
-        if(!trimmed||trimmed.length>112)continue;
+        // Card scene headers and horizontal dividers can precede the actual
+        // opening line. Don't search past a real sentence for a later subtitle.
+        if(!trimmed||/^(?:[-*_~＝=─—]\s*){3,}$/.test(trimmed))continue;
+        const lead=first;first=false;
+        if(trimmed.length>112){hasBody=true;continue}
         const md=/^#{1,4}\s+/.test(trimmed);
         const title=trimmed.replace(/^#{1,4}\s+|\s+#+$/g,'').replace(/[*_`]/g,'').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').trim();
+        const shortBold=lead&&/^(?:\*\*|__)[^*_]{2,24}(?:\*\*|__)$/.test(trimmed)&&
+            !/[“”「」『』"'。！？!?,，：:…]/.test(title)&&!md;
+        if(shortBold&&title)front=title;
         if(title&&(md||(title.length<67&&chapter.test(title)&&!/[。！？!?]$/.test(title)))){
+            if(lead)front=title.slice(0,90);
             titles.push({id,title:title.slice(0,90),part:titles.length});
             if(titles.length>=40)break;
-        }
+        }else if(/[\p{L}\p{N}]/u.test(trimmed))hasBody=true;
     }
     const words=s.replace(/[\s\p{P}\p{S}\p{C}]/gu,'').length;
-    return {titles,words};
+    const reply=hasBody&&words>0&&!m.is_user&&!['narrator','comment','system'].includes(m.extra?.type);
+    return {titles,words,front,reply};
 }
 

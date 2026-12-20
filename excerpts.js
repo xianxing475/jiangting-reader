@@ -1,12 +1,13 @@
+import {boundary} from './recall.js';
 import {byId,ctx,bookKey,clamp,stamp,generating} from './state.js';
 import {make,node,btn,icon} from './ui.js';
 import {field,action} from './dialogs.js';
 
 export function createExcerpts({prefs,listen,enabled,pop,composer,journal,notify,route}){
     const chat=byId('chat');
-    const menu=make('div','jt2-excerpt',['copy','quote','mark','note'].map((k,i)=>{
-        const name=['复制','引用','收藏','批注'][i];
-        return btn(k,name,icon(['copy','reply','bookmark','edit'][i],14)+name);
+    const menu=make('div','jt2-excerpt',['copy','quote','mark','note','recall'].map((k,i)=>{
+        const name=['复制','引用','收藏','批注','查前文'][i];
+        return btn(k,name,icon(['copy','reply','bookmark','edit','search'][i],14)+name);
     }).join(''));
     menu.setAttribute('role','toolbar');menu.setAttribute('aria-label','选中文本操作');
     const key=()=>bookKey(prefs.scope,ctx());
@@ -83,7 +84,7 @@ export function createExcerpts({prefs,listen,enabled,pop,composer,journal,notify
         const {range,a,message,id,quote}=hit;
         const r=range.getBoundingClientRect(),box=chat.getBoundingClientRect();
         if(!r.width||!r.height||r.bottom<box.top||r.top>box.bottom)return hide();
-        showing={quote,at:id,key:key(),stamp:stamp(ctx().chat[id]),...journal.selectedAt(message,a)};
+        showing={top:chat.scrollTop,edge:boundary(range,message),quote,at:id,key:key(),stamp:stamp(ctx().chat[id]),...journal.selectedAt(message,a)};
         journal.pause();menu.hidden=false;
         position(range,box);
     }
@@ -99,7 +100,7 @@ export function createExcerpts({prefs,listen,enabled,pop,composer,journal,notify
             const r=el.getBoundingClientRect(),css=getComputedStyle(el);
             if(r.width&&r.height&&r.left<right&&r.right>left&&css.visibility==='visible'&&+css.opacity>0)return r;
         };
-        for(const id of ['jt2-foot','jt2-flow','form_sheld','send_form']){
+        for(const id of ['jt2-foot','form_sheld','send_form']){
             const r=visible(id);
             if(r&&r.top>=top&&r.top<bottom)bottom=r.top;
         }
@@ -112,6 +113,7 @@ export function createExcerpts({prefs,listen,enabled,pop,composer,journal,notify
         const both=mode()==='both';
         menu.dataset.placement=both?'bottom':'selection';
         menu.style.maxWidth=(right-left-12)+'px';
+        menu.toggleAttribute('data-small',right-left<365);
         const w=menu.offsetWidth,h=menu.offsetHeight;
         const start=top+6,end=bottom-h-6;
         if(end<start)return hide();
@@ -151,13 +153,18 @@ export function createExcerpts({prefs,listen,enabled,pop,composer,journal,notify
         const name=title.trim()||ref.quote.replace(/\s+/g,' ').slice(0,44);
         journal.edit('marks',name,ref.uid||null,ref.at,{...ref,note});
     }
-    function note(ref){
+    function note(ref,draft){
         if(!valid(ref)){notify('原楼层已变动。');return}
         pop.open('note','摘录与批注',(main,end)=>{
-            const source=node('blockquote','',ref.quote),text=field('写下此刻的想法…',ref.note||'',1200,'textarea');
-            const label=field('摘录名称',ref.title||ref.quote.replace(/\s+/g,' ').slice(0,44),72);
+            const source=node('blockquote','',ref.quote),text=field('写下此刻的想法…',draft?.note??(ref.note||''),1200,'textarea');
+            const label=field('摘录名称',draft?.label||ref.title||ref.quote.replace(/\s+/g,' ').slice(0,44),72);
             const hint=node('small','jt2-muted','第 '+ref.at+' 层 · 仅保存在本机');
-            main.append(label,source,text);
+            const card=action('做纪念卡',()=>{
+                const draft={label:label.value,note:text.value};
+                route('postcard',{quote:ref.quote,back:()=>note(ref,draft)});
+            },'jt2-link','brand');
+            card.classList.add('jt34-make-card');
+            main.append(label,source,card,text);
             end.append(hint,action('保存',()=>{
                 try{save(ref,text.value,label.value);pop.close();notify('已存入本段聊天的书签')}
                 catch(e){hint.textContent=e.message}
@@ -224,6 +231,7 @@ export function createExcerpts({prefs,listen,enabled,pop,composer,journal,notify
         }
         getSelection()?.removeAllRanges();
         if(k==='note')note(r);
+        if(k==='recall')route('recall',r);
         if(k==='quote'){route('close');composer.quote(r.quote)}
     });
     listen(document,'selectionchange',()=>{
@@ -275,7 +283,9 @@ export function createExcerpts({prefs,listen,enabled,pop,composer,journal,notify
         hide();blur();
     });
     listen(chat,'scroll',()=>{
-        if(showing&&(!shift||Math.abs(chat.scrollTop-shift.at)>1.5))hide();
+        // A late scroll event can merely acknowledge the pre-selection
+        // position (notably after the host textarea blurs). Trust movement.
+        if(showing&&Math.abs(chat.scrollTop-(shift?.at??showing.top))>1.5)hide();
         if(pressed)release();
     },{passive:true});
     listen(window,'resize',()=>{if(showing)select()});

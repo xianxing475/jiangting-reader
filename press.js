@@ -79,7 +79,7 @@ export function setTypeSample(el,p,fontLoaded){
     el.classList.toggle('jp-plain',!p.quote);
     el.classList.toggle('jp-flat',!p.aside);
 }
-export function specimen(id,mode,p,small,loaded){
+export function specimen(id,mode,p,small,loaded,sample){
     const e=editions[id],v=printView(p,id,small,mode);
     const leaf=element('section','jp-proof');leaf.dataset.printSample=id;
     leaf.classList.toggle('jp-mine',mode==='mine');
@@ -89,6 +89,17 @@ export function specimen(id,mode,p,small,loaded){
     setTypeSample(leaf,v,loaded);
     const cap=element('div','jp-colophon');
     cap.append(element('span','','试读'),element('span','',faceById(v.font).name+'  /  '+(v.line??1.94)+' 倍行距'));
+    if(sample){
+        cap.firstChild.textContent='当前剧情';
+        const title=element('h3','','第 '+sample.number+' 层');
+        leaf.append(cap,title);
+        for(const line of sample.lines){
+            const row=element('p','');
+            for(const [role,text] of line)row.append(role?element(role,'',text):document.createTextNode(text));
+            leaf.append(row);
+        }
+        return leaf;
+    }
     const h=element('h3','','雨夜重逢');
     const first=element('p','','雨水顺着屋檐缓缓落下。');
     const line=element('p','');line.append(element('q','','“你还记得我吗？”'));

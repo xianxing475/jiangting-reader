@@ -1,0 +1,55 @@
+/* The invitation occupies a single row of the panel and never covers chat.
+   All colours follow the active UI, including the companion's local palette. */
+#jt2-panel.jt2-ui :is(.jt35-invite,.jt35-lesson),#jt2-pop.jt2-ui[data-name=guide]{
+    --guide-shade:color-mix(in srgb,var(--jt-accent) 8%,var(--jt-panel));
+    --guide-rule:color-mix(in srgb,var(--jt-accent) 27%,var(--jt-line));
+}
+#jt2-panel.jt2-ui :is(.jt35-invite,.jt35-lesson){
+    position:relative;box-sizing:border-box;margin:4px 0 12px;padding:8px 11px;
+    color:var(--jt-ink);background:var(--guide-shade);border:1px solid var(--guide-rule);
+    border-radius:var(--xx-round,12px);font:500 14px/1.55 var(--jt-sans);text-align:left
+}
+#jt2-panel.jt2-ui .jt35-invite,#jt2-panel.jt2-ui :is(.jt35-lesson-head,.jt35-guide-actions){
+    display:flex;align-items:center;gap:7px;flex-wrap:wrap
+}
+#jt2-panel.jt2-ui .jt35-invite{padding:4px 8px;justify-content:space-between}
+#jt2-panel.jt2-ui .jt35-lesson-head>small{
+    font:600 12px/1.4 var(--xx-num,var(--jt-sans));color:var(--jt-accent)
+}
+#jt2-panel.jt2-ui :is(.jt35-invite,.jt35-lesson-head)>strong{margin-right:auto;font-size:14px}
+#jt2-panel.jt2-ui .jt35-lesson p{color:var(--jt-ink);margin:5px 0 9px;line-height:1.62}
+#jt2-panel.jt2-ui .jt35-guide-actions{justify-content:flex-end}
+#jt2-panel.jt2-ui :is(.jt35-invite,.jt35-lesson) button,#jt2-pop.jt2-ui[data-name=guide] button{
+    min-height:36px;padding:6px 9px;font:550 13px/1.45 var(--jt-sans);color:var(--jt-sub)
+}
+#jt2-panel.jt2-ui :is(.jt35-invite,.jt35-lesson) button.jt35-start,#jt2-pop.jt2-ui[data-name=guide] button.jt35-start{
+    color:var(--jt-accent);font-weight:650;border:1px solid currentColor;
+    border-radius:var(--xx-round,9px);background:var(--jt-panel)
+}
+#jt2-panel.jt2-ui[data-page] [data-jt35-guide]{
+    outline:2px solid var(--jt-accent);outline-offset:2px;scroll-margin:8px
+}
+#jt2-pop.jt2-ui[data-name=guide] > section{
+    padding:10px clamp(12px,4vw,22px);color:var(--jt-ink);background:var(--jt-panel)
+}
+#jt2-pop.jt2-ui[data-name=guide] :is(.jt35-topic,.jt35-empty)[hidden]{display:none!important}
+#jt2-pop.jt2-ui[data-name=guide] input{
+    width:100%;min-width:0;box-sizing:border-box;margin-bottom:8px;font-size:16px;color:var(--jt-ink)
+}
+#jt2-pop.jt2-ui[data-name=guide] .jt35-topic{border-bottom:1px solid var(--jt-line)}
+#jt2-pop.jt2-ui[data-name=guide] .jt35-topic summary{
+    display:flex;gap:10px;align-items:center;min-height:46px;cursor:pointer;list-style:none;
+    font:600 15px/1.55 var(--jt-sans);color:var(--jt-ink)
+}
+#jt2-pop.jt2-ui[data-name=guide] .jt35-topic summary::-webkit-details-marker{display:none}
+#jt2-pop.jt2-ui[data-name=guide] .jt35-topic summary::after{
+    content:"";border:solid var(--jt-sub);border-width:0 1.5px 1.5px 0;width:7px;height:7px;
+    margin-inline:auto 6px;transform:rotate(45deg)
+}
+#jt2-pop.jt2-ui[data-name=guide] .jt35-topic[open] summary::after{transform:rotate(225deg)}
+#jt2-pop.jt2-ui[data-name=guide] .jt35-topic :is(button,svg){color:var(--jt-accent)}
+#jt2-pop.jt2-ui[data-name=guide] .jt35-topic p{
+    margin:0 0 2px;padding-inline:27px 5px;color:var(--jt-ink);font:400 14px/1.75 var(--jt-sans)
+}
+#jt2-pop.jt2-ui[data-name=guide] .jt35-topic button{margin:0 0 6px 14px}
+#jt2-pop.jt2-ui[data-name=guide] .jt35-empty{padding:16px 0;color:var(--jt-sub)}

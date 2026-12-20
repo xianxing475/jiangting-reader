@@ -41,7 +41,7 @@ function resolve(el,kind,previous){
     }
     return edits.length?{original,edits,applied:el.getAttribute('style')}:null;
 }
-export function createProse(chat,currentChat=()=>chat){
+export function createProse(chat,currentChat=()=>chat,streamChapter){
     // Only inline !important conflicts need a reversible record. A token lets a
     // cloned message recover its own original without trusting CSS from data-*.
     const tracked=new Map(),dirty=new Set(),blocked=new WeakSet(),inline=new Map();
@@ -171,7 +171,20 @@ export function createProse(chat,currentChat=()=>chat){
             }
             else if(el.classList.contains('mes_block')&&m.type==='childList')queue(el.parentElement);
         }
-        if(!plan||!dirty.size||frame)return;
+        if(!plan||!dirty.size)return;
+        // ST replaces the streaming paragraph or strips attributes in
+        // morphdom. Restore its typography in this microtask, before paint.
+        // Do not rescan the rest of the chat at token frequency.
+        const tail=chat.lastElementChild;
+        if(dirty.has(tail)&&tail.matches(ai)&&(document.body.dataset.generating==='true'||
+            document.body.classList.contains('jt2-working'))){
+            dirty.delete(tail);
+            observer.disconnect();
+            const start=performance.now();
+            try{scan(tail);streamChapter?.(tail)}
+            finally{stats.record(1,start);watch()}
+        }
+        if(!dirty.size||frame)return;
         // A newly inserted short history otherwise paints once with the
         // host's layout and a second time with reading styles. No geometry
         // reads here. Continuous streams and bulk loads keep the frame budget.
@@ -181,7 +194,7 @@ export function createProse(chat,currentChat=()=>chat){
     }
     const observer=new MutationObserver(records=>collect(records));
     const watch=()=>observer.observe(chat,{childList:true,subtree:true,attributes:true,
-        attributeFilter:['is_user','is_system','class','style','data-jt2-ignore','role','contenteditable','data-icon','data-action','tabindex']});
+        attributeFilter:[attr,'data-jt35-source','is_user','is_system','class','style','data-jt2-ignore','role','contenteditable','data-icon','data-action','tabindex']});
     function flush(){
         frame=0;
         const waiting=observer.takeRecords();

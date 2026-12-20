@@ -328,5 +328,5 @@ export function createComposer(deps){
         for(const b of quick())b.classList.remove('jt2-pinned');
         drafts.leave();role=currentKey=signature=muted='';pins=[];
     }
-    return {mount,clear,sync,pinWriting,releasePin,holding,configure,quote,large,clearDrafts:drafts.clearAll};
+    return {flush:drafts.flush,mount,clear,sync,pinWriting,releasePin,holding,configure,quote,large,clearDrafts:drafts.clearAll};
 }

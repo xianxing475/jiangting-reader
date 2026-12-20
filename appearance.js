@@ -136,8 +136,8 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts,down
             night:sample.dark,lite:true,screenWidth:innerWidth,screenHeight:innerHeight};
         return layout;
     }
-    function paint(open=false,extra=null,foreign=false,custom=false,fit=false){
-        const raw=prefs.get(),native=current(),b=measure();
+    function paint(open=false,extra=null,foreign=false,custom=false,fit=false,raw=prefs.get()){
+        const native=current(),b=measure();
         let p=raw;
         const wanted=activeLook(p,new Date(),dark.matches)||look(p.tint)?.id||prefs.scheme()||native.id;
         const scheme=downloads.available(wanted)?wanted:native.id;

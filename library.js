@@ -1,5 +1,6 @@
 import {selector,specimen as typePage} from './press.js';
-import {read,write,look} from './state.js';
+import {read,write,look,ctx,bookKey,byId} from './state.js';
+import {visibleStory} from './passage.js';
 import {node,icon} from './ui.js';
 import {extraLooks,faces,illustration} from './collection.js';
 import {resources} from './resources.js';
@@ -180,9 +181,14 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
         img.src=new URL('art/'+id+'-'+device+'.webp',import.meta.url).href;
         const options=prefs.get(),active=appearance.get().press;
         const mode=options.printLayouts?.[id]?.mode||(active===id?'mine':'house');
-        const preview=typePage(id,mode,options,device==='phone',!!fonts.name);
+        if(viewing.sample&&viewing.session!==bookKey(prefs.scope,ctx()))viewing.sample=null;
+        const preview=typePage(id,mode,options,device==='phone',!!fonts.name,viewing.sample);
+        const sample=toggle(action('lib-sample','用当前剧情试读，内容仅在本机临时显示','jt2-link',
+            viewing.sample?'换回样文':'用当前剧情试读','reading'),!!viewing.sample);
+        if(viewing.sample){sample.title='换回样文';sample.setAttribute('aria-label',sample.title)}
+        sample.classList.add('jt34-sample');
         if(appearance.get().fit||options.prose==='card')box.replaceChildren(hero,tools,img);
-        else box.replaceChildren(hero,tools,selector(id,mode),preview,img);
+        else box.replaceChildren(hero,tools,selector(id,mode),sample,preview,img);
         content.scrollTop=0;
     }
     function chooseType(id,mode){
@@ -190,7 +196,7 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
         prefs.choosePrint(id,mode);
         if(appearance.get().press===id)update();
         const proof=box.querySelector('.jp-proof');
-        if(proof)proof.replaceWith(typePage(id,mode,prefs.get(),viewing.device==='phone',!!fonts.name));
+        if(proof)proof.replaceWith(typePage(id,mode,prefs.get(),viewing.device==='phone',!!fonts.name,viewing.sample));
     }
     function render(){
         if(!box||page()!==section)return;
@@ -227,6 +233,9 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
         if(name==='styles')content.append(box,upload);
         else content.append(box);
         render();
+    }
+    function clearSample(){
+        if(viewing?.sample){viewing.sample=null;showEdition(appearance.get().paper)}
     }
     function controls(){
         if(!section)return;
@@ -311,6 +320,17 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
         if(viewing&&b===viewing.back)return leaveView();
         if(!section||!k.startsWith('lib-'))return false;
         if(box?.hasAttribute('aria-busy'))return true;
+        if(viewing&&k==='lib-sample'){
+            viewing.session=bookKey(prefs.scope,ctx());
+            if(viewing.sample)viewing.sample=null;
+            else{
+                viewing.sample=viewing.session&&visibleStory(byId('chat'));
+                if(!viewing.sample){notify('这页没有可试读的普通正文，已保留样文。');return true}
+            }
+            showEdition(appearance.get().paper);
+            box.querySelector('[data-jt=lib-sample]')?.focus({preventScroll:true});
+            return true;
+        }
         if(k==='lib-view'){
             if(job)notify('请先完成或取消当前下载。');
             else enterView(id);
@@ -354,5 +374,5 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
         }
         return true;
     }
-    return {chooseType,open,perform,controls,clear,leaveView};
+    return {clearSample,chooseType,open,perform,controls,clear,leaveView};
 }
