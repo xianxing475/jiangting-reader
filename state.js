@@ -32,13 +32,14 @@ const enums = {
 };
 const bools = ['indent','quote','aside','actors','motion','resume','dockNative','toolFold','readout',
     'maskFloat','hideIme','focusMotion','drafts','selection','avatar','autoFocus','finish','quietMeta','safeTouch','softRead','smartFollow','quietWrite','rhythm','paceMemory','keepTime'];
+export const defaultGrain=15;
 const actualDefault = {
     tint:'native',plan:'custom',pace:'manual',softRead:true,
     texture:'match',immersion:'normal',maskFloat:true,hideIme:true,opacityMega:95,focusMotion:true,motionUI:'full',smartFollow:true,quietWrite:true,rhythm:false,paceMemory:false,keepTime:true,
     mode:'scene',shortcuts:'typing',drafts:true,selection:true,selectionMenu:'study',
     headingFont:'inherit',quoteFont:'inherit',asideFont:'inherit',
     prose:'smart',avatar:true,autoFocus:false,finish:true,quietMeta:true,safeTouch:true,
-    font:'song',quote:true,aside:true,actors:false,grain:100,letter:.027,weight:500,title:'classic',
+    font:'song',quote:true,aside:true,actors:false,grain:defaultGrain,letter:.027,weight:500,title:'classic',
     align:'justify',art:'match',paper:'match',motion:false,light:'day',dark:'night',auto:'off',
     morning:'07:00',evening:'19:00',player:'show',speed:22,hand:'right',resume:true,readout:true,
     dockNative:false,toolFold:false

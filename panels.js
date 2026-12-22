@@ -2,7 +2,7 @@ import {texture} from './materials.js';
 import {decoratePanel,illustrate,allowed} from './press.js';
 import {hostValue,mirrorThemes} from './theme-names.js';
 import {deferFrame,cancelWork} from './work.js';
-import {generating,look,byId,clamp,ctx,hiddenTurn,defaults,tools,readingPercent} from './state.js';
+import {generating,look,byId,clamp,ctx,hiddenTurn,defaults,defaultGrain,tools,readingPercent} from './state.js';
 import {icon,btn,node,make,buildPanel,showPage,renderControls,text} from './ui.js';
 import {createLibrary} from './library.js';
 import {createPlans} from './plans.js';
@@ -486,7 +486,7 @@ export function createPanels({modeView,pageGuide,recent,compact,panelChange,pref
                 }else{prefs.resetType();notify('已恢复当前设备的默认排版。')}
                 update();break;
             case 'reset-tools':prefs.patch({order:[...defaults],dockNative:false});route('native-default',false);update();break;
-            case 'match-theme':route('original-ink');prefs.patch({art:'match',paper:'match',texture:'match',grain:100,motion:false});update();break;
+            case 'match-theme':route('original-ink');prefs.patch({art:'match',paper:'match',texture:'match',grain:defaultGrain,motion:false});update();break;
             case 'import-font':pickFont();break;
             case 'forget-font':ask('移除当前浏览器保存的书房字体？',()=>fonts.remove());break;
             case 'goto-floor':locate();break;
