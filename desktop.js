@@ -1,4 +1,4 @@
-import {make,icon,btn,tool} from './ui.js';
+import {lightning,make,icon,btn,tool} from './ui.js';
 import {defaults} from './state.js';
 
 export function attach({panel,foot,entrance,form,listen,route,view,tap,wake,hide,show}){
@@ -38,7 +38,44 @@ export function attach({panel,foot,entrance,form,listen,route,view,tap,wake,hide
         const action={KeyR:'reading',KeyI:'focus',KeyB:'marks'}[e.code];
         if(action){e.preventDefault();route(action)}
     });
-    let signature='',highlight='';
+    // A floating control from another extension may cover a button in a narrow
+    // window. Move only our rail, using free space outside the reading column.
+    let placement=0;
+    function place(){
+        placement=0;
+        if(!dock.isConnected||!dock.offsetWidth||document.querySelector('dialog[open]'))return;
+        if(document.body.matches('.jt2-open,.jt2-focus')){dock.style.removeProperty('translate');return}
+        const prev=parseFloat(dock.style.translate)||0;
+        const r=dock.getBoundingClientRect(),base=r.left-prev;
+        const midpoints=[...dock.querySelectorAll('button')].map(b=>{
+            const box=b.getBoundingClientRect();
+            return box.height?box.y+box.height/2:null;
+        }).filter(y=>y!=null&&y>=r.top&&y<=r.bottom);
+        function free(left){
+            if(left<4||left+r.width>innerWidth-4)return false;
+            const x=left+r.width/2;
+            return midpoints.every(y=>{
+                const top=document.elementFromPoint(x,y);
+                return top&&(dock.contains(top)||top===document.body||top===document.documentElement||
+                    top.closest('#bg1,#bg2,#bg_custom,#jt2-weather'));
+            });
+        }
+        let offset=0;
+        if(!free(base)){
+            const paper=document.getElementById('sheld')?.getBoundingClientRect();
+            if(paper?.width){
+                const next=[innerWidth-r.width-6,paper.left-r.width-8,6]
+                    .find(x=>(x+r.width<=paper.left-3||x>=paper.right+3)&&free(x));
+                if(next!=null)offset=next-base;
+            }
+        }
+        if(offset!==prev)dock.style.translate=offset?offset+'px':'';
+    }
+    function reposition(){
+        if(!placement)placement=requestAnimationFrame(place);
+    }
+    listen(window,'resize',reposition,{passive:true});
+    let signature='',highlight='',placed='';
     function render(page,layout,p){
         overlays=!layout.side&&layout.standard&&layout.screenHeight>=360;
         if(!overlays||page!=='plans')restore();
@@ -49,10 +86,12 @@ export function attach({panel,foot,entrance,form,listen,route,view,tap,wake,hide
             const group=k=>['shelf','toc','marks'].includes(k)?1:k==='bar'?3:2;
             dock.innerHTML=order.map((k,i)=>{
                 const badge=k==='night'&&layout.night?'day':k==='focus'&&v.focused?'exit':k==='auto'&&v.running?'pause':k;
-                return (i&&group(order[i-1])!==group(k)?'<i aria-hidden="true"></i>':'')+tool(k,badge);
+                return (i&&group(order[i-1])!==group(k)?'<i aria-hidden="true"></i>':'')+tool(k,badge)+(k==='focus'&&!v.focused?lightning():'');
             }).join('');
         }
         const chosen=!page||page==='toc'||page==='marks'?page:'reading';
+        const slot=[sig,chosen,layout.visibleWidth,layout.screenWidth,layout.screenHeight,layout.paper].join('/');
+        if(slot!==placed){placed=slot;reposition()}
         if(highlight===chosen)return;
         highlight=chosen;
         for(const b of dock.querySelectorAll('button')){
@@ -60,5 +99,5 @@ export function attach({panel,foot,entrance,form,listen,route,view,tap,wake,hide
             b.setAttribute('aria-pressed',String(id===chosen||id==='focus'&&v.focused||id==='auto'&&v.running));
         }
     }
-    return {render,dispose(){restore();expand.remove();dock.remove();footer.remove()}};
+    return {render,dispose(){cancelAnimationFrame(placement);restore();expand.remove();dock.remove();footer.remove()}};
 }

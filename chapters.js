@@ -1,4 +1,4 @@
-import {ctx,analyze,stamp,locate,byId,generating} from './state.js';
+import {ctx,analyze,transcript,stamp,locate,byId,generating} from './state.js';
 import {ordinary} from './passage.js';
 import {chapterPrompt,division} from './chapter-prompt.js';
 
@@ -84,7 +84,7 @@ export function chapterStyle(settings){
     return {compact,style:compact?'plain':ds.jtPrint||'book'};
 }
 const root=':scope > .mes_block > .mes_text';
-const rowFilter='.mes[is_user=false][is_system=false]:not(.smallSysMes,[hidden],[aria-hidden=true])';
+const rowFilter='.mes[is_user=false]:not(.smallSysMes,[hidden],[aria-hidden=true])';
 const normalized=text=>text.trim().replace(/^(?:#{1,4}\s+)|\s+#+$/g,'').replace(/\s+/g,' ');
 function leading(block){
     let first=block.firstElementChild;
@@ -137,10 +137,12 @@ export function chapterPages({on,enabled,book,current,titles,anchor,settle,busy,
         for(const item of painted.values())remove(item);
         painted.clear();
     }
-    // Cancelling a native edit can replace the original h2 without a
-    // message event. Observe only blocks whose title we have abbreviated.
-    const headingWatch=new MutationObserver(()=>{
-        if(enabled()&&current()&&settings()?.enabled&&!generating())apply();
+    // Host pagination and render optimizers can rebuild whole .mes rows
+    // without a message event. Observe only top-level replacements and
+    // abbreviated source headings, never the streaming text subtree.
+    const headingWatch=new MutationObserver(changes=>{
+        if(!enabled()||!current()||!settings()?.enabled||generating())return;
+        if(changes.some(r=>r.target!==chat||[...r.addedNodes,...r.removedNodes].some(el=>el.matches?.('.mes[mesid]'))))apply();
     });
     const include=()=>settings()?.enabled&&current()&&settings().view!=='list'&&
         !document.body.classList.contains('jt2-safe')&&
@@ -169,7 +171,7 @@ export function chapterPages({on,enabled,book,current,titles,anchor,settle,busy,
     function prepare(row,data,look,live){
         if(!row.matches(rowFilter))return;
         const id=Number(row.getAttribute('mesid')),message=data[id];
-        if(!message||message.is_user||message.is_system)return;
+        if(!transcript(message)||message.is_user)return;
         const block=row.querySelector(root);
         if(!block)return;
         const existing=painted.get(row);
@@ -220,6 +222,7 @@ export function chapterPages({on,enabled,book,current,titles,anchor,settle,busy,
         const changed=painted.size!==next.size||Array.from(next).some(([row,item])=>painted.get(row)!==item);
         const at=changed&&!busy()&&!working&&current()?anchor(true):null;
         headingWatch.disconnect();
+        if(show)headingWatch.observe(chat,{childList:true});
         for(const row of painted.keys())if(!next.has(row))commit(row,null);
         for(const [row,item] of next){
             commit(row,item);

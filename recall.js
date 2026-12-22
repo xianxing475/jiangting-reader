@@ -1,5 +1,5 @@
-import {byId,ctx,bookKey,stamp,generating} from './state.js';
-import {earlierBoundary,blocks,bodyText,wordsOf,ordinary,segmentOf,version} from './passage.js';
+import {byId,ctx,bookKey,stamp,readableTurn,generating} from './state.js';
+import {earlierBoundary,blocks,bodyText,wordsOf,ordinary,segmentOf,version,historyText,signature} from './passage.js';
 import {make,node,btn,icon} from './ui.js';
 import {action,field} from './dialogs.js';
 import {deferFrame,cancelWork} from './work.js';
@@ -44,7 +44,7 @@ export function createRecall({prefs,listen,on,enabled,pop,journal,route,notify})
     }
     function queue(){if(back&&!pending)pending=deferFrame(place)}
     function clear(){
-        if(pop.active()==='recall')pop.close();
+        if(['recall','history'].includes(pop.active()))pop.close();
         back=null;watch?.disconnect();watch=null;
         cancelWork(pending);pending=0;ribbon.remove();
     }
@@ -78,6 +78,40 @@ export function createRecall({prefs,listen,on,enabled,pop,journal,route,notify})
         const here=back||{key:key(),at,code:messageKey(ctx().chat[at.id])};
         pop.close();
         route('jump',{id,opts:{...opts,arrived:()=>remember(here)}});
+    }
+    function history({id,target,options,restorePage}){
+        const root=target.querySelector(bodyText);
+        if(!root||!key()||!target.isConnected||generating())return false;
+        const article=node('article','jt36-history');
+        const inMarks=options.fromIndex==='marks';
+        const title=options.display||options.title||'楼层 #'+id;
+        let focus;
+        for(const [i,p] of Array.from(root.children).entries()){
+            const text=historyText(p,target);
+            if(!text)continue;
+            const heading=p.matches('h1,h2,h3,h4');
+            if(heading&&text===options.title&&!article.childElementCount)continue;
+            const line=node(heading?'h3':'p','',text);
+            article.append(line);
+            if(options.segment?.i===i&&(!options.segment.key||options.segment.key===signature(p)))focus=line;
+            if(options.part!=null&&text===options.title)focus=line;
+        }
+        if(!article.childElementCount)return false;
+        pop.open('history','历史回看',(main,end,dispose)=>{
+            dispose(()=>deferFrame(()=>deferFrame(restorePage)));
+            main.append(node('small','jt2-muted','#'+id+' · 仅在本地回看，保留隐藏状态'),
+                node('h3','jt36-archive-title',title),article);
+            if(options.fromIndex)end.append(action(inMarks?'返回书签':'返回目录',()=>{
+                pop.close();route(inMarks?'marks':'toc',{fromPanel:true});
+            }));
+            end.append(action('回到原处',()=>{pop.close()},'jt2-filled'));
+            deferFrame(()=>{
+                if(!article.isConnected)return;
+                restorePage();
+                main.scrollTop=focus?Math.max(0,focus.getBoundingClientRect().top-main.getBoundingClientRect().top+main.scrollTop-30):0;
+            });
+        });
+        return true;
     }
     function open(arg={}){
         const session=key(),home=journal.anchor(true);
@@ -143,7 +177,7 @@ export function createRecall({prefs,listen,on,enabled,pop,journal,route,notify})
                 if(!row)return;
                 while(row){
                     const n=Number(row.getAttribute('mesid')),m=ctx().chat[n];
-                    if(row.matches('.mes[mesid]')&&n<=id&&m&&!m.is_system&&!m.extra?.isSmallSys&&row.getClientRects().length){
+                    if(row.matches('.mes[mesid]')&&n<=id&&readableTurn(m)&&row.getClientRects().length){
                         const root=row.querySelector(bodyText);
                         const max=n===id?(cutoff?.i??-1):Infinity;
                         for(let i=Math.min(max,(root?.children.length||0)-1);i>=0;i--){
@@ -213,5 +247,5 @@ export function createRecall({prefs,listen,on,enabled,pop,journal,route,notify})
             return initial?'':query;
         });
     }
-    return {open,clear,visit};
+    return {open,clear,visit,history};
 }

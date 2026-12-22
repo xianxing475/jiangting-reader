@@ -14,9 +14,11 @@ export const tools = ['shelf','toc','marks','reading','night','auto','focus','ba
 export const defaults = ['shelf','toc','marks','reading','auto','focus','bar'];
 export const range = {
     size:[14,32,.5], line:[1.4,2.6,.05], gap:[0,2,.05], width:[560,1240,10], margin:[10,56,1],
-    letter:[0,.18,.01], grain:[0,100,5], weight:[300,700,100], speed:[6,84,2]
+    letter:[0,.18,.01], opacityMega:[45,100,5],grain:[0,100,5], weight:[300,700,100], speed:[6,84,2]
 };
 const enums = {
+    motionUI:['full','soft','off'], immersion:['normal','mega'],
+    texture:['match','plain','xuan','vellum','book','kraft','letter','grid','glass'],
     prose:['smart','book','card'],
     tint:['native',...looks.map(t=>t.id)],
     plan:['custom','classic','story','chat','write','dusk','clean'],
@@ -29,11 +31,11 @@ const enums = {
     light:looks.filter(t=>!t.dark).map(t=>t.id), dark:looks.filter(t=>t.dark).map(t=>t.id)
 };
 const bools = ['indent','quote','aside','actors','motion','resume','dockNative','toolFold','readout',
-    'hints','drafts','selection','avatar','autoFocus','finish','quietMeta','safeTouch','softRead','smartFollow','quietWrite','rhythm','paceMemory','keepTime'];
+    'maskFloat','hideIme','focusMotion','drafts','selection','avatar','autoFocus','finish','quietMeta','safeTouch','softRead','smartFollow','quietWrite','rhythm','paceMemory','keepTime'];
 const actualDefault = {
     tint:'native',plan:'custom',pace:'manual',softRead:true,
-    smartFollow:true,quietWrite:true,rhythm:false,paceMemory:false,keepTime:true,
-    mode:'scene',shortcuts:'typing',hints:true,drafts:true,selection:true,selectionMenu:'study',
+    texture:'match',immersion:'normal',maskFloat:true,hideIme:true,opacityMega:95,focusMotion:true,motionUI:'full',smartFollow:true,quietWrite:true,rhythm:false,paceMemory:false,keepTime:true,
+    mode:'scene',shortcuts:'typing',drafts:true,selection:true,selectionMenu:'study',
     headingFont:'inherit',quoteFont:'inherit',asideFont:'inherit',
     prose:'smart',avatar:true,autoFocus:false,finish:true,quietMeta:true,safeTouch:true,
     font:'song',quote:true,aside:true,actors:false,grain:100,letter:.027,weight:500,title:'classic',
@@ -107,10 +109,10 @@ export function preferenceStore(account, compact, warn){
     const flush=(k,v)=>{if(!write(k,v))warn('浏览器未能保存，本次调整仅在本页有效。')};
     // Keep only reading and writing choices per role. Privacy and device controls
     // always remain per browser. Never store the role's literal name.
-    const visual=new Set(['printLayouts','font','headingFont','quoteFont','asideFont','quote','aside','actors','grain','letter','weight','title','align','art','paper','motion',
+    const visual=new Set(['printLayouts','font','headingFont','quoteFont','asideFont','quote','aside','actors','texture','grain','letter','weight','title','align','art','paper','motion',
         'light','dark','auto','morning','evening','player','size','gap','line','margin','width','indent',
         'avatar','mode','prose','quietMeta','autoFocus','shortcuts','tint','plan',
-        'finish','hints','speed','pace','softRead','rhythm']);
+        'finish','speed','pace','softRead','rhythm']);
     const subset=value=>Object.fromEntries(Object.entries(value).filter(([k])=>visual.has(k)));
     let profiles=sanitize(read(key,[]));
     let roleKey='',override=null,merged=null,scheme=null;
@@ -384,10 +386,31 @@ export function locate(chat,mark){
     }
     return nearest;
 }
+// SillyTavern uses is_system for two different things: system records and
+// ordinary messages excluded from the model by /hide. Only the latter are
+// part of the local reading history. Never change the flag on the host.
+const nonStory=new Set(['comment','narrator','system','generic','assistant_note','assistant_message','welcome','help','welcome_prompt','slash_commands','formatting','hotkeys','macros','empty']);
+export function transcript(m){
+    if(!m||m.extra?.isSmallSys||m.extra?.uses_system_ui||m.extra?.tool_invocations)return false;
+    const type=m.extra?.type;
+    if(nonStory.has(type)||m.name==='SillyTavern System'||m.force_avatar==='img/five.png')return false;
+    if(!m.is_system||m.is_user)return true;
+    // Plain greetings and older imports may have no swipe or API metadata.
+    return !!m.name&&(!type||type==='character'||type==='assistant'||
+        !!m.original_avatar||!!m.swipes?.length||!!m.extra?.api);
+}
+export const hiddenTurn=m=>!!m?.is_system&&transcript(m);
+export const readableTurn=m=>!!m&&!m.extra?.isSmallSys&&(!m.is_system||transcript(m));
 // Only index the actual message text. Exclude code, fenced cards and hidden reasoning.
 const chapter=/^(?:[【《「〈]?第[零〇一二两三四五六七八九十百千万廿壹贰叁肆伍陆柒捌玖拾\d０-９]+[章节回卷幕篇集折场话部季]|(?:序章|楔子|终章|尾声|引子|后记|番外|卷[一二三四五六七八九十\d]+)(?:$|[\s·、:：—【「])|(?:chapter|part|book|prologue|epilogue)\s+(?:\d+|[ivxlcdm]+)\b)/i;
 export function analyze(m,id){
-    if(!m||m.is_system||m.extra?.isSmallSys)return {titles:[],words:0};
+    // Preserve pre-existing visible headings (including narrated sections)
+    // in manual mode, without making them role replies or archive sources.
+    if(!readableTurn(m))return {titles:[],words:0};
+    const s=readableText(m);
+    return analyzeText(s,m,id);
+}
+export function readableText(m){
     const raw=String(m.mes??'');
     const s=raw
         .replace(/<!--[\s\S]*?(?:-->|$)/g,'\n')
@@ -396,6 +419,9 @@ export function analyze(m,id){
         .replace(/<(div|span|section|aside|p|header|footer|h[1-6])\b(?=[^>]*(?:\shidden\b|aria-hidden=["']?true|data-jt2-ignore|display\s*:\s*none|visibility\s*:\s*hidden|(?:class|id)=["'][^"']*(?:status-?bar|status[_-]?panel|hud|mvu|custom-dream-scene-bar|状态栏)))[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi,' ')
         .replace(/<h[1-4]\b[^>]*>/gi,'\n## ').replace(/<\/(?:h[1-4]|p)>|<br\s*\/?>/gi,'\n')
         .replace(/<[^>\n]{1,1500}>/g,'').replace(/\{\{[^}]{0,2000}\}\}|!\[[^\]]*\]\([^)]*\)/g,'');
+    return s;
+}
+function analyzeText(s,m,id){
     const titles=[];
     let first=true,front='',hasBody=false;
     if(!m.is_user)for(const line of s.split(/\r?\n/)){
@@ -417,7 +443,7 @@ export function analyze(m,id){
         }else if(/[\p{L}\p{N}]/u.test(trimmed))hasBody=true;
     }
     const words=s.replace(/[\s\p{P}\p{S}\p{C}]/gu,'').length;
-    const reply=hasBody&&words>0&&!m.is_user&&!['narrator','comment','system'].includes(m.extra?.type);
+    const reply=hasBody&&words>0&&!m.is_user&&transcript(m);
     return {titles,words,front,reply};
 }
 

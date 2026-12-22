@@ -3,12 +3,14 @@ import {byId,ctx,bookKey,clamp,stamp,generating} from './state.js';
 import {make,node,btn,icon} from './ui.js';
 import {field,action} from './dialogs.js';
 
-export function createExcerpts({prefs,listen,enabled,pop,composer,journal,notify,route}){
+export function createExcerpts({prefs,listen,enabled,pop,composer,story,journal,notify,route}){
     const chat=byId('chat');
     const menu=make('div','jt2-excerpt',['copy','quote','mark','note','recall'].map((k,i)=>{
         const name=['复制','引用','收藏','批注','查前文'][i];
         return btn(k,name,icon(['copy','reply','bookmark','edit','search'][i],14)+name);
     }).join(''));
+    const profile=node('button','jt36-person','人物');
+    profile.dataset.jt='person';profile.hidden=true;menu.append(profile);
     menu.setAttribute('role','toolbar');menu.setAttribute('aria-label','选中文本操作');
     const key=()=>bookKey(prefs.scope,ctx());
     let showing=null,job=0,long=0,pressed=null,active=null,lastKey='',lastMode='',touch=false;
@@ -85,6 +87,8 @@ export function createExcerpts({prefs,listen,enabled,pop,composer,journal,notify
         const r=range.getBoundingClientRect(),box=chat.getBoundingClientRect();
         if(!r.width||!r.height||r.bottom<box.top||r.top>box.bottom)return hide();
         showing={top:chat.scrollTop,edge:boundary(range,message),quote,at:id,key:key(),stamp:stamp(ctx().chat[id]),...journal.selectedAt(message,a)};
+        profile.hidden=!story.person(quote);
+        menu.classList.toggle('jt36-has-person',!profile.hidden);
         journal.pause();menu.hidden=false;
         position(range,box);
     }
@@ -230,6 +234,7 @@ export function createExcerpts({prefs,listen,enabled,pop,composer,journal,notify
             catch(err){notify(err.message);return}
         }
         getSelection()?.removeAllRanges();
+        if(k==='person')story.card(r.quote);
         if(k==='note')note(r);
         if(k==='recall')route('recall',r);
         if(k==='quote'){route('close');composer.quote(r.quote)}

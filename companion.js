@@ -201,7 +201,7 @@ export function createCompanion(scope,listen,route,notify,prefs,decorations){
     listen(window,'resize',place);listen(view,'resize',place);listen(view,'scroll',place);
     return {root,mount,page,paint,tint,focus,showForm,
         get focused(){return immersed},get peek(){return writing},get running(){return !!status},
-        sync(){body.setAttribute('data-jt2-shortcuts',prefs.get().shortcuts);if(generating()&&immersed)focus(false)},
+        sync(){body.setAttribute('data-jt2-shortcuts',prefs.get().shortcuts);if(generating()&&immersed&&!body.classList.contains('jt36-mega'))focus(false)},
         reset(){left=false;fraction=.64;write(key,{left,y:fraction});place();notify('悬浮按钮已移回右侧。')},
         clear(){
             cancel();suppress=false;focus(false);freeHeight();clearTimeout(dimTimer);root.classList.remove('jt33-dim');

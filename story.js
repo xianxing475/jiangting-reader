@@ -1,4 +1,5 @@
-import {byId,ctx,stamp,bookKey,generating} from './state.js';
+import {identity} from './memory.js';
+import {byId,ctx,stamp,bookKey,readableTurn,generating} from './state.js';
 import {earlierBoundary,blocks,bodyText,ordinary,wordsOf,segmentOf,version} from './passage.js';
 import {node} from './ui.js';
 import {field,action} from './dialogs.js';
@@ -18,7 +19,7 @@ function *before(chat,at){
     for(;m&&count<30;m=m.previousElementSibling){
         yield;
         const id=Number(m.getAttribute('mesid')),msg=ctx().chat[id];
-        if(!m.matches('.mes[mesid]')||id>at.id||!msg||msg.is_system||msg.extra?.isSmallSys||!m.getClientRects().length)continue;
+        if(!m.matches('.mes[mesid]')||id>at.id||!readableTurn(msg)||!m.getClientRects().length)continue;
         const text=m.querySelector(bodyText);
         if(!text)continue;
         const last=id===at.id?(edge?.i??-1):Infinity;
@@ -63,7 +64,7 @@ function selectScenes(all,limit){
     return chosen.reverse();
 }
 
-export function createStory({prefs,enabled,pop,journal,notify,route,recall}){
+export function createStory({prefs,enabled,pop,journal,notify,route,recall,studio}){
     const chat=byId('chat'),key=()=>bookKey(prefs.scope,ctx());
     const ready=()=>enabled()&&key()&&journal.state().available&&!generating()&&!journal.state().busy;
     function recap(){
@@ -124,6 +125,7 @@ export function createStory({prefs,enabled,pop,journal,notify,route,recall}){
             step();return close;
         });
     }
+    const tab=k=>['place','object','clue'].includes(k)?'clue':k==='event'?'event':'person';
     function edit(record={},back){
         const session=key(),at=journal.anchor(true);
         if(!ready()||!at){notify('先打开一段可阅读的聊天。');return}
@@ -151,16 +153,16 @@ export function createStory({prefs,enabled,pop,journal,notify,route,recall}){
                 if(!ready()||session!==key()||!same(ctx().chat[id],ref)){hint.textContent='原回复已变化，请重新打开';return}
                 try{
                     const file=journal.edit('archive',name.value,record.uid||null,id,{
-                        note:body.value,topic,swipe:ref.swipe,done:resolved.checked,segment:record.at<0?at.segment:record.segment,
+                        protectedKey:record.auto?identity(record):record.protectedKey,note:body.value,topic,swipe:ref.swipe,done:resolved.checked,segment:record.at<0?at.segment:record.segment,
                         fraction:record.at<0?at.fraction:record.fraction
                     });
-                    archive({active:file.uid});
+                    archive({active:file.uid,filter:tab(topic)});
                 }catch(e){hint.textContent=e.message}
             },'jt2-filled'));
             return name.value?body:name;
         });
     }
-    function archive({active='',filter='all',query=''}={}){
+    function archive({active='',filter='person',query=''}={}){
         if(!ready()){notify('打开一段聊天后，就可以整理故事档案。');return}
         const session=key();
         pop.open('archive','故事档案',(main,end,dispose)=>{
@@ -172,40 +174,47 @@ export function createStory({prefs,enabled,pop,journal,notify,route,recall}){
                 const ok=rollback?.();reset();show();if(!ok)info.textContent='无法撤销，请检查原条目';
             });
             undo.hidden=true;
-            const add=action('新建',()=>edit({},back),'jt2-filled','plus');
-            main.append(search,bar,list,more);end.append(info,undo,add);
+            const add=action('新建',()=>edit({topic:filter},back),'jt2-filled','plus');
+            const summary=node('div','jt36-index'),tip=node('small','jt2-muted');
+            const update=action('整理设置',studio.advanced);
+            summary.append(tip,update);
+            main.append(summary,bar,search,list,more);end.append(info,undo,add);
             const valid=()=>ready()&&session===key();
             const back=()=>archive({active,filter,query:search.value});
             function reset(){clearTimeout(timer);rollback=null;undo.hidden=true}
-            dispose(reset);
-            for(const [v,t] of [['all','全部'],...topics]){
+            const unsubscribe=studio.subscribe(()=>{if(valid())show()});
+            dispose(()=>{unsubscribe();reset()});
+            for(const [v,t] of [['person','人物'],['event','剧情'],['clue','线索']]){
                 const b=action(t,()=>{filter=v;active='';limit=24;show()},'jt2-chipbtn');
                 b.dataset.topic=v;bar.append(b);
             }
             function show(){
                 if(!valid())return;
                 const q=search.value.trim().toLowerCase();
-                const rows=journal.resolveList('archive').filter(r=>(filter==='all'||r.topic===filter)&&
+                const v=studio.view();
+                tip.textContent=(v.state.enabled?studio.status():'手动记录')+(v.latest!=null?' · 已读档案至 #'+v.latest:'')+(v.hidden?' · 后文已隐藏':'');
+                const rows=[...journal.resolveList('archive'),...v.records].filter(r=>tab(r.topic)===filter&&
                     (!q||[r.title,r.note].some(v=>String(v||'').toLowerCase().includes(q))))
-                    .sort((a,b)=>Number(!!a.done)-Number(!!b.done)||(b.updated||0)-(a.updated||0));
+                    .sort((a,b)=>filter==='event'?a.at-b.at:Number(!!a.done)-Number(!!b.done)||(b.updated||0)-(a.updated||0));
                 for(const b of bar.children)b.setAttribute('aria-pressed',String(filter===b.dataset.topic));
                 if(!rollback)info.textContent=rows.length+' 条 · 当前聊天';
                 list.replaceChildren();
                 more.hidden=rows.length<=limit;
-                if(!rows.length)list.append(node('p','jt2-blank',q||filter!=='all'?'没有匹配的条目。':'记下人物、约定和埋下的伏笔。也可以划词后点「查前文 → 记入档案」。'));
+                if(!rows.length)list.append(node('p','jt2-blank',q?'没有匹配的条目。':({person:'点「新建」记下人物与关系。划选姓名可以查看人物。',event:'点「新建」记录故事进展，按剧情顺序排列。',clue:'在这里收集地点、物件、约定与伏笔。'})[filter]));
                 for(const r of rows.slice(0,limit)){
                     const row=node('details','jt34-file'),line=node('summary'),body=node('div','jt34-file-text');
                     row.open=active===r.uid;
                     row.addEventListener('toggle',()=>{if(row.open)active=r.uid});
                     const title=node('strong','',r.title);
-                    line.append(node('span','',topicName(r.topic)),title,node('small','',r.done?'已揭晓':r.at<0?'待定位':'#'+r.at));
+                    if(r.note)title.append(node('small','jt36-intro',Array.from(r.note).slice(0,42).join('')));
+                    line.append(node('span','',r.auto?'✦ '+topicName(r.topic):topicName(r.topic)),title,node('small','',r.done?'已揭晓':r.at<0?'待定位':'#'+r.at));
                     const actions=node('div','jt34-meta');
                     const go=action('原文',()=>{if(valid())recall.visit(r.at,{fraction:r.fraction,segment:r.segment,verify:m=>same(m,r),focusText:true})});
                     go.disabled=r.at<0||!same(ctx().chat[r.at],r);
                     const remove=action('删除',()=>{
                         if(!valid())return;
                         if(!remove.dataset.again){remove.dataset.again='yes';remove.textContent='确认删除';return}
-                        reset();rollback=journal.remove('archive',r.uid);show();
+                        reset();rollback=r.auto?studio.removeAuto(r):journal.remove('archive',r.uid);show();
                         if(!rollback)return;
                         info.textContent='已删除';undo.hidden=false;
                         timer=setTimeout(()=>{reset();if(valid())show()},8000);
@@ -215,7 +224,7 @@ export function createStory({prefs,enabled,pop,journal,notify,route,recall}){
                     if(r.note)body.append(node('p','',r.note));
                     if(r.topic==='clue')body.append(action(r.done?'标为待解':'标为已揭晓',()=>{
                         if(!valid()||!same(ctx().chat[r.at],r))return;
-                        try{journal.edit('archive',r.title,r.uid,r.at,{...r,done:!r.done});active=r.uid;show()}
+                        try{const saved=journal.edit('archive',r.title,r.uid,r.at,{...r,protectedKey:r.auto?identity(r):r.protectedKey,done:!r.done});active=saved.uid;show()}
                         catch(e){info.textContent=e.message}
                     },'jt2-chipbtn'));
                     body.append(actions);row.append(line,body);list.append(row);
@@ -225,5 +234,19 @@ export function createStory({prefs,enabled,pop,journal,notify,route,recall}){
             show();return add;
         });
     }
-    return {archive,edit,recap};
+    function person(name){
+        if(!name||name.length>72||!ready())return;
+        const manual=journal.resolveList('archive').find(r=>r.topic==='person'&&r.title===name);
+        return manual||studio.view().records.find(r=>r.topic==='person'&&r.title===name);
+    }
+    function card(name){
+        const r=person(name);if(!r)return;
+        pop.open('profile',r.title,(main,end)=>{
+            main.append(node('small','jt2-muted',r.auto?'人物 · AI 整理':'人物 · 我的档案'),node('p','',r.note||'还没有人物小记。'));
+            const go=action('原文 #'+r.at,()=>recall.visit(r.at,{segment:r.segment,fraction:r.fraction,verify:m=>same(m,r),focusText:true}));
+            if(r.at>=0&&same(ctx().chat[r.at],r))end.append(go);
+            end.append(action('查看档案',()=>archive({active:r.uid}),'jt2-filled'));
+        });
+    }
+    return {archive,edit,recap,person,card};
 }

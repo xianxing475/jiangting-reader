@@ -4,6 +4,7 @@ import {illustration,faces,fontRoles,faceById} from './collection.js';
 import { defaults,range,tools,look,clamp } from './state.js';
 
 export const glyphs={
+    bolt:'M14 2 4 14h7l-1 8 10-12h-7l1-8Z',
     hub:'M4 12h.2m7.8 0h.2m7.8 0h.2 M3 12a1 1 0 102 0 1 1 0 10-2 0M11 12a1 1 0 102 0 1 1 0 10-2 0 M19 12a1 1 0 102 0 1 1 0 10-2 0',
     quote:'M10 5Q4 7 4 13v5h6v-6H7q0-3 3-4zM20 5q-6 2-6 8v5h6v-6h-3q0-3 3-4z',
     big:'M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5M8 16l8-8M10 8h6v6',
@@ -14,7 +15,7 @@ export const glyphs={
     toc:'M8 5h13M8 12h13M8 19h13 M3 5h.3M3 12h.3M3 19h.3',
     marks:'M6 4a1 1 0 011-1h10a1 1 0 011 1v17l-6-4-6 4z M9 8h6',
     reading:'M3 5Q7 3 12 6Q17 3 21 5V20Q17 18 12 21Q7 18 3 20Z M12 6V21M6.1 9H9M7.6 9v5M15 9h3M15 13h3',
-    night:'M20.7 15.1A9.1 9.1 0 018.9 3.3 9.2 9.2 0 1020.7 15.1Z M16 4v5M13.5 6.5h5',
+    night:'M20.7 15.1A9.1 9.1 0 018.9 3.3 9.2 9.2 0 1020.7 15.1Z M16 4v5M13.6 6.5h5',
     day:'M5 12a7 7 0 1014 0 7 7 0 10-14 0 M12 1v1M12 22v1M1 12h1M22 12h1M4 4l1 1M19 19l1 1M4 20l1-1M19 5l1-1',
     focus:'M3 9V4h5 M16 4h5v5M21 15v5h-5 M8 20H3v-5M7.5 12h9',
     exit:'M8 4v5H3 M21 9h-5V4M16 20v-5h5 M3 15h5v5',
@@ -97,8 +98,7 @@ const frameSwitch=choose('frames','深色卡片底色',[['auto','智能适配'],
 const recent='<section id="jt2-last" hidden>'+sub('最近的长回复','<small></small>')+
     '<div class="jt2-segment">'+btn('reply-head','从这条回复开头读','从头读')+btn('reply-resume','接着上次的位置阅读','接着读')+'</div></section>';
 const rp=choose('shortcuts','书写工具',[['typing','输入时显示'],['always','常驻'],['off','隐藏']])+
-    toggle('quietWrite','写完回到沉浸','发送后收起书写栏，保留未发草稿')+
-    toggle('hints','输入时提示上句对白')+toggle('drafts','本机草稿','按聊天保存，关闭后停止读写')+
+    toggle('drafts','本机草稿','按聊天保存，关闭后停止读写')+
     btn('custom-write','设置书写工具',icon('write',17)+'符号、常用语与快捷回复'+icon('right',17),'jt2-navigate')+
     setBtn('clear-drafts','清除本机书房草稿','trash');
 const selectMenu=choose('selectionMenu','划词菜单',[['study','书房菜单'],['native','原生菜单'],['both','同时使用']]);
@@ -122,40 +122,55 @@ const appearance=(mobile,touch,fit,downloads)=>{
     sub('纸张'+(mobile||fit?'':'与边景'))+'<div id="jt2-scene"><div><strong></strong><small></small></div></div>'+
     choose('paper','纸张配色',[['match','跟随主题'],...lookOptions])+
     (mobile||fit?'':choose('art','窗外风景',[['match','跟随主题'],['plain','纯色'],['original','酒馆背景'],...lookOptions])+toggle('motion','窗外微景','轻量渲染时暂停'))+
-    slider('grain','纸纹')+sub('日夜轮换')+segment('auto',[['off','手动'],['system','跟随系统'],['clock','定时']],'自动换色')+
+    '<section class="jt36-material">'+choose('texture','纸张材质',[['match','风格原配'],['plain','纯净'],['xuan','宣纸'],['vellum','羊皮纸'],['book','书籍纸'],['kraft','牛皮纸'],['letter','信笺'],['grid','方格纸'],['glass','磨砂']])+
+    '<div class="jt36-swatches" aria-label="纸张对比"><span>原纸</span><span>此刻的纸面</span></div>'+
+    slider('grain','纹理浓度')+'</section>'+sub('日夜轮换')+segment('auto',[['off','手动'],['system','跟随系统'],['clock','定时']],'自动换色')+
     '<div id="jt2-clock">'+choose('light','日间',available.filter(t=>!t.dark).map(t=>[t.id,t.title]))+
     choose('dark','夜间',available.filter(t=>t.dark).map(t=>[t.id,t.title]))+
     '<div id="jt2-times"><label>日间开始<input type="time" data-time="morning"></label><label>夜间开始<input type="time" data-time="evening"></label></div></div>'+
     setBtn('match-theme','恢复主题外观','reset');
 };
 const guide=()=>nav('guide','书房手册','reading');
-const options=(mobile,touch,fit)=>guide()+group('阅读习惯',
+export const lightning=()=>btn('mega','MEGA 沉浸',icon('bolt',18),'jt36-bolt');
+const smart=()=>'<section class="jt36-mode">'+sub('书房模式',more('smart-settings','整理设置'))+
+    '<div class="jt2-segment">'+btn('standard','普通模式','普通模式')+btn('smart','智能模式',icon('bolt',15)+'智能模式')+
+    '</div><small class="jt2-help" data-mode-info></small></section>';
+const immersion=()=>group('沉浸模式',
+    choose('immersion','默认模式',[['normal','普通沉浸'],['mega','MEGA']])+
+    toggle('autoFocus','进入聊天时自动沉浸')+
+    choose('player','我的发言',[['show','显示'],['fold','折叠'],['hide','隐藏']])+
+    toggle('focusMotion','进出沉浸动效')+
+    sub('普通沉浸')+toggle('quietWrite','写完回到沉浸','发送后收起书写栏，保留未发草稿')+
+    sub('MEGA',more('mega','立即体验'))+
+    toggle('maskFloat','屏蔽插件悬浮窗')+setBtn('exceptions','悬浮窗例外名单','settings')+
+    toggle('hideIme','发送后收起键盘')+slider('opacityMega','输入框底色')+
+    '<p class="jt2-help">点闪电直接进入。双击正文空白处唤出工具，点输入框左侧箭头退出。</p>');
+const options=(mobile,touch,fit)=>smart()+immersion()+guide()+group('阅读习惯',
     toggle('resume','接续上次阅读')+(fit?'':toggle('readout',mobile?'底部阅读工具':'显示阅读进度')+
-    toggle('softRead','阅读时淡化工具'))+toggle('autoFocus','进入聊天时自动沉浸')+
-    choose('player','沉浸时的发言',[['show','显示'],['fold','折叠'],['hide','隐藏']])+
+    toggle('softRead','阅读时淡化工具'))+
     toggle('avatar','显示我的头像')+toggle('quietMeta','淡化时间与操作')+
     toggle('finish','在目录显示新回复')+toggle('smartFollow','读前文时留在原处')+selectMenu)+
     (mobile?btn('focus','切换沉浸阅读',icon('focus',17)+'切换沉浸阅读','jt2-navigate','hidden'):'')+
     group('角色扮演与书写',rp)+
     group('自动滚读',paceSettings+btn('auto','自动滚读',icon('auto',16)+'开始滚读','jt2-wide jt2-autobtn'))+
     (fit?group('悬浮工具',setBtn('reset-launch','重置悬浮按钮','reset')+toggle('safeTouch','防止误切回复')):mobile?touch?group('手机操作',handset):'':group('电脑操作',desktop))+
-    group('兼容与性能',proseChoice+frameSwitch+deviceToggle('lite','轻量渲染')+layoutSwitch+
+    group('兼容与性能',proseChoice+frameSwitch+choose('motionUI','界面动效',[['full','完整'],['soft','简约'],['off','关闭']])+deviceToggle('lite','轻量渲染')+layoutSwitch+
         '<p class="jt2-help">轻量渲染会省去纸纹和动态装饰。过窄的窗口会自动使用紧凑布局。</p>')+
     btn('diagnose','诊断中心与运行日志',icon('activity',18)+'诊断中心<span class="jt3-log-link">'+(document.body.classList.contains('jt3-notice')?'建议检查':'自检与日志')+'</span>'+icon('right',17),'jt2-navigate')+
     btn('profiles','保存与分享方案',icon('stack',17)+'我的方案'+icon('right',17),'jt2-navigate')+
     nav('backup','备份与迁移','save')+
-    '<div class="jt2-note">星邪书房1.2<small>阅读偏好与草稿仅保存在本机。</small></div>';
+    '<div class="jt2-note">星邪书房1.5<small>阅读偏好与草稿仅保存在本机。</small></div>';
 const nav=(name,label,glyph)=>btn(name,label,icon(glyph,17)+label+icon('right',15),'jt2-navigate');
 const companion=(mobile,touch,fit)=>
     '<div class="jt33-actions">'+btn('focus','沉浸阅读',icon('focus',19)+'<span>沉浸</span>','jt2-filled')+
-    btn('auto','自动滚读',icon('auto',18)+'滚读','jt2-autobtn')+'</div>'+
+    lightning()+btn('auto','自动滚读',icon('auto',18)+'滚读','jt2-autobtn')+'</div>'+
     '<div class="jt33-progress" aria-live="off"></div>'+
     nav('shelf','我的书架','shelf')+
     (fit?nav('plans','阅读设置','reading'):nav('preferences','阅读偏好','settings'))+
     nav('bridge','导入与搭配','load')+
     group('滚读速度',paceSettings)+
     '<small class="jt2-help jt33-hint">'+(fit?'书房排版 · 根据当前美化调整正文。':'仅阅读工具 · 保留当前美化与正文。')+'</small>';
-const preferences=()=>guide()+selectMenu+toggle('resume','接续上次阅读')+toggle('autoFocus','进入聊天时自动沉浸')+
+const preferences=()=>smart()+immersion()+guide()+selectMenu+toggle('resume','接续上次阅读') +
     toggle('finish','在目录显示新回复')+toggle('smartFollow','读前文时留在原处')+group('角色扮演与书写',rp)+
     group('更多操作',setBtn('reset-launch','重置悬浮按钮','reset')+toggle('safeTouch','防止误切回复'))+
     nav('backup','备份与迁移','save')+
@@ -166,7 +181,7 @@ const pages={companion,preferences,styles:'',fonts:fontSettings,plans:'',reading
     '<div class="jt2-inputline"><input type="text" id="jt2-scheme-name" maxlength="28" placeholder="为当前搭配起个名字" aria-label="方案名称">'+
     btn('save-profile','保存方案','保存','jt2-filled')+'</div><div id="jt2-schemes"></div>'+
     sub('分享排版')+'<div class="jt2-pair">'+setBtn('export','导出全部','save')+setBtn('import','导入预览','load')+'</div>'+
-    '<p class="jt2-help">星标后可在方案首页一键使用。点每套旁的更多可单独导出。导入前可预览，文件不含聊天、书签和字体。</p>',
+    '<p class="jt2-help">星标后可在搭配页一键使用。点方案旁的「… → 分享方案」下载单套文件。导入时可先预览，文件不含聊天、书签和字体文件。</p>',
  entries:recent+'<div class="jt2-overview"><span></span><div></div><small></small></div>'+
     '<div class="jt2-progress"><input type="range" aria-label="跳转阅读进度" id="jt2-progress" min="0" max="1000" step="1">'+
     '<output id="jt2-percent" for="jt2-progress">0%</output></div>'+
@@ -282,11 +297,17 @@ export function renderControls(panel,p,{art,paper,scheme,base,font,narrow,visibl
     }
     for(const toggle of all('[data-toggle]'))toggle.setAttribute('aria-checked',String(Boolean(p[toggle.dataset.toggle]??base[toggle.dataset.toggle])));
     for(const el of all('[data-range]')){
-        const k=el.dataset.range, unit=({size:' px',line:' 倍',gap:' 字',letter:' 字',weight:'',speed:' px/s',grain:'%'})[k]??' px';
+        const k=el.dataset.range, unit=({size:' px',line:' 倍',gap:' 字',letter:' 字',weight:'',speed:' px/s',grain:'%',opacityMega:'%'})[k]??' px';
         setSlider(el,k==='speed'?velocity(p,base):p[k]??base[k],unit);
     }
     if(page==='art'){
-        q('[data-row=grain]').hidden=opts.lite;
+        const inactive=opts.lite||fit&&!document.body.hasAttribute('data-jt33-paper');
+        q('[data-select=texture]').disabled=inactive;
+        q('.jt36-swatches').hidden=inactive;
+        q('[data-row=grain]').hidden=inactive||p.texture==='plain';
+        let info=q('.jt36-material small');
+        if(!info){info=node('small','jt2-help');q('.jt36-material').append(info)}
+        info.textContent=inactive?(opts.lite?'轻量渲染已暂停纸张材质。':'当前保留外部美化，请先选择书房纸色。'):'';info.hidden=!inactive;
         const motion=q('[data-toggle=motion]');if(motion)motion.disabled=opts.lite;
         for(const b of all('[data-look]'))b.setAttribute('aria-pressed',String(!borrowed&&b.dataset.look===scheme));
     }

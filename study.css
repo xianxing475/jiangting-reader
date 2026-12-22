@@ -1,4 +1,4 @@
-/* 星邪书房1.2 · 3.5 */
+/* 星邪书房1.5 · 3.6 */
 @import url("./library.css");
 @import url("./companion.css");
 @import url("./editions.css");
@@ -6,6 +6,7 @@
 @import url("./chapters.css");
 @import url("./binding.css");
 @import url("./guide.css");
+@import url("./reader-plus.css");
 /* base */
 /* 酒馆的 .menu_button 默认用 min-content。先按完整标签量宽，再由按钮组整颗换行。 */
 :where(:is(body,div:where(.jt32-island)).jt2-active) #send_form #qr--bar {
@@ -950,7 +951,7 @@ body.jt2-active #send_form #mes_stop {color:var(--jt-red);min-height:36px;min-wi
 :is(body.jt2-active,body.jt33-external)[data-jt2-shortcuts=off] #jt2-composer,
 :is(body.jt2-active,body.jt33-external)[data-jt2-shortcuts=typing] #send_form #jt2-composer:not(.jt2-writing),
 :is(body.jt2-active,body.jt33-external).jt2-working:not([data-jt2-shortcuts=always]) #send_form #jt2-composer {display:none}
-:is(body.jt2-active,body.jt33-external) #send_form #jt2-composer :is(.jt2-penrow,.jt2-pairs,.jt2-penops,.jt2-cue){
+:is(body.jt2-active,body.jt33-external) #send_form #jt2-composer :is(.jt2-penrow,.jt2-pairs,.jt2-penops){
     display:flex;align-items:center;min-width:0;gap:4px;
 }
 :is(body.jt2-active,body.jt33-external) #jt2-composer .jt2-pairs {
@@ -962,13 +963,6 @@ body.jt2-active #send_form #mes_stop {color:var(--jt-red);min-height:36px;min-wi
 :is(body.jt2-active,body.jt33-external) #send_form #jt2-composer button {font-weight:500;font-size:13px;min-height:31px;height:auto;min-width:31px;padding:4px 8px;gap:5px;color:var(--jt-sub);touch-action:manipulation}
 :is(body.jt2-active,body.jt33-external) #send_form #jt2-composer button:hover {background:var(--jt2-focus);color:var(--jt-accent)}
 :is(body.jt2-active,body.jt33-external) #send_form #jt2-composer .jt2-penops button{padding-inline:4px}
-:is(body.jt2-active,body.jt33-external) #send_form #jt2-composer .jt2-cue {
-    padding:0 0 0 12px;margin:0 0 3px;line-height:1.6;border-radius:6px;
-    box-shadow:inset 2px 0 var(--jt-bronze);background:var(--jt2-soft);
-    font-size:13px;color:var(--jt-sub);
-}
-#jt2-composer .jt2-cue span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1 1 0}
-:is(body.jt2-active,body.jt33-external) #send_form #jt2-composer .jt2-cue button {min-height:28px}
 body.jt2-active #send_form>#qr--bar :is(.qr--button,.qr--button-label) {
     white-space:normal;word-break:normal;overflow-wrap:anywhere;writing-mode:horizontal-tb;
 }
@@ -1006,7 +1000,6 @@ body.jt2-active #sheld #form_sheld #send_form:has(#send_textarea:focus) {
 }
 
 @media(max-height:485px){
-    :is(body.jt2-active,body.jt33-external) #send_form #jt2-composer>.jt2-cue{display:none}
     body.jt2-active #sheld #send_form #send_textarea{max-height:25dvh}
 }
 @media(max-height:430px) {
@@ -1369,7 +1362,7 @@ body.jt2-active #completion_prompt_manager #completion_prompt_manager_list .comp
 
 /* diagnosis */
 /* Independent recovery surface, including when no Jiangting theme is active. */
-#jt2-host,#jt3-diagnostics {--jt3-sheet-version:3.5}
+#jt2-host,#jt3-diagnostics {--jt3-sheet-version:3.6}
 #jt2-host output[data-log]:not([hidden]) {display:block;white-space:pre-line;font-size:13px;margin-top:8px}
 body.jt3-notice #jt2-panel .jt3-log-link, body.jt3-notice #jt2-host [data-diagnose] {font-weight:650}
 body.jt3-notice #jt2-panel .jt3-log-link::before,body.jt3-notice #jt2-host [data-diagnose]::before {

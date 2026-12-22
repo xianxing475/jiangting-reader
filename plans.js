@@ -40,7 +40,8 @@ const coverMenu=downloads=>'<label class="jt2-coverpick">封面<select id="jt2-c
 const row=(name,body)=>'<div class="jt2-fast"><span>'+name+'</span>'+body+'</div>';
 const schemelink=btn('profiles','我的方案',icon('stack',16)+'我的方案'+icon('right',14),'jt2-link');
 function home(small){
-    return '<div class="jt2-plan-head"><strong id="jt3-current"></strong><small class="jt2-scope"></small>'+schemelink+'</div>'+
+    return '<div class="jt36-nav"><strong>精选搭配</strong>'+schemelink+'</div>'+
+        '<div class="jt2-plan-head"><strong id="jt3-current"></strong><small class="jt2-scope"></small>'+'</div>'+
         '<div id="jt2-plans">'+catalog.map(item=>card(item,small)).join('')+'</div>'+
         '<div id="jt2-favorites" hidden></div>'+
         '<div class="jt2-adjust">'+
@@ -80,7 +81,6 @@ export function createPlans({route,prefs,fonts,downloads,appearance,panel,update
     function page(name,previous){
         clean();
         if(name==='plans'){
-            appearance.warm();
             q('.jt2-content').innerHTML=home(prefs.slot()==='small');
             const list=q('#jt2-favorites');
             for(const {s,i} of names().filter(v=>v.s.star)){
@@ -181,7 +181,7 @@ export function createPlans({route,prefs,fonts,downloads,appearance,panel,update
             row.insertAdjacentHTML('beforeend',btn('starplan-'+i,s.star?'取消收藏':'收藏到方案首页',icon('star',17),'jt2-icon','aria-pressed="'+s.star+'"')+
                 smallButton('manageplan-'+i,'管理方案','hub')+
                 '<div class="jt2-plan-actions" hidden>'+btn('renameplan-'+i,'更名或换封面','更名与封面','jt2-link')+
-                btn('single-'+i,'单独导出','单独导出','jt2-link')+smallButton('discard-'+i,'移除方案','trash')+'</div>');
+                btn('single-'+i,'分享方案，下载单套文件','分享方案','jt2-link')+smallButton('discard-'+i,'移除方案','trash')+'</div>');
             box.append(row);
         }
     }

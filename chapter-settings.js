@@ -28,6 +28,10 @@ export function chapterSettings({pop,journal,route,toolsOnly}){
             const b=action('',()=>{
                 draft[key]=!draft[key];
                 if(!draft.enabled)draft.ai=false;
+                if(key==='ai'||!draft.enabled){
+                    draft.declined=!draft.ai;
+                    draft.smartLinked=false;
+                }
                 refresh();
             },'jt35-switch');
             b.dataset.chapter=key;b.setAttribute('role','switch');b.setAttribute('aria-label',label);
@@ -37,13 +41,13 @@ export function chapterSettings({pop,journal,route,toolsOnly}){
             b.append(caption,knob);
             return b;
         }
-        const enabled=toggle('enabled','一回复一章','按角色回复编号，也收录已有聊天。关闭后恢复原目录。');
+        const enabled=toggle('enabled','一回复一章','按整段聊天编号，对模型隐藏的回复也会保留。');
         const more=node('div','jt35-options');
         const view=select('view',[['ornament','风格题花'],['simple','简约标题'],['list','仅目录显示']],draft.view);
         const preview=node('div','jt35-example');
         preview.setAttribute('aria-label','章名示例');
         const titleView=row('正文题头',view);
-        const ai=toggle('ai','AI 智能章名','随新回复一起起名，不另调模型。提示和标题会用少量词元，标题随回复存进聊天。');
+        const ai=toggle('ai','AI 智能章名','随新回复一起起名，不另调模型。标题随回复存进聊天。');
         const options=node('div','jt35-naming');
         const voice=select('voice',voices,draft.voice);
         const note=field('写下起名要求，例如「用五个字，带一点古意」',draft.note,160,'textarea');

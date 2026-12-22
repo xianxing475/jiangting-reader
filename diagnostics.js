@@ -37,7 +37,7 @@ function makeReport(snapshot,events,include){
         events:events.map(({at,level,text,count})=>({at:new Date(at).toISOString(),level,text,count}))};
 }
 function readable(report){
-    const rows=['星邪书房1.2 · 内部 '+report.env.extension+' · '+report.checked,descriptor(report.env),'',summary(report.results).title];
+    const rows=['星邪书房1.5 · 内部 '+report.env.extension+' · '+report.checked,descriptor(report.env),'',summary(report.results).title];
     for(const r of report.results){
         rows.push('['+labels[r.level]+'] '+r.title+'　'+r.summary);
         if(r.detail&&['warn','error'].includes(r.level))rows.push(r.detail);

@@ -1,4 +1,5 @@
 import {byId,normalize,ctx,bookKey,look,generating,clamp} from './state.js';
+import {cleanMemory} from './memory.js';
 import {cleanBook} from './journal.js';
 import {cleanLibrary} from './bookplate.js';
 import {colours} from './pigments.js';
@@ -44,11 +45,12 @@ function clean(k,v,prefs){
     if(kind==='book'&&Array.isArray(v.marks)&&Array.isArray(v.chapters)){
         const book=cleanBook(v);
         // Never opt another device into prompt changes through a backup.
-        if(book.division)book.division={...book.division,ai:false,note:''};
+        book.intelligence=cleanMemory(book.intelligence,true);
+        if(book.division)book.division={...book.division,ai:false,smartLinked:false,note:''};
         const clip=r=>({uid:text(r.uid,80),id:r.id,stamp:text(r.stamp,60),origin:id.test(r.origin)?r.origin:undefined,fraction:clamp(Number(r.fraction)||0,0,1),
             segment:segment(r.segment),swipe:Number.isSafeInteger(r.swipe)?r.swipe:undefined,title:text(r.title,72),
             topic:['person','place','object','event','clue'].includes(r.topic)?r.topic:undefined,
-            done:r.done===true,updated:Number(r.updated)||0,quote:text(r.quote,4000),note:text(r.note,1200)});
+            protectedKey:id.test(r.protectedKey)?r.protectedKey:undefined,done:r.done===true,updated:Number(r.updated)||0,quote:text(r.quote,4000),note:text(r.note,1200)});
         for(const key of ['archive','marks','chapters'])book[key]=book[key].map(clip);
         if(book.position){
             const p=book.position;
@@ -75,6 +77,19 @@ function combine(name,old,extra){
     if(!name.startsWith('book.'))return old;
     const out=cleanBook(old);
     out.division??=extra.division;
+    if(extra.intelligence){
+        const other=extra.intelligence;
+        if(!out.intelligence)out.intelligence=other;
+        else{
+            const ours=out.intelligence,known=new Set(ours.batches.flatMap(b=>b.ids));
+            for(const batch of other.batches){
+                if(ours.batches.length>=125||batch.ids.some(k=>known.has(k)))continue;
+                ours.batches.push(batch);
+                for(const k of batch.ids)known.add(k);
+            }
+            ours.blocked=[...new Set([...other.blocked,...ours.blocked])].slice(-1000);
+        }
+    }
     for(const type of ['archive','marks','chapters','cursors']){
         const uid=r=>type==='cursors'?r.code:r.uid;
         const have=new Set(out[type].map(uid));

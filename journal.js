@@ -1,10 +1,11 @@
 import {chapterPages,replyList,chapterStamp,locateChapter} from './chapters.js';
+import {cleanMemory} from './memory.js';
 import {division} from './chapter-prompt.js';
 import {createRhythm} from './rhythm.js';
 import {blocks,signature,pointAt,textPoint,wordsOf,flashRange,version} from './passage.js';
 import {deferFrame} from './work.js';
 import {createScroller} from './scroll.js';
-import {byId,ctx,bookKey,renamedBooks,stamp,locate,analyze,clamp,read,write,forget,hash,generating} from './state.js';
+import {byId,ctx,bookKey,renamedBooks,stamp,locate,analyze,transcript,hiddenTurn,clamp,read,write,forget,hash,generating} from './state.js';
 
 const frame=()=>new Promise(done=>deferFrame(done));
 const limit=n=>Math.max(0,Math.min(1,Number(n)||0));
@@ -19,6 +20,7 @@ export function cleanBook(v){
     const rows=x=>Array.isArray(x)?x.filter(r=>r&&Number.isSafeInteger(r.id)&&r.id>=0&&typeof r.title==='string'&&typeof r.uid==='string').slice(0,1000):[];
     return {
         marks:rows(v.marks),chapters:rows(v.chapters),archive:rows(v.archive),days:dayTable(v.days),
+        intelligence:cleanMemory(v.intelligence),
         division:v.division?division(v.division):undefined,
         cursors:Array.isArray(v.cursors)?v.cursors.filter(s=>s&&typeof s.code==='string'&&Number.isFinite(s.fraction)).slice(0,8):[],
         position:v.position&&Number.isInteger(v.position.id)?v.position:null,
@@ -101,6 +103,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
             record.note=String(file?.note||'').trim().slice(0,1200);
             record.done=record.topic==='clue'&&file?.done===true;
             record.updated=Date.now();
+            record.protectedKey=file?.protectedKey||prev?.protectedKey;
             record.swipe=extra?.swipe??prev?.swipe??version(data[idx]);
             if(extra?.segment)record.segment=extra.segment;
             if(Number.isFinite(extra?.fraction))record.fraction=limit(extra.fraction);
@@ -155,9 +158,9 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
             for(;i<scanCount;i++){
                 const m=messages[i];
                 const before=allowCache&&measurements[i];
-                const item=before&&before.node===m&&before.source===m?.mes&&before.system===m?.is_system&&
-                    before.user===m?.is_user&&before.small===m?.extra?.isSmallSys&&before.type===m?.extra?.type?
-                   before:{...analyze(m,i),node:m,source:m?.mes,system:m?.is_system,user:m?.is_user,small:m?.extra?.isSmallSys,type:m?.extra?.type};
+                const story=transcript(m)?'turn':m&&!m.is_system&&!m.extra?.isSmallSys?'visible':'skip';
+                const item=before&&before.node===m&&before.source===m?.mes&&before.story===story&&before.user===m?.is_user?
+                    before:{...analyze(m,i),node:m,source:m?.mes,story,user:m?.is_user};
                 fresh.push(item);characters+=item.words;
                 if(item.titles.length)rows.push(...item.titles);
                 if((i%4===3||item.source?.length>12000)&&performance.now()-start>=6){i++;indexJob=setTimeout(step,12);return}
@@ -222,7 +225,13 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
                 else hi=mid;
             }
             node=children[lo];
-            if(!node?.matches('.mes[mesid]'))node=chat.querySelector(':scope > .mes[mesid]');
+            // Collapsed rows have zero rectangles, which break the binary
+            // search when a side sheet covers the regular hit-test point.
+            const shown=el=>el?.matches('.mes[mesid]')&&el.offsetHeight>0;
+            const crosses=el=>shown(el)&&el.getBoundingClientRect().bottom>r.top+line;
+            if(!crosses(node)||node.getBoundingClientRect().top>r.top+line+2){
+                node=Array.prototype.find.call(children,crosses);
+            }
         }
         if(!node)return null;
         const b=node.getBoundingClientRect(),id=Number(node.getAttribute('mesid'));
@@ -245,7 +254,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
     function keepCursor(here){
         if(!prefs.get().resume||!here||here.end||here.fraction<.008||here.fraction>=.985)return;
         const msg=ctx().chat[here.id];
-        if(!msg||msg.is_user||msg.is_system||msg.extra?.isSmallSys)return;
+        if(!transcript(msg)||msg.is_user)return;
         const el=item(here.id);
         if(!el||el.offsetHeight<chat.clientHeight+36)return;
         const code=replyCode(msg);
@@ -259,10 +268,10 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         const rows=ctx().chat;
         if(id==null){
             id=rows.length-1;
-            while(id>=0&&(rows[id]?.is_user||rows[id]?.is_system||rows[id]?.extra?.isSmallSys))id--;
+            while(id>=0&&(rows[id]?.is_user||!transcript(rows[id])))id--;
         }
         const m=rows[id],el=id>=0&&item(id);
-        if(!el||!m||m.is_user||m.is_system||el.offsetHeight<chat.clientHeight+36)return null;
+        if(!el||!transcript(m)||m.is_user||el.offsetHeight<chat.clientHeight+36)return null;
         const code=replyCode(m);
         const cursor=prefs.get().resume?book.cursors.find(r=>r.code===code):null;
         const progress=count===1&&Number.isFinite(cursor?.progress)?cursor.progress:cursor?.fraction;
@@ -394,11 +403,22 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         if(!available()||key!==getKey())return false;
         id=Number(id);
         if(!Number.isSafeInteger(id)||!ctx().chat[id]){notify('该楼层已不存在，请重新定位。');return false}
-        if(!busy&&canRecord&&!options.resume&&!restore&&!generating())keepCursor(pinned()||anchor(true));
+        const source=ctx().chat[id],code=replyCode(source);
+        const home=hiddenTurn(source)&&(options.fromIndex||!item(id))?anchor(true):null;
+        const origin=home&&item(home.id),when=touched;
+        const inset=origin?origin.getBoundingClientRect().top-chat.getBoundingClientRect().top:0;
+        if(!busy&&canRecord&&!options.resume&&!restore&&!generating())keepCursor(pinned()||home||anchor(true));
         unpin();
         paused=false;pause();
         const ticket=++jumpToken;
         const current=()=>!destroyed&&ticket===jumpToken&&enabled()&&key&&key===getKey();
+        const restorePage=()=>{
+            if(!home||!current()||touched!==when||generating()||!origin?.isConnected||
+                origin.getAttribute('mesid')!==String(home.id)||!origin.offsetHeight)return;
+            if(home.end){chat.scrollTo({top:chat.scrollHeight,behavior:'instant'});return}
+            const drift=origin.getBoundingClientRect().top-chat.getBoundingClientRect().top-inset;
+            if(Math.abs(drift)>.5)chat.scrollTo({top:chat.scrollTop+drift,behavior:'instant'});
+        };
         busy=true;paint(state());
         try{
             if(!item(id)){
@@ -409,6 +429,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
                     notify('需载入较多历史消息，请在目录中确认跳转。');
                     refresh('large',{id,options,left});return false;
                 }
+                if(left>45&&options.fromIndex&&!options.silent)notify('正在载入较早的楼层…');
                 while(left>0&&!item(id)&&current()){
                     const n=Math.min(left,45);
                     await showMoreMessages(n);left-=n;
@@ -418,14 +439,24 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
             }
             if(!current())return false;
             const target=item(id);
-            if(!target){notify('没有找到该楼层。');return false}
-            if(target.getAttribute('is_user')==='true')showPlayer(target);
+            if(!target){restorePage();notify('没有找到该楼层。');return false}
+            if(target.getAttribute('is_user')==='true'&&!hiddenTurn(ctx().chat[id]))showPlayer(target);
             // The host adjusts scrollTop in ResizeObserver if the composer or the
             // status strip just changed height. Let it finish before positioning.
             await frame();if(!current())return false;
             await frame();if(!current())return false;
-            if((options.resume&&options.code&&options.code!==replyCode(ctx().chat[id]))||
+            if(!target.isConnected||target.getAttribute('mesid')!==String(id)||!ctx().chat[id]||code!==replyCode(ctx().chat[id])||
+                (options.resume&&options.code&&options.code!==code)||
                 (options.verify&&!options.verify(ctx().chat[id]))){notify('回复已变化，请重新查找。');return false}
+            const folded=!target.offsetHeight||target.hidden||target.getAttribute('aria-hidden')==='true';
+            if(hiddenTurn(ctx().chat[id])&&(options.fromIndex||folded)){
+                restorePage();
+                if(!options.silent&&refresh('history',{id,target,options,restorePage}))return true;
+                if(options.fromIndex){
+                    notify('此楼层没有可单独回看的普通正文，已保留原阅读位置。');return false;
+                }
+            }
+            if(folded){notify('此楼层已折叠，暂时没有可安全回看的正文。');return false}
             const segment=options.match?options.match(target):options.segment;
             if(options.match&&!segment){notify('原文已经变化，未跳到其他段落。');return false}
             let marked;
@@ -439,18 +470,21 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
                       els.filter(e=>e.matches('h1,h2,h3,h4'))[part]||null;
                 }
                 if(head){
-                   chat.scrollTop+=head.getBoundingClientRect().top-chat.getBoundingClientRect().top-25;
+                   chat.scrollTo({top:chat.scrollTop+head.getBoundingClientRect().top-chat.getBoundingClientRect().top-25,behavior:'instant'});
                 }else marked=settle({...options,id,segment},options.fraction||segment?0:6,options.resume||options.focusText);
             };
             scroll();
             // The first visible frame resolves deferred row heights. A second
             // alignment is limited to this explicit navigation and is cancelled
             // immediately by any new touch, wheel or keyboard gesture.
-            if(options.resume||chat.classList.contains('jt3-long')){
+            if(options.resume||options.fromIndex||chat.classList.contains('jt3-long')){
                 const before=touched;
-                if(options.resume)await new Promise(ok=>setTimeout(ok,95));
+                // Other extensions may prepend a page in several frames as
+                // soon as the chosen chapter reaches the top of the viewport.
+                if(options.resume||options.fromIndex)await new Promise(ok=>setTimeout(ok,115));
                 else{await frame();await frame()}
-                if(before===touched&&current()&&!generating())scroll();
+                if(before===touched&&current()&&!generating()&&target.isConnected&&
+                    ctx().chat[id]&&replyCode(ctx().chat[id])===code)scroll();
             }
             if(!current())return false;
             restore=null;canRecord=true;
@@ -490,6 +524,13 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         }
         return {...saved,id,code:replyCode(rows[id])};
     }
+    // Native /hide and /unhide update the row attribute without emitting a
+    // message event. Coalesce range changes, and reuse the parsed full chat.
+    const visibility=new MutationObserver(records=>{
+        if(!destroyed&&enabled()&&key&&records.some(r=>r.target.parentElement===chat&&r.target.matches('.mes[mesid]'))){
+            queueIndex(60);
+        }
+    });
     function start(){
         if(!enabled()||destroyed)return;
         const next=getKey();
@@ -500,6 +541,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         key=next;book=getBook(key);time=idle=performance.now();
         blocked=false;position={id:0,fraction:0,end:false,ratio:0};
         if(!key){refresh('change');paint(state());return}
+        visibility.observe(chat,{attributes:true,subtree:true,attributeFilter:['is_system']});
         book.seen=Date.now();dirty=true;
         count=ctx().chat?.length||0;
         restore=resumeCandidate();
@@ -511,7 +553,8 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
             canRecord=true;
             const wanted=restore;
             if(wanted&&prefs.get().resume&&touched===when&&!generating()){
-                if(item(wanted.id))await jump(wanted.id,{...wanted,resume:true});
+                const row=item(wanted.id);
+                if(row?.offsetHeight)await jump(wanted.id,{...wanted,resume:true});
                 else refresh('resume',wanted);
             }else if(!wanted)progress(false);
         },780);
@@ -523,7 +566,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         paused=false;gestureTop=null;pause();epoch++;jumpToken++;busy=false;
         clearTimeout(indexJob);clearTimeout(recordJob);clearTimeout(arrival);clearTimeout(saveJob);
         clearTimeout(progressJob);progressJob=0;
-        pages.clear();
+        visibility.disconnect();pages.clear();
         flush();book=empty();key='';words=count=0;measurements=[];headings=[];restore=null;canRecord=false;
     }
     function event(){
@@ -541,7 +584,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         const {from:oldKey,to:nextKey}=pair;
         const data=oldKey===key?book:read(oldKey);
         const dest=key===nextKey?book:read(nextKey);
-        if(data&&!dest?.division&&!dest?.position&&!dest?.chapters?.length&&!dest?.marks?.length&&!dest?.archive?.length&&!dest?.cursors?.length&&write(nextKey,data)){
+        if(data&&!dest?.intelligence&&!dest?.division&&!dest?.position&&!dest?.chapters?.length&&!dest?.marks?.length&&!dest?.archive?.length&&!dest?.cursors?.length&&write(nextKey,data)){
             const reloaded=key===nextKey;
             if(key===oldKey)key=nextKey;
             if(key===nextKey){

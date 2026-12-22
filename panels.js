@@ -1,13 +1,28 @@
+import {texture} from './materials.js';
 import {decoratePanel,illustrate,allowed} from './press.js';
 import {hostValue,mirrorThemes} from './theme-names.js';
 import {deferFrame,cancelWork} from './work.js';
-import {generating,look,byId,clamp,ctx,defaults,tools,readingPercent} from './state.js';
+import {generating,look,byId,clamp,ctx,hiddenTurn,defaults,tools,readingPercent} from './state.js';
 import {icon,btn,node,make,buildPanel,showPage,renderControls,text} from './ui.js';
 import {createLibrary} from './library.js';
 import {createPlans} from './plans.js';
 import {elapsed} from './journal.js';
 import {extraLooks,illustration} from './collection.js';
 
+const entrances={
+    cosmos:{scale:'.965',translate:'0 5px'},
+    neon:{clipPath:'inset(0 0 62% 0)'},
+    chapel:{scale:'.975 1',transformOrigin:'50% 0%'},
+    moon:{translate:'0 -9px',scale:'1 .98'},
+    bloom:{rotate:'1deg',translate:'-5px 7px'},
+    summer:{rotate:'-.8deg',transformOrigin:'15% 0%',translate:'0 -6px'},
+    tide:{translate:'0 12px',scale:'1 .985'},
+    retro:{translate:'-13px 0'},
+    file:{translate:'0 10px',rotate:'-.6deg'},
+    dust:{translate:'12px 3px',rotate:'.4deg'},
+    aurora:{clipPath:'inset(0 18% 0 18% round 12px)'},
+    white:{}
+};
 const isList=name=>name==='toc'||name==='marks';
 const format=n=>Number(n).toLocaleString('zh-CN');
 const asPercent=r=>readingPercent(r)+'%';
@@ -78,7 +93,7 @@ function createDiscovery(panel,styles,thumbnail,arrow){
     };
 }
 
-export function createPanels({pageGuide,recent,compact,panelChange,prefs,fonts,downloads,listen,enabled,journal,appearance,update,route,theme,notify}){
+export function createPanels({modeView,pageGuide,recent,compact,panelChange,prefs,fonts,downloads,listen,enabled,journal,appearance,update,route,theme,notify}){
     const panel=buildPanel();
     const discovery=createDiscovery(panel,extraLooks,item=>illustration(item),icon('right',17));
     const font=make('input','jt2-font-upload',''),file=make('input','jt2-profile-upload','');
@@ -93,7 +108,7 @@ export function createPanels({pageGuide,recent,compact,panelChange,prefs,fonts,d
     const type=()=>page()==='marks'?'marks':'chapters';
     let scrolled=false;
     listen(content,'scroll',()=>{scrolled=content.scrollTop>0},{passive:true});
-    let confirm=null,editing=null,rows=[],hits=[],max=0,alertTimer=0,scrubbing=false,selected=-2;
+    let confirm=null,editing=null,rows=[],hits=[],first=0,max=0,alertTimer=0,scrubbing=false,selected=-2;
     function flash(str){
         clearTimeout(alertTimer);
         const heading=q('#jt2-title');
@@ -138,18 +153,27 @@ export function createPanels({pageGuide,recent,compact,panelChange,prefs,fonts,d
     }
     const library=createLibrary({panel,page,fonts,prefs,appearance,downloads,theme,themeReset:()=>route('original-ink'),notify,update,ask,listen});
     const plans=createPlans({route,prefs,fonts,downloads,appearance,panel,update,notify,open,ask,file,flash});
-    function more(){
+    // Keep the active chapter in the first 75 rendered entries even if
+    // the earlier part of a long chat is excluded from model context.
+    const batchSize=75;
+    function more(earlier=false,amount=batchSize){
         const box=q('#jt2-index');
         if(!box)return;
-        q('[data-jt=more]')?.remove();
-        const end=Math.min(max+75,hits.length);
+        const anchor=earlier?box.querySelector('.jt2-index-row'):null;
+        const top=anchor?.getBoundingClientRect().top;
+        const begin=earlier?Math.max(0,first-amount):max;
+        const end=earlier?first:Math.min(max+amount,hits.length),messages=ctx().chat;
         const fragment=document.createDocumentFragment();
-        for(let i=max;i<end;i++){
+        for(let i=begin;i<end;i++){
             const r=hits[i],row=node('div','jt2-index-row'),lost=r.at<0;
             row.dataset.floor=String(r.at);
             const main=node('button','jt2-place');main.type='button';main.dataset.jt='go-'+i;main.disabled=lost;
             main.title=lost?'原楼层已变动，请编辑重新定位。':r.quote||r.display||r.title;
             const idx=node('small','',lost?'失效':'#'+r.at);
+            if(!lost&&hiddenTurn(messages[r.at])){
+                idx.append(node('b','jt36-hidden-turn','隐'));
+                main.title+=' · 已对模型隐藏，点此回看';
+            }
             main.append(idx,node('span','',r.quote?(r.note?'批注 · ':'摘录 · ')+r.title:r.display||r.title));
             if(page()==='marks'&&document.body.dataset.jt33Inlay){
                 const extra=String(r.note||r.quote||'').trim();
@@ -164,8 +188,16 @@ export function createPanels({pageGuide,recent,compact,panelChange,prefs,fonts,d
             if(lost)row.classList.add('lost');
             fragment.append(row);
         }
-        max=end;box.append(fragment);
+        if(earlier){
+            first=begin;box.prepend(fragment);
+        }else{
+            max=end;box.append(fragment);
+        }
+        box.querySelector('[data-jt=earlier]')?.remove();
+        box.querySelector('[data-jt=more]')?.remove();
+        if(first)box.insertAdjacentHTML('afterbegin',btn('earlier','查看更早章节','查看更早章节 · 前面还有 '+format(first)+' 章','jt2-wide'));
         if(max<hits.length)box.insertAdjacentHTML('beforeend',btn('more','查看更多','查看更多 · 还有 '+format(hits.length-max)+' 条','jt2-wide'));
+        if(anchor)content.scrollTop+=anchor.getBoundingClientRect().top-top;
         selected=-2;highlight(journal.state().position.id);
     }
     function renderIndex(fresh=true){
@@ -183,17 +215,28 @@ export function createPanels({pageGuide,recent,compact,panelChange,prefs,fonts,d
         button('create').setAttribute('aria-label',marks?'添加书签':'添加章节');
         button('goto-floor').disabled=!s.available;
         q('#jt2-query').placeholder='搜索'+title+'或输入楼层号';
-        box.replaceChildren();max=0;
+        const keep=fresh&&box.querySelector('.jt2-index-row')&&max>first;
+        const amount=keep?Math.max(batchSize,max-first):batchSize;
+        let near=-1;
+        if(!keep&&!marks&&!query&&hits.length>batchSize){
+            near=hits.length-1;
+            while(near>=0&&(hits[near].at<0||hits[near].at>s.position.id))near--;
+        }
+        first=keep?Math.min(first,Math.max(0,hits.length-amount)):
+            near>=batchSize?Math.min(hits.length-batchSize,near-Math.floor(batchSize/2)):0;
+        box.replaceChildren();max=first;
         if(!hits.length)box.append(node('div','jt2-blank',!s.available?'打开角色聊天后，就能在这里整理故事。':
             query?'没有匹配项。输入楼层号并点击「定位」可直接跳转。':marks?
             '读到喜欢的地方，点「添加」给这段故事起个名字。':s.book.division?.enabled?'有了角色的正文回复，章节就会出现在这里。':'会自动识别章节名和 Markdown 标题，也可以给当前楼层添加章名。'));
-        more();
+        more(false,amount);
     }
     function highlight(id){
         if(id===selected)return;
         selected=id;
         const box=q('#jt2-index');if(!box)return;
         box.querySelector('.is-current')?.classList.remove('is-current');
+        // A later, unloaded entry takes priority over the last visible row.
+        if(max<hits.length&&hits[max].at>=0&&hits[max].at<=id)return;
         const row=[...box.children].reverse().find(r=>Number(r.dataset.floor)>=0&&Number(r.dataset.floor)<=id);
         if(row&&(page()==='toc'||+row.dataset.floor===id))row.classList.add('is-current');
     }
@@ -232,7 +275,7 @@ export function createPanels({pageGuide,recent,compact,panelChange,prefs,fonts,d
     function locate(){
         const v=q('#jt2-query').value.trim().replace(/^#\s*/,'');
         if(!/^\d+$/.test(v)){notify('请输入楼层号，例如 12。');focus(q('#jt2-query'));return}
-        jump(Number(v));
+        jump(Number(v),{fromIndex:page()});
     }
     function scrub(el,commit){
         const s=journal.state();if(!s.available)return;
@@ -271,6 +314,20 @@ export function createPanels({pageGuide,recent,compact,panelChange,prefs,fonts,d
         q('#jt2-resume').hidden=!s.restore;
         highlight(s.position.id);
     }
+    function paperControls(){
+        if(page()!=='art')return;
+        const p=prefs.get();
+        const sample=q('.jt36-swatches span+span');
+        if(sample)sample.removeAttribute('style');
+        q('[data-row=grain]').hidden=compact.options.lite||p.texture==='plain';
+        const el=q('[data-range=grain]');
+        if(el){
+            el.value=String(p.grain);
+            el.style.setProperty('--pos',p.grain+'%');
+            el.setAttribute('aria-valuetext',p.grain+'%');
+            el.closest('.jt2-row').querySelector('output').value=p.grain+'%';
+        }
+    }
     function controls(){
         if(!page())return;
         if(isList(page())){
@@ -290,6 +347,7 @@ export function createPanels({pageGuide,recent,compact,panelChange,prefs,fonts,d
         }
         const l=appearance.get(),raw=prefs.get();
         if(page()!=='plans')renderControls(panel,l.press?l.type:raw,l,compact.options);
+        if(page()==='options'||page()==='preferences')modeView(panel);
         decoratePanel(panel,l,raw,journal.state());
         library.controls();plans.controls(page());nativeChoices();paint(journal.state());
         const role=button('role');
@@ -314,6 +372,21 @@ export function createPanels({pageGuide,recent,compact,panelChange,prefs,fonts,d
         panelChange();
         discovery.opened(name,previous);
         pageGuide(name);
+        const fx=document.body.dataset.jtMotion;
+        if(fx&&fx!=='off'&&content.animate){
+            const target=previous?content:panel;
+            const press=document.body.dataset.jtPress;
+            const slide=previous?'6px 0':compact.matches?'0 14px':'12px 0';
+            const start=fx==='soft'?{}:entrances[press]||{translate:slide};
+            const end={opacity:1};
+            if(start.translate)end.translate='0 0';
+            if(start.scale)end.scale='1';
+            if(start.rotate)end.rotate='0deg';
+            if(start.clipPath)end.clipPath='inset(0)';
+            if(start.transformOrigin)end.transformOrigin=start.transformOrigin;
+            target.animate([{opacity:.48,...start},end],
+                {duration:fx==='soft'?95:previous?145:195,easing:'cubic-bezier(.18,.72,.23,1)'});
+        }
         if(name==='toc'){
             const row=q('.is-current');
             if(row&&row.offsetTop>content.clientHeight){
@@ -341,6 +414,7 @@ export function createPanels({pageGuide,recent,compact,panelChange,prefs,fonts,d
             ask();closeEditor();
             if(q('[data-jt=undo-removal]'))flash('');
             if(q('#jt2-query'))q('#jt2-query').value='';
+            first=max=0;
         }
         if(['saved','indexed','change'].includes(reason))renderIndex();
         paint(journal.state());
@@ -390,7 +464,7 @@ export function createPanels({pageGuide,recent,compact,panelChange,prefs,fonts,d
         }
         if(['go','edit','remove'].includes(action)){
             const r=hits[idx];if(!r)return;
-            if(action==='go')jump(r.at,{fraction:r.fraction,segment:r.segment,part:r.part,title:r.title,chapter:r.chapter});
+            if(action==='go')jump(r.at,{fromIndex:page(),display:r.display,fraction:r.fraction,segment:r.segment,part:r.part,title:r.title,chapter:r.chapter});
             else if(action==='edit'&&r.quote&&r.at>=0)route('note',r);
             else if(action==='edit')editor(r);
             else{
@@ -412,12 +486,13 @@ export function createPanels({pageGuide,recent,compact,panelChange,prefs,fonts,d
                 }else{prefs.resetType();notify('已恢复当前设备的默认排版。')}
                 update();break;
             case 'reset-tools':prefs.patch({order:[...defaults],dockNative:false});route('native-default',false);update();break;
-            case 'match-theme':route('original-ink');prefs.patch({art:'match',paper:'match',grain:100,motion:false});update();break;
+            case 'match-theme':route('original-ink');prefs.patch({art:'match',paper:'match',texture:'match',grain:100,motion:false});update();break;
             case 'import-font':pickFont();break;
             case 'forget-font':ask('移除当前浏览器保存的书房字体？',()=>fonts.remove());break;
             case 'goto-floor':locate();break;
             case 'recall':route(k,{query:q('#jt2-query').value});break;
             case 'more':more();break;
+            case 'earlier':more(true);break;
             case 'create':editor();break;
             case 'editor-cancel':closeEditor();break;
             case 'editor-save':save();break;
@@ -425,13 +500,24 @@ export function createPanels({pageGuide,recent,compact,panelChange,prefs,fonts,d
             default:route(k,{fromPanel:true});
         }
     }
-    let pendingRange=0,editValue=null;
+    let pendingRange=0,editValue=null,textureJob=0;
+    // While scrubbing, draw only the small swatch. Commit the large reading surface on release.
+    function previewGrain(el){
+        const row=el.closest('.jt2-row'),v=Number(el.value);
+        el.style.setProperty('--pos',v+'%');el.setAttribute('aria-valuetext',v+'%');
+        row.querySelector('output').value=v+'%';
+        const p=prefs.get(),layout=appearance.get();
+        const sample=q('.jt36-swatches span+span');
+        sample.style.setProperty('--tile',texture(p.texture,layout.paper,100,layout.night));
+        sample.style.setProperty('--level',String(v/100));
+        clearTimeout(textureJob);textureJob=setTimeout(applyRange,360);
+    }
     function applyRange(){
-        cancelWork(pendingRange);pendingRange=0;
+        clearTimeout(textureJob);cancelWork(pendingRange);pendingRange=0;
         if(editValue&&enabled()&&editValue.target===prefs.target()){
             const {k,value,press:editValuePress}=editValue;editValue=null;
             if(editValuePress!==appearance.get().press)return;
-            prefs.adjust(editValuePress,{[k]:value,...(k==='speed'?{pace:'manual'}:{})});update(k!=='speed');
+            prefs.adjust(editValuePress,{[k]:value,...(k==='speed'?{pace:'manual'}:{})});update(k==='grain'?'paper':k!=='speed');
         }
     }
     listen(panel,'click',e=>{
@@ -443,13 +529,15 @@ export function createPanels({pageGuide,recent,compact,panelChange,prefs,fonts,d
         if(k){
             if(editValue?.k&&editValue.k!==k)applyRange();
             editValue={k,value:+el.value,target:prefs.target(),press:appearance.get().press};
-            if(!pendingRange)pendingRange=deferFrame(applyRange);
+            if(k==='grain')previewGrain(el);
+            else if(!pendingRange)pendingRange=deferFrame(applyRange);
         }
         if(el.id==='jt2-query')renderIndex(false);
         if(el.id==='jt2-progress')scrub(el,false);
     });
     listen(panel,'change',e=>{
         const el=e.target,k=el.dataset.select||el.dataset.time;
+        if(el.dataset.range==='grain'){if(editValue)applyRange();return}
         if(el.dataset.print&&allowed(el.dataset.print)){
             const choice=el.value;
             if(editValue)applyRange();
@@ -468,7 +556,7 @@ export function createPanels({pageGuide,recent,compact,panelChange,prefs,fonts,d
             if(k==='paper')route('original-ink',el.value!=='match');
             if(k==='auto'&&el.value!=='off')route('original-ink',true);
             if(el.value==='local'&&!fonts.name){el.value=(appearance.get().type||prefs.get())[k];pickFont(k);return}
-            prefs.adjust(appearance.get().press,{[k]:el.value});update(k==='prose'?'prose':true);
+            prefs.adjust(appearance.get().press,{[k]:el.value});update(k==='prose'?'prose':k==='texture'?'paper':true);
         }
         if(el.id==='jt2-progress')scrub(el,true);
     });
@@ -487,6 +575,6 @@ export function createPanels({pageGuide,recent,compact,panelChange,prefs,fonts,d
         if(item)await fonts.add(item,target);
     });
     listen(file,'change',()=>{const item=file.files[0];file.value='';void plans.inspect(item)});
-    return {panel,font,file,page,open,close,controls,paint,refresh,editor,flash,
-        destroy(){library.clear();cancelWork(pendingRange);clearTimeout(alertTimer);panel.remove();font.remove();file.remove()}};
+    return {panel,font,file,page,open,close,controls,paint,refresh,editor,flash,paperControls,
+        destroy(){clearTimeout(textureJob);library.clear();cancelWork(pendingRange);clearTimeout(alertTimer);panel.remove();font.remove();file.remove()}};
 }

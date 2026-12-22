@@ -1,4 +1,4 @@
-import {make,icon,btn,titles} from './ui.js';
+import {lightning,make,icon,btn,titles} from './ui.js';
 
 export function attach({panel,foot,entrance,chat,listen,route,enabled,view,close}){
     entrance.innerHTML='<b>Aa</b>';entrance.dataset.jt='reading';
@@ -40,7 +40,7 @@ export function attach({panel,foot,entrance,chat,listen,route,enabled,view,close
     foot.querySelector('.jt2-pace').insertAdjacentHTML('beforebegin',
         btn('toc','目录',icon('toc',18)+'<span>目录</span>','jt2-contents')+
         btn('reading','阅读设置',icon('reading',18)+'<span>阅读</span>','jt2-mreading'));
-    foot.querySelector('.jt2-write').insertAdjacentHTML('beforebegin',btn('focus','沉浸阅读',icon('focus',18)+'<span>沉浸</span>','jt2-mfocus'));
+    foot.querySelector('.jt2-write').insertAdjacentHTML('beforebegin',btn('focus','沉浸阅读',icon('focus',18)+'<span>沉浸</span>','jt2-mfocus')+lightning());
     let drag,ignore=0,down,start,timer=0,skip=0,selected;
     listen(header,'pointerdown',e=>{
         if(!canPreview||!e.isPrimary||e.button!==0||e.target.closest('button:not(.jt2-handle)'))return;

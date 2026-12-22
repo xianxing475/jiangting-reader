@@ -156,13 +156,13 @@ body.jt2-active[data-jt33-style] #sheld #chat>.mes:not([is_system=true])>.mes_bl
     color:var(--actor,var(--jt33-mark));letter-spacing:.065em
 }
 body.jt2-active[data-jt33-scene]:not(.jt3-lite) #sheld #chat{
-    background-image:linear-gradient(var(--jt33-overlay,0deg),color-mix(in srgb,var(--jt-page) 94%,transparent),color-mix(in srgb,var(--jt-page) 98%,transparent)),var(--jt2-paper),var(--jt2-illustration)!important;
-    background-size:cover,144px,cover!important;background-position:center,0 0,center!important;
-    background-repeat:no-repeat,repeat,no-repeat!important;background-attachment:local,local,scroll
+    background-image:var(--jt2-paper),linear-gradient(var(--jt33-overlay,0deg),color-mix(in srgb,var(--jt-page) 94%,transparent),color-mix(in srgb,var(--jt-page) 98%,transparent)),var(--jt2-illustration)!important;
+    background-size:144px,cover,cover!important;background-position:0 0,center,center!important;
+    background-repeat:repeat,no-repeat,no-repeat!important;background-attachment:local,local,scroll
 }
 body.jt2-active[data-jt33-scene]:not(.jt3-lite):not(.jt2-desk) #sheld #chat{
-    background-image:linear-gradient(to bottom,color-mix(in srgb,var(--jt-page) 82%,transparent),color-mix(in srgb,var(--jt-page) 95%,transparent) 24%,color-mix(in srgb,var(--jt-page) 95%,transparent) 76%,color-mix(in srgb,var(--jt-page) 84%,transparent)),var(--jt2-paper),var(--jt2-illustration)!important;
-    background-position:center,0 0,var(--jt33-crop,25%) 50%!important;background-attachment:scroll,scroll,scroll
+    background-image:var(--jt2-paper),linear-gradient(to bottom,color-mix(in srgb,var(--jt-page) 82%,transparent),color-mix(in srgb,var(--jt-page) 95%,transparent) 24%,color-mix(in srgb,var(--jt-page) 95%,transparent) 76%,color-mix(in srgb,var(--jt-page) 84%,transparent)),var(--jt2-illustration)!important;
+    background-position:0 0,center,var(--jt33-crop,25%) 50%!important;background-attachment:scroll,scroll,scroll
 }
 body.jt2-active[data-jt33-style] #sheld #send_form{
     border-block-start:var(--jt33-thickness) solid transparent;border-image:var(--jt33-stripe) 1

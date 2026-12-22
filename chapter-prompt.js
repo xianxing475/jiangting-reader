@@ -14,7 +14,11 @@ export const voices=[
 ];
 export function division(raw){
     const enabled=raw?.enabled===true;
-    return {enabled,ai:enabled&&raw?.ai===true,
+    const ai=enabled&&raw?.ai===true;
+    return {enabled,ai,
+        // Only a title option enabled by smart mode follows it back to normal.
+        ...(ai&&raw?.smartLinked===true?{smartLinked:true}:{}),
+        ...(!ai&&raw?.declined===true?{declined:true}:{}),
         view:['simple','list'].includes(raw?.view)?raw.view:'ornament',
         voice:voices.some(([id])=>id===raw?.voice)?raw.voice:'auto',
         note:typeof raw?.note==='string'?raw.note.slice(0,160):''};

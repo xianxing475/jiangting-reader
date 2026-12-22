@@ -1,5 +1,6 @@
 import {printView} from './press.js';
-import {velocity,catalog} from './presets.js';
+import {texture} from './materials.js';
+import {velocity} from './presets.js';
 import {looks,originals} from './palettes.js';
 import {family,fontRoles,illustration} from './collection.js';
 import {namedLook} from './theme-names.js';
@@ -7,7 +8,7 @@ import {look,clamp,byId,activeLook} from './state.js';
 import {node} from './ui.js';
 import {createEngraving} from './editions.js';
 
-const url=file=>new URL('art/'+file,import.meta.url).href;
+
 export const isTheme=()=>{
     const root=getComputedStyle(document.documentElement);
     return !!(root.getPropertyValue('--jt-page').trim()&&root.getPropertyValue('--jt-serif').trim());
@@ -40,9 +41,8 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts,down
     probe.style.cssText='position:fixed!important;top:0;left:0;display:block!important;visibility:hidden!important;pointer-events:none;contain:strict;z-index:-100;box-sizing:content-box;border:0;min-width:0;max-width:none;';
     probe.setAttribute('aria-hidden','true');
     const dark=matchMedia('(prefers-color-scheme: dark)'),still=matchMedia('(prefers-reduced-motion: reduce)');
-    const silk=new Image(),canvas=node('canvas'),cache=new Map();
     let revision=-1,detail;
-    let warming=0,warmed=false,textureStyle,overrideStyle,displayed;
+    let textureStyle,overrideStyle,displayed;
     let layout={},applied='',weather='',previous='',baseKey='',base;
     let restingWidth=0,restingHeight=0,restingHeader='';
     const css=new Set();
@@ -56,33 +56,15 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts,down
         css.add(k);
         if(body.style.getPropertyValue(k)!==String(v))body.style.setProperty(k,String(v));
     }
-    function paper(grain){
-        if(!grain||compact.options.lite)return 'none';
-        if(grain===100||!silk.naturalWidth)return 'url("'+url('silk.png')+'")';
-        if(!cache.has(grain)){
-            canvas.width=silk.naturalWidth;canvas.height=silk.naturalHeight;
-            const gc=canvas.getContext('2d');gc.globalAlpha=grain/100;
-            gc.drawImage(silk,0,0);
-            cache.set(grain,'url("'+canvas.toDataURL('image/png')+'")');
-            if(cache.size>8)cache.delete(cache.keys().next().value);
+    function paintTexture(p=prefs.get()){
+        const lite=compact.options.lite;
+        const token=[p.texture,p.grain,layout.paper,layout.night,lite].join('-');
+        if(applied!==token){
+            applied=token;
+            set('paper',lite?'none':texture(p.texture,layout.paper,p.grain,layout.night));
         }
-        return cache.get(grain);
+        if(layout.type)layout.type={...layout.type,texture:p.texture,grain:p.grain};
     }
-    // Five small 144px textures. Only warm them when a reader actually opens
-    // the presets. Skip idle preparation on lightweight and unsupported hosts.
-    function warm(){
-        if(warming||warmed||compact.options.lite||!silk.naturalWidth||!window.requestIdleCallback)return;
-        const steps=catalog.map(item=>item.options.grain).filter(n=>n&&n<100&&!cache.has(n));
-        const pass=()=>{
-            warming=0;
-            if(!enabled()||compact.options.lite)return;
-            if(steps.length)paper(steps.shift());
-            if(steps.length)warming=requestIdleCallback(pass);else warmed=true;
-        };
-        if(steps.length)warming=requestIdleCallback(pass);
-    }
-    listen(silk,'load',()=>{if(enabled())set('paper',paper(prefs.get().grain))});
-    silk.src=url('silk.png');
     function measure(){
         // Measure the native custom properties at the root, before the 1.x browser overrides.
         const native=getComputedStyle(root);
@@ -214,8 +196,7 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts,down
         }
         set('illustration',artwork?'url("'+downloads.url(artwork)+'")':'none');
         set('cover',artwork?'url("'+illustration(scene)+'")':'none');
-        const token=p.grain+'-'+lite;
-        if(token!==applied){applied=token;set('paper',paper(p.grain))}
+        paintTexture(p);
         const font=family(p.font,!!fonts.name);
         for(const [key] of fontRoles)set(key,p[key]&&p[key]!=='inherit'?family(p[key],!!fonts.name):'var(--jt2-family)');
         const setpx=(k,v)=>set(k,v+'px');
@@ -258,8 +239,7 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts,down
     listen(dark,'change',resync);listen(still,'change',()=>{if(enabled())update()});
     listen(document,'visibilitychange',()=>{if(!document.hidden)resync()});
     function clear(){
-        if(warming)window.cancelIdleCallback?.(warming);
-        warming=0;
+
         clearInterval(tick);tick=0;
         restingWidth=restingHeight=0;
         for(const cl of ['jt3-icons','jt3-pin','jt3-lite','jt3-sheet','jt3-tools-away','jt3-typing'])body.classList.remove(cl);
@@ -273,7 +253,7 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts,down
         css.clear();
         for(const a of ['art','paper','prose','title','player','hand','mode','shortcuts'])body.removeAttribute('data-jt2-'+a);
     }
-    return {paint,tools,get:()=>layout,clear,warm,
-        destroy(){clearInterval(tick);clear();cache.clear()}
+    return {paint,tools,get:()=>layout,clear,texture:paintTexture,
+        destroy(){clearInterval(tick);clear()}
     };
 }

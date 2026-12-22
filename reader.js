@@ -2,13 +2,15 @@ import {chapterSettings} from './chapter-settings.js';
 import {createMigration} from './migration.js';
 import {createPostcard} from './postcard.js';
 import {createFootprints} from './footprints.js';
+import {createMega} from './mega.js';
+import {createStudio} from './studio.js';
 import {createStory} from './story.js';
 import {createComfort} from './comfort.js';
 import {createRecall} from './recall.js';
 import {selectPrint} from './press.js';
 import {deferFrame,cancelWork} from './work.js';
 /* 星邪书房 · SillyTavern / TauriTavern
- * No model calls, chat rewrites, telemetry or background downloads. */
+ * Optional per-chat smart summaries use the host API. No chat rewrites or telemetry. */
 import {getCurrentUserHandle} from '/scripts/user.js';
 import {rates} from './presets.js';
 import {fontRoles} from './collection.js';
@@ -142,6 +144,10 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
     function update(preserve=true){
         clearPlan();
         if(!enabled())return;
+        mega.settings(compact.options.lite);
+        if(preserve==='paper'&&!toolsOnly()){
+            appearance.texture();panels.paperControls();return;
+        }
         if(toolsOnly()){
             if(prefs.slot()!==lastSlot){lastSlot=prefs.slot();prefs.loadRole()}
             const sample=bridge.sample(kind);
@@ -221,6 +227,8 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
     function route(id,arg={}){
         if(!enabled())return;
         switch(id){
+            case 'standard':case 'smart':case 'smart-settings':studio.choose(id);break;
+            case 'exceptions':mega.exceptions();break;
             case 'guide':guide.manual();break;
             case 'bridge':imports();break;
             case 'original-ink':return bridge.reset(arg===true);
@@ -242,9 +250,9 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             case 'note':excerpts.note(arg);break;
             case 'recall':recall.open(arg);break;
             case 'comfort':comfort.open();break;
-            case 'recap':story.recap();break;
+            case 'recap':if(!studio.recap())story.recap();break;
             case 'chapter-settings':chapterSettings({pop,journal:notebook,route,toolsOnly});break;
-            case 'archive':story.archive();break;
+            case 'archive':story.archive(arg);break;
             case 'metrics':metrics();break;
             case 'postcard':postcard(arg);break;
             case 'backup':migration();break;
@@ -253,17 +261,21 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
                 if(generating()){notify('回复完成后可打开书架。');return}
                 closeDrawers();shelf.open();break;
             case 'bar':
-                panels.close();surface.focus(false);
+                mega.exit();panels.close();surface.focus(false);
                 if(full()&&surface.desktop)surface.nativeBar(true);else notify('酒馆工具位于顶部。');
                 break;
             case 'return':
                 closeDrawers();panels.close();surface.nativeBar(false);break;
             case 'native-default':if(full())surface.nativeBar(Boolean(arg));break;
-            case 'focus':
+            case 'mega':case 'focus':
                 flow.cancel();
                 if(island()||kind==='blend')notebook.holdViewport();
                 if(island())composer.pinWriting();
-                autoOwned=false;closeDrawers();panels.close();activeUI().focus(!activeUI().focused);break;
+                autoOwned=false;closeDrawers();panels.close();
+                if(mega.active)mega.exit();
+                else if(id==='mega'||(!activeUI().focused&&prefs.get().immersion==='mega'))mega.enter();
+                else {activeUI().focus(!activeUI().focused);mega.transition()}
+                break;
             case 'write':
                 flow.cancel();
                 if(island())notebook.holdViewport();
@@ -301,7 +313,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             case 'generating':
                 flow.prepare();
                 notebook.pause();shelf.close();pop.close();excerpts.hide();
-                if(island())companion.focus(false);
+                if(island()&&!mega.active)companion.focus(false);
                 if(!appearance.get().side)panels.close();
                 break;
         }
@@ -310,7 +322,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
     surface=createSurface({compact,prefs,listen,enabled:full,route,notify,update,adaptive:()=>enabled()&&kind==='fit'?companion:null});
     function applyRole(){
         if(!enabled())return;
-        pop.close();
+        pop.close();studio.reset();mega.exit();
         if(full())surface.wake();
         if(!starting){
             const previous=prefs.get();
@@ -328,7 +340,8 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             if(!enabled())return;
             if(autoOwned&&!prefs.get().autoFocus){autoOwned=false;activeUI().focus(false)}
             if(notebook.state().available&&prefs.get().autoFocus&&!activeUI().focused&&!generating()){
-                activeUI().focus(true);autoOwned=activeUI().focused;
+                if(prefs.get().immersion==='mega')mega.enter();else activeUI().focus(true);
+                autoOwned=activeUI().focused;
             }
         });
     }
@@ -349,6 +362,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
                 if(!toolsOnly()&&!starting)surface.decorate();
                 if(!notebook.state().available&&activeUI().focused)activeUI().focus(false);
             }
+            if(reason==='history')return recall.history(arg);
             panels.refresh(reason,arg);
             if(full()&&reason==='saved')surface.paint(notebook.state(),appearance.get());
         }
@@ -373,7 +387,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
         }
         panels.controls();surface.panelPage(panels.page(),layout);
     }
-    panels=createPanels({pageGuide:page=>guide?.welcome(page),recent:()=>flow?.recent(),compact,panelChange,prefs,fonts,downloads,listen,enabled,journal:notebook,appearance,update,route,theme,notify});
+    panels=createPanels({modeView:panel=>studio?.paint(panel),pageGuide:page=>guide?.welcome(page),recent:()=>flow?.recent(),compact,panelChange,prefs,fonts,downloads,listen,enabled,journal:notebook,appearance,update,route,theme,notify});
     shelf=createShelf({scope:prefs.scope,listen,route,onOpen:()=>{notebook.pause();notebook.record();notebook.flush();panels.close()},
         afterClose:action=>{
             if(action!=='native'||!enabled())return;
@@ -383,20 +397,22 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
         },notify});
     const shared={prefs,listen,on,enabled,notify,route,surface:{
         get focused(){return activeUI().focused},get peek(){return activeUI().peek},
-        get running(){return activeUI().running},showForm:(...args)=>activeUI().showForm(...args),
+        get running(){return activeUI().running},showForm:(...args)=>{if(!mega.active||args[0])activeUI().showForm(...args)},
         restore:()=>activeUI().focus(true)
     },journal:notebook,closePanel:()=>panels.close()};
     pop=createDialog(shared);
     guide=createGuide({...shared,pop,toolsOnly,panel:panels.panel});
     const recall=createRecall({...shared,pop});
-    const story=createStory({...shared,pop,recall});
+    const mega=createMega({...shared,pop,activeUI,chat,panels});
+    const studio=createStudio({...shared,pop,recall,panels});
+    const story=createStory({...shared,pop,recall,studio});
     const metrics=createFootprints({...shared,pop,update});
     const postcard=createPostcard({...shared,pop});
     const comfort=createComfort({...shared,pop,appearance,update});
     flow=createFlow({...shared,changed:()=>{if(enabled()&&panels?.page()==='toc')panels.controls()}});
     composer=createComposer({...shared,pop});
     const migration=createMigration({...shared,pop,composer,downloads,fonts});
-    excerpts=createExcerpts({...shared,pop,composer});
+    excerpts=createExcerpts({...shared,pop,composer,story});
     function applyView(){
         const view=pendingView;
         pendingView=null;
@@ -406,7 +422,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
         clearPlan();
         if(!active){compact.clear();return}
         if(chat.isConnected)notebook.record(pendingView?.at);
-        active=false;lastLook='';notebook.leave();
+        studio.reset();mega.clear();active=false;lastLook='';notebook.leave();
         cancelWork(autoFrame);pop.close();panels.close();shelf.close();
         frames.clear();prose.clear();composer.clear();flow.clear();excerpts.clear();recall.clear();
         if(island()){companion.clear();if(kind==='fit')surface.clearAdaptive()}else surface.clear();
@@ -530,7 +546,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
         if(!enabled()||e.isComposing||e.key!=='Escape'||e.defaultPrevented||document.querySelector('dialog[open]'))return;
         if(panels.page())panels.close();
         else if(activeUI().focused){
-            if(activeUI().peek)activeUI().showForm(false);else activeUI().focus(false);
+            if(mega.active)mega.exit();else if(activeUI().peek)activeUI().showForm(false);else activeUI().focus(false);
         }else if(notebook.state().auto)notebook.pause(true);
         else if(full()&&surface.desktop&&surface.native&&!document.querySelector('.drawer-content.openDrawer'))surface.nativeBar(false);
         else return;

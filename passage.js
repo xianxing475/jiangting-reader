@@ -1,18 +1,25 @@
 // Read-only coordinates for ordinary rendered prose. Nothing here adds wrappers,
 // changes a selection or reads a card's raw message, HTML or hidden fields.
-import {hash,clamp} from './state.js';
+import {hash,clamp,ctx,transcript} from './state.js';
 
 export const bodyText=':scope > .mes_block > .mes_text';
 export const blocks=':is(h1,h2,h3,h4,p,blockquote,ul,ol):not([class],[style])';
-const forbidden='[hidden],[inert],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[onclick],[role=button],[data-action],.smallSysMes,[is_system=true]';
+const forbidden='[hidden],[inert],[aria-hidden=true],[data-jt2-ignore],[contenteditable],[onclick],[role=button],[data-action],.smallSysMes';
 const permitted=':is(em,i,b,strong,br,q,u,s,del,ins,mark,span,li,p):not([class],[style],[id])';
 export const signature=el=>hash(el.tagName+'#'+el.textContent.trim().slice(0,80));
 export function version(m){
     return m?.swipes?.length>1||Number(m?.swipe_id)>0?Number(m.swipe_id)||0:0;
 }
-export function ordinary(p,visible=true){
-    if(!p?.matches(blocks)||!p.parentElement?.matches('.mes_text')||p.closest(forbidden)||
-        p.querySelector(':not('+permitted+'),'+forbidden))return false;
+export function ordinary(p,visible=true,fold=null){
+    if(!p?.matches(blocks)||!p.parentElement?.matches('.mes_text')||
+        p.querySelector(':not('+permitted+'),[is_system=true],'+forbidden))return false;
+    const excluded=p.closest(forbidden);
+    if(excluded&&(!fold||excluded!==fold||!fold.matches('#chat>.mes[mesid]:is([hidden],[aria-hidden=true])')||
+        fold.matches('[inert],[data-jt2-ignore],[contenteditable],[onclick],[role=button],[data-action],.smallSysMes')))return false;
+    // /hide excludes an entire turn from the prompt, without necessarily
+    // concealing its rendered prose. Keep all block-level protections.
+    const system=p.closest('[is_system=true]');
+    if(system&&(!system.matches('#chat>.mes[mesid]')||!transcript(ctx().chat[Number(system.getAttribute('mesid'))])))return false;
     if(!visible)return true;
     if(!p.getClientRects().length)return false;
     if(p.checkVisibility&&!p.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}))return false;
@@ -23,6 +30,22 @@ export function ordinary(p,visible=true){
             !child.getClientRects().length||getComputedStyle(child).visibility!=='visible')return false;
     }
     return true;
+}
+// Only the row itself may be folded for local history. Never override a
+// card's own hidden elements, render raw mes text, or unhide a host row.
+export function historyText(p,row){
+    if(p.hasAttribute('data-jt35-source'))return '';
+    const folded=row.hidden||row.getAttribute('aria-hidden')==='true'||!row.offsetHeight;
+    if(!ordinary(p,!folded,folded?row:null))return '';
+    if(folded){
+        for(const el of [p.parentElement.parentElement,p.parentElement,p,...p.querySelectorAll(':not(br)')]){
+            if(!el||!row.contains(el))return '';
+            const css=getComputedStyle(el);
+            if(css.display==='none'||css.visibility!=='visible'||css.contentVisibility==='hidden'||
+                !+css.opacity||parseFloat(css.fontSize)<1)return '';
+        }
+    }
+    return wordsOf(p).text.trim();
 }
 // Text-node offsets are always UTF-16, like Range and String.indexOf. Virtual
 // line breaks count as a separator, so two words across <br> cannot fuse.

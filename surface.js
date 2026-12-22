@@ -326,9 +326,9 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update,
     }
     function scheduleHide(){
         clearTimeout(hoverTimer);
-        if(!focused||!peek||area.value||generation)return;
+        if(!focused||!peek||area.value||generation||body.classList.contains('jt36-mega'))return;
         hoverTimer=setTimeout(()=>{
-            if(!form.matches(':hover,:focus-within')&&!foot.matches(':hover')&&!area.value&&!generation)showForm(false);
+            if(!body.classList.contains('jt36-mega')&&!form.matches(':hover,:focus-within')&&!foot.matches(':hover')&&!area.value&&!generation)showForm(false);
         },600);
     }
     // Keep motion on the periphery. Leave the scrolling surface and layout alone.
