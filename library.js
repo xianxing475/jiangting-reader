@@ -224,7 +224,7 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
                 list.append(specimen(face,p.font));
             }
         }
-        if(!list.children.length)list.append(node('div','jt2-blank',filter==='stars'?'点星标，把喜欢的放在这里。':styles?'还没有下载风格。':'可导入 TTF、OTF、WOFF 或 WOFF2。'));
+        if(!list.children.length)list.append(node('div','jt2-blank',filter==='stars'?'点星标，把喜欢的放在这里。':styles?'还没有下载风格。':'可导入 TTF、OTF、WOFF、WOFF2 或字体合集。'));
     }
     function open(name){
         if(!choices[name])return;

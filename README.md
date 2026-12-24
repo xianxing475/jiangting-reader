@@ -196,7 +196,7 @@ https://github.com/xianxing475/jiangting-reader.git
 
 - **随包字体**　[站酷小薇](https://github.com/google/fonts/tree/main/ofl/zcoolxiaowei)、[马善政楷书](https://github.com/google/fonts/tree/main/ofl/mashanzheng)、[站酷庆科黄油](https://github.com/google/fonts/tree/main/ofl/zcoolqingkehuangyou)、[站酷快乐](https://github.com/google/fonts/tree/main/ofl/zcoolkuaile)、[龙藏体](https://github.com/google/fonts/tree/main/ofl/longcang)。字体文件随扩展提供，列表使用小样。各自的 SIL Open Font License 文件在扩展的 `fonts` 目录中。
 - **设备字体**　仿宋、圆体、等宽、系统字体依赖本机已安装的字形。设备不支持或缺字时会回退。
-- **本地字体**　可以多次导入 TTF、OTF、WOFF 或 WOFF2，单个不超过 48 MB。打开「本地」可预览、切换与移除。每次选择一款作为当前本地字体，各项选择「本地字体」时共用它。文件保存在本机，换设备要重新导入。请使用有权使用的字体。
+- **本地字体**　可逐个导入 TTF、OTF、WOFF、WOFF2 和浏览器支持的 TTC / OTC 字体合集，单个不超过 48 MB。书房根据文件内容识别格式。压缩包请先解压，聊天附件或网盘文件建议先保存到本机「下载」再选择。打开「本地」可预览、切换与移除。每次选择一款作为当前本地字体，各项选择「本地字体」时共用它。文件保存在本机，换设备要重新导入。请使用有权使用的字体。
 
 ## 八款主题
 
@@ -275,7 +275,7 @@ https://github.com/xianxing475/jiangting-reader.git
 
 **某张卡的正文没跟着变**　先看「搭配选项」是否保留了字体或字号，再到「偏好 → 兼容与性能 → 正文适配」尝试「书房优先」。默认「智能兼容」会保护状态栏、表格、代码、按钮等内容。「原卡优先」适合依靠卡片自带排版的作品。独立 iframe 内部仍由原作者控制。
 
-**不同设备字体有差别**　设备字体可能回退。也可以在两端选同一款随包字体。需要相同字形时，可在两端分别导入同一款有权使用的字体。支持 TTF、OTF、WOFF、WOFF2，单文件不超过 48 MB。
+**不同设备字体有差别**　设备字体可能回退。也可以在两端选同一款随包字体。需要相同字形时，可在两端分别导入同一款有权使用的字体。如果浏览器无法解析字体合集，请改用单独的 TTF 或 OTF。
 
 **想查看排版耗时**　打开「阅读 → 偏好 → 诊断中心」，展开「正文排版耗时」。最近一批和最慢一批只统计书房识别与标记正文的脚本耗时。酒馆启动、模型回复、卡片脚本、浏览器布局和绘制另计。看到「重复加载」时，请在扩展管理中确认正在使用的版本，只启用一份书房。
 

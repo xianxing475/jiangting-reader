@@ -254,14 +254,44 @@ export function fontStore(scope,onChange,alert){
     const flag=scope+'.font',indexKey='library33';
     const describe=f=>({id:hash([f.name,f.size,f.lastModified].join('/')),name:f.name,size:f.size});
     const key=id=>'face:'+id;
-    function validate(f){
-        if(!f||!f.size||f.size>48*1024*1024||!/[.](?:woff2?|[to]tf)$/i.test(f.name))
-            throw Error('请选择 48 MB 以内的 TTF、OTF、WOFF 或 WOFF2 字体。');
+    class FontError extends Error{}
+    async function readFont(f){
+        if(!f?.size)throw new FontError('文件为空或不可用，请下载到本机后重选。');
+        if(f.size>48*1024*1024)throw new FontError('字体超过 48 MB，请选择小一些的文件。');
+        // Some mobile document providers expose a temporary file or omit Blob.arrayBuffer.
+        try{return await f.arrayBuffer()}catch{
+            try{
+                return await new Promise((resolve,reject)=>{
+                    const reader=new FileReader();
+                    reader.onload=()=>resolve(reader.result);
+                    reader.onabort=reader.onerror=()=>reject(reader.error);
+                    reader.readAsArrayBuffer(f);
+                });
+            }catch{throw new FontError('无法读取文件，请先保存到本机「下载」再导入。')}
+        }
     }
-    async function load(f,name='JiangtingStudyLocal'){
-        validate(f);
-        return await new FontFace(name,await f.arrayBuffer()).load();
+    async function decode(bytes,name='JiangtingStudyLocal'){
+        const tag=String.fromCharCode(...new Uint8Array(bytes,0,Math.min(4,bytes.byteLength)));
+        const type=new Map([['\x00\x01\x00\x00','ttf'],['true','ttf'],['OTTO','otf'],['ttcf','collection'],['wOFF','woff'],['wOF2','woff2']]).get(tag);
+        if(!type){
+            if(tag.startsWith('PK'))throw new FontError('这是压缩包，请解压后选择里面的字体文件。');
+            throw new FontError('未识别到字体，请选择 TTF、OTF、WOFF、WOFF2 或字体合集。');
+        }
+        if(bytes.byteLength<12||((type==='woff'||type==='woff2')&&new DataView(bytes).getUint32(8)>bytes.byteLength))
+            throw new FontError('字体文件不完整，请重新下载后导入。');
+        if(!globalThis.FontFace||!document.fonts?.add)throw new FontError('当前浏览器不支持本地字体，请换用新版浏览器。');
+        try{return await new FontFace(name,bytes).load()}catch{
+            // Use the browser's URL loader on engines that reject binary FontFace sources.
+            let url;
+            try{
+                url=URL.createObjectURL(new Blob([bytes],{type:'font/'+type}));
+                return await new FontFace(name,'url("'+url+'")').load();
+            }catch{
+                throw new FontError(type==='collection'?'浏览器无法打开这套字体合集，请改用单独的 TTF 或 OTF。':'浏览器无法解析该字体，请重新下载或换一个版本。');
+            }finally{if(url)URL.revokeObjectURL(url)}
+        }
     }
+    const load=async(f,name)=>decode(await readFont(f),name);
     function replace(next,item,source){
         if(face)document.fonts.delete(face);
         face=next;active=item;file=source;
@@ -296,28 +326,36 @@ export function fontStore(scope,onChange,alert){
             if(!disposed&&ticket===id){replace(loaded,item,result.file);onChange(false)}
         }catch{if(!disposed&&ticket===id)alert('本地字体无法恢复，文件仍保存在此设备。')}
     }
-    async function choose(source,picked='font'){
+    async function choose(source,picked='font',importing=false){
         const id=++ticket;
+        let next;
+        if(file&&file===source){onChange(picked);return}
         try{
-            validate(source);
-            const item=describe(source);
-            if(active?.id===item.id&&file===source){onChange(picked);return}
-            const next=await load(source);
-            if(disposed||id!==ticket)return;
-            const list=[item,...items.filter(v=>v.id!==item.id)];
-            try{
-                await fontData(scope,store=>{
-                    if(file&&active.id!==item.id)store.put(file,key(active.id));
-                    store.put(source,'current');store.delete(key(item.id));store.put(list,indexKey);
-                },true);
-                write(flag,true);
-            }catch{
-                // A failed swap must not replace the last usable saved font.
-                alert('本机空间不足，字体库未变。请释放空间后重试。');return;
-            }
-            if(disposed||id!==ticket)return;
-            items=list;replace(next,item,source);onChange(picked);
-        }catch(e){if(!disposed&&id===ticket)alert(e.message?.startsWith('请选择')?e.message:'未能载入这个字体，保留原字体。')}
+            const bytes=await readFont(source);
+            // Store a self-contained copy, independent of the file picker and its permissions.
+            if(importing)source=new File([bytes],source.name||'本地字体',{type:source.type,lastModified:source.lastModified});
+            next=await decode(bytes);
+        }catch(e){
+            if(!disposed&&id===ticket)alert(e instanceof FontError?e.message:'无法读取字体，请保存到本机后重试。');
+            return;
+        }
+        if(disposed||id!==ticket)return;
+        const item=describe(source),list=[item,...items.filter(v=>v.id!==item.id)];
+        try{
+            await fontData(scope,store=>{
+                if(file&&active.id!==item.id)store.put(file,key(active.id));
+                store.put(source,'current');store.delete(key(item.id));store.put(list,indexKey);
+            },true);
+            write(flag,true);
+        }catch(e){
+            // A failed swap must not replace the last usable saved font.
+            if(!disposed)alert(e.name==='QuotaExceededError'?'本机空间不足，请释放空间后重试。':'无法保存字体，请检查浏览器的站点存储权限和可用空间。');
+            return;
+        }
+        if(disposed||id!==ticket)return;
+        items=list;replace(next,item,source);
+        try{onChange(picked)}catch{alert('字体已保存，应用失败，请刷新后在「更多字体」中重选。');return}
+        if(importing)alert('已导入并应用本地字体。');
     }
     async function remove(id){
         if(!id||!items.some(i=>i.id===id))return;
@@ -344,7 +382,7 @@ export function fontStore(scope,onChange,alert){
         get name(){return active?.name||''},
         get current(){return active?.id},
         list:()=>items.slice(),
-        restore:()=>enqueue(restore),add:(f,role='font')=>enqueue(()=>choose(f,role)),
+        restore:()=>enqueue(restore),add:(f,role='font')=>enqueue(()=>choose(f,role,true)),
         pick:id=>enqueue(async()=>{
             if(!items.some(i=>i.id===id))return;
             try{await choose(await readFile(id))}catch{alert('此字体在本机不可用。')}

@@ -99,9 +99,10 @@ export function createPanels({modeView,pageGuide,recent,compact,panelChange,pref
     const font=make('input','jt2-font-upload',''),file=make('input','jt2-profile-upload','');
     for(const input of [font,file]){input.type='file';input.hidden=true}
     let fontTarget='font';
-    function pickFont(key='font'){fontTarget=key;font.click()}
+    function pickFont(key='font'){fontTarget=key;font.value='';font.click()}
     listen(font,'cancel',()=>{fontTarget='font'});
-    font.accept='.ttf,.otf,.woff,.woff2';file.accept='.json,application/json';
+    // Mobile providers often label fonts as generic files. Check their bytes after picking.
+    file.accept='.json,application/json';
     const q=sel=>panel.querySelector(sel),button=k=>q('[data-jt="'+k+'"]');
     const page=()=>panel.hidden?'':panel.dataset.page;
     const content=q('.jt2-content'),callout=q('#jt2-confirm'),alert=q('.jt2-alert');
@@ -571,7 +572,7 @@ export function createPanels({modeView,pageGuide,recent,compact,panelChange,pref
         if(['jt2-item-name','jt2-item-id'].includes(e.target.id))save();
     });
     listen(font,'change',async()=>{
-        const item=font.files[0],target=fontTarget;font.value='';fontTarget='font';
+        const item=font.files[0],target=fontTarget;fontTarget='font';
         if(item)await fonts.add(item,target);
     });
     listen(file,'change',()=>{const item=file.files[0];file.value='';void plans.inspect(item)});
