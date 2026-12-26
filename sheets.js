@@ -6,6 +6,7 @@ const factories={
     metrics:()=>import('./footprints.js').then(m=>m.createFootprints),
     postcard:()=>import('./postcard.js').then(m=>m.createPostcard),
     backup:()=>import('./migration.js').then(m=>m.createMigration),
+    ink:()=>import('./ink-dialog.js').then(m=>m.createInkDialog),
     proof:()=>import('./proof.js').then(m=>m.createProof),
     storage:()=>import('./storage-center.js').then(m=>m.createStorageCenter)
 };

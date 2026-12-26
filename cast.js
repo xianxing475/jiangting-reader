@@ -1,3 +1,4 @@
+import {inkColor,replaces} from './ink.js';
 import {hash} from './host.js';
 import {family} from './collection.js';
 import {voiceProfile,inks,voices,quotes,effects,label} from './stage-data.js';
@@ -82,12 +83,12 @@ export function castPaint(){
         segments.set(words,item);
         return item;
     }
-    function paint(views,cast,hint,night,quiet){
+    function paint(views,cast,hint,night,quiet,readingInk,quoteColor){
         const applied=new Map(),definitions=new Map(),highlights=new Map(),ids=new Map();
         const profiles=JSON.stringify(cast);
         const add=p=>{
             if(ids.has(p))return ids.get(p);
-            const id='v'+hash(JSON.stringify(p)).replace('.','-');
+            const id=(night?'vn':'v')+hash(JSON.stringify(p)).replace('.','-');
             definitions.set(id,p);ids.set(p,id);return id;
         };
         for(const page of views){
@@ -119,7 +120,9 @@ export function castPaint(){
             const motion=!quiet&&animation[p.effect]?'animation:'+animation[p.effect]+' 4.6s ease-in-out infinite;':'';
             lines.push(sel+'{color:'+ink+'!important;font-family:'+fontOf(p)+'!important;'+quote+decoration+motion+'}');
             if(quote)lines.push(sel+':is(q)::before{content:open-quote}'+sel+':is(q)::after{content:close-quote}');
-            lines.push('::highlight(jt38-'+id+'){color:'+ink+'}');
+            const source=ink.startsWith('var(')?quoteColor:ink;
+            const textInk=replaces(readingInk,source)?inkColor(readingInk,night):ink;
+            lines.push('::highlight(jt38-'+id+'){color:'+textInk+'}');
         }
         const css=lines.join('\n');
         if(cssText!==css){

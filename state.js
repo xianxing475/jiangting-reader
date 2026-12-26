@@ -4,6 +4,7 @@ export * from './host.js';
 export * from './transcript.js';
 export {fontStore} from './local-fonts.js';
 import {cleanPrints,adjustPrint,selectPrint} from './press.js';
+import {cleanInk} from './ink.js';
 import {modes,cleanViews,cleanBar} from './views.js';
 import { looks } from './palettes.js';
 import {faces,fontRoles,isFileFont} from './collection.js';
@@ -75,6 +76,8 @@ export function normalize(v={}, full=true) {
     if(!enums.selectionMenu.includes(v.selectionMenu)&&typeof v.selection==='boolean')out.selectionMenu=v.selection?'study':'native';
     if(out.selectionMenu)out.selection=out.selectionMenu!=='native';
     for(const k of ['morning','evening'])if(typeof v[k]==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v[k]))out[k]=v[k];
+    const ink=cleanInk(v.readerInk);
+    if(ink)out.readerInk=ink;
     const views=cleanViews(v.views),bar=cleanBar(v.phoneBar);
     if(views)out.views=views;
     if(bar)out.phoneBar=bar;

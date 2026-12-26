@@ -162,7 +162,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             const next=prefs.get().prose;
             body.dataset.jt2Prose=next;
             body.classList.toggle('jt2-safe',next==='card');
-            prose.sync(next);notebook.syncChapters();panels.controls();
+            prose.sync(next,{...appearance.get(),type:prefs.get()});notebook.syncChapters();panels.controls();
             if(at)notebook.settle(at);
             return;
         }
@@ -186,7 +186,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             audit.log([s.layout,s.paper,s.mode,s.frames,({smooth:'流畅优先',balanced:'智能平衡',full:'完整效果'})[compact.options.performance]].join(' · '));
             audit.probe();
         }
-        prose.sync(prefs.get().prose);
+        prose.sync(prefs.get().prose,layout);
         notebook.syncChapters();
         panels.controls();
         if(island()){
@@ -258,7 +258,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
             case 'recap':if(!studio.recap())story.recap();break;
             case 'chapter-settings':chapterSettings({pop,journal:notebook,route,toolsOnly});break;
             case 'archive':story.archive(arg);break;
-            case 'metrics':case 'postcard':case 'backup':case 'storage':case 'proof':
+            case 'metrics':case 'postcard':case 'backup':case 'storage':case 'proof':case 'ink':
                 void sheets.open(id,arg);break;
             case 'new-file':story.edit(arg);break;
             case 'shelf':

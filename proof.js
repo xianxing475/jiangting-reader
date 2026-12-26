@@ -3,6 +3,7 @@ import {action} from './dialogs.js';
 import {visibleStory} from './passage.js';
 import {byId,range,clamp,generating} from './state.js';
 import {family,faces,fontRoles} from './collection.js';
+import {inkColor,replaces} from './ink.js';
 import {texture} from './materials.js';
 
 const fallback={lines:[[['','窗外的雨停了。她拂去书页上的花瓣，轻声问，'],['q','“明年，你还来这里吗？”']],[['em','薄薄的纸上，留下了一枚浅红的印。']]]};
@@ -22,6 +23,11 @@ export function specimen(parent,sample,p,base,fonts,paper,quiet=false){
                 if(v.quote)span.style.color='var(--SmartThemeQuoteColor,var(--jt-accent))';
             }else if(role==='em'){
                 span.style.fontFamily=byRole('asideFont');if(v.aside)span.style.opacity='.75';
+            }
+            if(v.readerInk){
+                const colors=paper?.vars||{};
+                const original=colors[role==='q'&&v.quote?'--SmartThemeQuoteColor':role==='em'&&v.aside?'--SmartThemeEmColor':'--SmartThemeBodyColor'];
+                if(replaces(v.readerInk,original))span.style.color=inkColor(v.readerInk,paper?.dark);
             }
             row.append(span);
         }

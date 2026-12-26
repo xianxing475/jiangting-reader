@@ -71,7 +71,8 @@ export function createStage(deps){
                 // Retain only the current prefetch window, even for 10k loaded turns.
                 words=new WeakMap();
                 for(const page of pages)for(const item of page.parts)words.set(item.p,item.words);
-                cast.paint(pages,data().cast,cueFor,appearance.get().night,quiet());
+                const layout=appearance.get();
+                cast.paint(pages,data().cast,cueFor,layout.night,quiet(),prefs.get().readerInk,layout.palette?.vars?.['--SmartThemeQuoteColor']);
                 voiceTop=chat.scrollTop;
             }catch{
                 cast.clear();voiceTop=NaN;

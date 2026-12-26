@@ -108,7 +108,7 @@ const more=(name,title)=>btn(name,title,title+icon('right',14),'jt2-link jt33-mo
 const fontSettings=group('分项字体',[['font','正文'],...fontRoles].map(([k,title])=>choose(k,title,[
     ...(k==='font'?[]:[['inherit','跟随正文']]),...faces.map(f=>[f.id,f.id==='local'?'导入本地字体…':f.name])])).join('')+
     '<small class="jt2-help">每项可指定不同文件，分项设置会随本机方案保存。移除文件后会回退到默认字体。</small>');
-const reading=mobile=>nav('proof','用当前剧情试排','reading')+sub('消息样式',more('comfort','帮我调一调'))+modeSwitch+
+const reading=mobile=>nav('proof','用当前剧情试排','reading')+nav('ink','字体颜色','brand')+sub('消息样式',more('comfort','帮我调一调'))+modeSwitch+
     '<div id="jt3-mode-note" class="jt2-help"></div>'+
     sub('正文字体',more('fonts','更多字体')+setBtn('import-font','导入字体','load'))+fontList+'<small id="jt33-current-face" class="jt2-muted" hidden></small>'+ 
     '<div class="jt2-fontnote" hidden><small></small>'+setBtn('forget-font','移除','close')+'</div>'+

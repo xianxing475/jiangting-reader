@@ -1,4 +1,5 @@
 import {deferFrame,cancelWork,workStats} from './work.js';
+import {createInk} from './ink.js';
 import {paragraphSpacing,gapNode} from './paragraph-spacing.js';
 /* 阅读层只接管普通正文的字形与段距。保留原节点、事件、角色卡 UI 与聊天原文。 */
 const ai='.mes[is_user="false"][is_system="false"]:not(.smallSysMes)';
@@ -47,8 +48,8 @@ export function createProse(chat,currentChat=()=>chat,streamChapter){
     // Only inline !important conflicts need a reversible record. A token lets a
     // cloned message recover its own original without trusting CSS from data-*.
     const tracked=new Map(),dirty=new Set(),blocked=new WeakSet(),inline=new Map();
-    const fragments=new Set(),stats=workStats(),spacing=paragraphSpacing();
-    const owns=row=>tracked.has(row)||spacing.has(row);
+    const fragments=new Set(),stats=workStats(),spacing=paragraphSpacing(),ink=createInk(chat);
+    const owns=row=>tracked.has(row)||spacing.has(row)||ink.owns(row);
     // Native player messages share paragraph spacing only. Leave both their
     // typography and the user side of third-party layouts untouched.
     const eligible=row=>row.matches(ai)||row.matches(player)&&document.body.classList.contains('jt2-active');
@@ -92,12 +93,13 @@ export function createProse(chat,currentChat=()=>chat,streamChapter){
         tracked.delete(row);
     }
     function clearRow(row){
-        clearType(row);spacing.clearRow(row);
+        clearType(row);spacing.clearRow(row);ink.release(row);
     }
     function scan(row){
         if(row.parentElement!==chat||!eligible(row)){clearRow(row);return}
         const root=row.querySelector(content),old=tracked.get(row),next=new Map();
         if(!root||root.matches(skip)){clearRow(row);return}
+        ink.queue(row);
         if(!row.matches(ai)){
             clearType(row);spacing.apply(row,root);return;
         }
@@ -109,7 +111,7 @@ export function createProse(chat,currentChat=()=>chat,streamChapter){
             if(depth>48||tag==='IMG'||tag==='HR')return false;
             // Most ordinary chat paragraphs contain no metadata or controls.
             if(tag==='P'&&!el.firstElementChild&&el.attributes.length===
-                Number(el.hasAttribute(attr))+Number(el.hasAttribute('data-jt39-flow'))){
+                Number(el.hasAttribute(attr))+Number(el.hasAttribute('data-jt39-flow'))+Number(el.hasAttribute('data-jt39-ink'))){
                 blocked.delete(el);
                 if(el.getAttribute(attr)!=='paragraph')el.setAttribute(attr,'paragraph');
                 const previous=old?.get(el);
@@ -151,6 +153,7 @@ export function createProse(chat,currentChat=()=>chat,streamChapter){
     function collect(changes,plan=true){
         let mounted=false;
         for(const m of changes){
+            if(m.attributeName==='data-jt38-voice'){ink.voices(m.target);continue}
             const textChange=m.type==='characterData';
             if(textChange&&!spacing.textChanged(m))continue;
             const el=textChange?m.target.parentElement:m.target;
@@ -210,7 +213,7 @@ export function createProse(chat,currentChat=()=>chat,streamChapter){
     }
     const observer=new MutationObserver(records=>collect(records));
     const watch=()=>observer.observe(chat,{childList:true,subtree:true,attributes:true,characterData:true,
-        attributeFilter:[attr,'data-jt39-flow','data-jt35-source','is_user','is_system','class','style','data-jt2-ignore',
+        attributeFilter:[attr,'data-jt38-voice','color','data-jt39-flow','data-jt35-source','is_user','is_system','class','style','data-jt2-ignore',
             'role','contenteditable','data-icon','data-action','tabindex','id','hidden','inert','aria-hidden','onclick']});
     function flush(){
         frame=0;
@@ -244,14 +247,15 @@ export function createProse(chat,currentChat=()=>chat,streamChapter){
             }
         }
         for(const row of tracked.keys())clearType(row);
-        spacing.clear(currentChat());
+        ink.clear();spacing.clear(currentChat());
         inline.clear();fragments.clear();
         mode='';
     }
-    function sync(next){
-        if(next===mode)return;
+    function sync(next,layout){
+        if(next===mode){ink.sync(layout);return}
         clear();mode=next;
         if(mode==='card')return;
+        ink.sync(layout);
         for(let row=chat.lastElementChild;row;row=row.previousElementSibling)queue(row);
         flush();
     }
