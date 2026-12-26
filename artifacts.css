@@ -1,0 +1,100 @@
+/* Printed objects use fixed material colors for legibility across all themes.
+   Content consists only of text nodes from the visible source paragraph. */
+#jt2-pop .jt38-prop{width:100%;perspective:1150px;isolation:isolate;margin-block:5px}
+#jt2-pop.jt2-ui .jt38-prop .jt38-cover:not([hidden]){
+    display:block;position:relative;overflow:hidden;width:100%;padding:0;aspect-ratio:1.505;
+    background:var(--jt-field);border-radius:12px;box-shadow:0 8px 18px #170b011c
+}
+#jt2-pop .jt38-cover img{display:block;width:100%;height:100%;object-fit:cover}
+#jt2-pop .jt38-prop [hidden]{display:none!important}
+#jt2-pop .jt38-prop .jt38-inside{
+    display:block;position:relative;width:100%;margin-inline:auto;border-radius:3px;
+    background-color:#fff7e6;background-image:linear-gradient(#fff8e2ec,#fff5e5eb),var(--sheet-image);
+    background-size:cover;border:1px solid #d9c098;box-shadow:0 8px 21px #35210425;
+    padding:clamp(18px,6vw,34px);font:400 17px/2 var(--jt-serif,serif);color:#392a20;
+    white-space:pre-wrap;overflow-wrap:anywhere;
+}
+#jt2-pop .jt38-prop .jt38-print{color:inherit}
+#jt2-pop .jt38-prop[data-type=letter] .jt38-inside{
+    padding-block:47px 39px;background-image:linear-gradient(177deg,#fffafaed,#fcf1e2d9),var(--sheet-image);
+    font-family:"STKaiti","KaiTi","Kaiti SC",var(--jt-serif,serif);
+    border:1px solid #d5b595;outline:1px solid #bd896e86;outline-offset:-9px;
+}
+#jt2-pop .jt38-prop[data-type=letter] .jt38-inside::before,
+#jt2-pop .jt38-prop[data-type=letter] .jt38-inside::after{
+    content:"✣";position:absolute;left:50%;transform:translateX(-50%);color:#8b3e31;line-height:1.4;font-size:20px
+}
+#jt2-pop .jt38-prop[data-type=letter] .jt38-inside::before{top:11px}
+#jt2-pop .jt38-prop[data-type=letter] .jt38-inside::after{bottom:11px}
+#jt2-pop .jt38-prop[data-type=phone] .jt38-inside{
+    max-width:316px;min-height:min(335px,44dvh);padding:22px 12px 24px;
+    color:#162b37;background:#eef2f3;border:7px solid #1d242c;border-radius:28px;
+    font:400 15px/1.65 var(--jt-sans);box-shadow:0 0 0 2px #8f999e,0 8px 26px #0b202f44;
+}
+#jt2-pop .jt38-phonebar{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #253b4a20;padding:0 5px 10px;font-weight:600}
+#jt2-pop .jt38-phonebar::before{content:"";position:absolute;top:6px;left:50%;width:52px;height:6px;transform:translateX(-50%);background:#1d242c;border-radius:8px}
+#jt2-pop .jt38-phonebar i{display:block;width:7px;height:7px;border-radius:50%;background:#527785}
+#jt2-pop .jt38-phonebar i:first-child{background:#25885e}
+#jt2-pop.jt2-ui .jt38-inside .jt38-bubble{margin-top:12px;max-width:91%;width:fit-content;padding:9px 11px;background:white;color:#183446;border-radius:4px 14px 14px;line-height:1.55;box-shadow:0 1px 1px #11263714}
+#jt2-pop.jt2-ui .jt38-inside .jt38-bubble[data-side=right]{margin-inline-start:auto;background:#c3efdc;border-radius:14px 4px 14px 14px}
+#jt2-pop.jt2-ui .jt38-inside .jt38-narration{font-size:14px;color:#344955;margin:12px 3px 0}
+#jt2-pop .jt38-prop[data-type=news] .jt38-inside{
+    background-image:linear-gradient(#ece5cedb,#f8f3e2e6),var(--sheet-image);background-size:cover;
+    color:#282523;padding:19px;outline:1px solid #4d483d;outline-offset:-8px;
+}
+#jt2-pop .jt38-mast{text-align:center;font:800 26px/1.65 var(--jt-serif);border-block:3px double #292927;margin-bottom:14px}
+#jt2-pop .jt38-columns{columns:2 150px;column-gap:24px;column-rule:1px solid #7b7160;text-align:justify;font-size:15px;line-height:1.8}
+#jt2-pop .jt38-prop[data-type=decree] .jt38-inside{
+    width:calc(100% - 17px);padding-block:38px;color:#4f210c;
+    background-image:linear-gradient(90deg,#bd771c73,#ffeba481 18%,#ffe5a0a3 82%,#c782255d),var(--sheet-image);
+    border:5px double #8d3f1b;font-family:"KaiTi","STKaiti",var(--jt-serif);
+}
+#jt2-pop .jt38-prop[data-type=decree] .jt38-inside::before,
+#jt2-pop .jt38-prop[data-type=decree] .jt38-inside::after{
+    content:"";position:absolute;inset-inline:-14px;height:17px;border-radius:5px;
+    background:linear-gradient(0deg,#36170f,#7a3018 38%,#be753c 65%,#64260f);
+    border-inline:11px solid #5e3016;box-shadow:0 2px 4px #2f0a0030;
+}
+#jt2-pop .jt38-prop[data-type=decree] .jt38-inside::before{top:-6px}
+#jt2-pop .jt38-prop[data-type=decree] .jt38-inside::after{bottom:-6px}
+#jt2-pop .jt38-prop[data-type=identity] .jt38-inside{
+    background:repeating-linear-gradient(32deg,#eff4ed 0 4px,#e1ebe2 5px 6px);
+    color:#174343;border:8px solid #244541;outline:2px solid #ae894b;outline-offset:-12px;
+    border-radius:13px;min-height:165px;font:500 15px/1.8 var(--jt-sans);
+}
+#jt2-pop .jt38-insignia{text-align:center;font-size:25px;line-height:1.2;border-bottom:1px solid currentColor;margin-bottom:12px;padding-bottom:8px}
+#jt2-pop .jt38-prop[data-type=diary] .jt38-inside{
+    padding:20px 19px 12px 30px;border-inline-start:8px solid #6f422d;background:#fff8e7;
+    box-shadow:inset 10px 0 15px #58330724,3px 3px #dfd3b9,6px 6px #8c5934;margin-bottom:7px;
+}
+#jt2-pop .jt38-prop .jt38-leaf{
+    min-height:128px;background:repeating-linear-gradient(transparent 0 31px,#aa9e8357 31px 32px);
+    font:400 17px/32px "KaiTi","STKaiti",var(--jt-serif);
+}
+#jt2-pop .jt38-prop .jt38-buttons{justify-content:space-between;margin-top:14px;color:#603c29;white-space:normal}
+#jt2-pop .jt38-prop .jt38-buttons button.jt2-link:not([hidden]){color:#713c25}
+#jt2-pop .jt38-prop[data-type=tarot] .jt38-inside{
+    max-width:286px;min-height:min(368px,52dvh);display:grid;align-content:center;
+    border-radius:15px;background:radial-gradient(ellipse at center,#32365e,#11162f);
+    color:#fae5ac;border:4px double #d7b269;outline:1px solid #ae914c;outline-offset:-11px;text-align:center;
+}
+#jt2-pop .jt38-prop[data-type=photo] .jt38-inside{
+    background-image:linear-gradient(#f7f2e5d9,#fff7ebf2),var(--sheet-image);
+    padding:25px 21px 43px;border:9px solid #fffdf8;box-shadow:0 5px 16px #2a1d1026;
+    font-family:"STKaiti","KaiTi",var(--jt-serif);min-height:205px
+}
+#jt2-pop .jt38-prop[data-type=photo] .jt38-inside::after{
+    position:absolute;bottom:15px;left:10%;right:10%;content:"";height:1px;background:#715a493d
+}
+@keyframes jt38-letter{from{opacity:.15;transform:translateY(14px) rotateX(-32deg);clip-path:inset(40% 0 35%)}to{opacity:1;transform:none;clip-path:inset(-10%)}}
+@keyframes jt38-phone{from{filter:brightness(.35);transform:translateY(9px)}to{filter:brightness(1);transform:none}}
+@keyframes jt38-scroll{from{clip-path:inset(47% -6% 47%)}to{clip-path:inset(-8%)}}
+@keyframes jt38-turn{from{opacity:.2;transform:rotateY(86deg)}to{opacity:1;transform:rotateY(0)}}
+@keyframes jt38-spread{from{opacity:.22;transform:rotateY(-52deg) translateX(-8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:no-preference){
+    #jt2-pop .jt38-prop[data-anim=on] .jt38-inside:not([hidden]){animation:jt38-turn .39s ease-out both;transform-origin:center}
+    #jt2-pop .jt38-prop[data-type=letter][data-anim=on] .jt38-inside:not([hidden]){animation-name:jt38-letter;animation-duration:.53s}
+    #jt2-pop .jt38-prop[data-type=phone][data-anim=on] .jt38-inside:not([hidden]){animation-name:jt38-phone}
+    #jt2-pop .jt38-prop[data-type=decree][data-anim=on] .jt38-inside:not([hidden]){animation-name:jt38-scroll;animation-duration:.65s}
+    #jt2-pop .jt38-prop:is([data-type=news],[data-type=diary])[data-anim=on] .jt38-inside:not([hidden]){animation-name:jt38-spread;transform-origin:left}
+}

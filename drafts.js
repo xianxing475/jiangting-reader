@@ -7,12 +7,18 @@ export function createDrafts({prefs,listen,on,enabled,notify}){
     let key='',job=0,pending=null,previous='',restoring=false,enabledHere=false,warned=false,ready=false;
     const warn=()=>{if(!warned)notify('本地空间不足，草稿暂未保存。');warned=true};
     const allowed=s=>Boolean(s.trim()&&!s.trimStart().startsWith('/')&&s.length<=120000);
+    const failed=new Map();
     function flush(){
         clearTimeout(job);
-        if(!pending)return;
-        const d=pending;pending=null;
-        if(!allowed(d.body)){forget(d.key);return}
-        if(!write(d.key,{v:1,body:d.body,start:d.start,end:d.end,time:Date.now()}))warn();
+        if(pending){
+            const d=pending;pending=null;
+            failed.set(d.key,allowed(d.body)?{v:1,body:d.body,start:d.start,end:d.end,time:Date.now()}:null);
+        }
+        for(const [target,draft] of failed){
+            if(draft?write(target,draft):forget(target))failed.delete(target);
+        }
+        if(failed.size){warn();return false}
+        warned=false;return true;
     }
     function changed(){
         if(restoring||!enabled()||!enabledHere||!key||key!==keyFor())return;
@@ -38,7 +44,7 @@ export function createDrafts({prefs,listen,on,enabled,notify}){
         key=next;enabledHere=active;ready=true;previous='';
         if(!key||!active)return;
         if(!area.value){
-            const d=read(key);
+            const d=failed.has(key)?failed.get(key):read(key);
             if(d?.v===1&&typeof d.body==='string'&&allowed(d.body)){
                 fill(d.body,d.start,d.end);notify('已恢复本段聊天的草稿');
             }
@@ -46,7 +52,7 @@ export function createDrafts({prefs,listen,on,enabled,notify}){
         previous=area.value;
     }
     function clearAll(){
-        pending=null;clearTimeout(job);let ok=true;
+        pending=null;failed.clear();clearTimeout(job);let ok=true;
         try{
             for(let i=localStorage.length-1;i>=0;i--){
                 const k=localStorage.key(i);
@@ -63,12 +69,12 @@ export function createDrafts({prefs,listen,on,enabled,notify}){
         const pair=renamedBooks('',event);
         if(!pair)return;
         const old=draftKey(pair.from),next=draftKey(pair.to);
-        if(pending?.key===old)flush();
+        if((pending?.key===old||failed.has(old))&&!flush())return;
         const original=read(old);
         if(original?.v!==1||typeof original.body!=='string'||!allowed(original.body))return;
         // Never overwrite a newer draft, or discard the only saved copy on
         // quota failure. Existing text supplied by another extension wins.
-        if(pending?.key===next||read(next)!==null){
+        if(pending?.key===next||failed.has(next)||read(next)!==null){
             notify('新名称下已有草稿，原草稿仍保留在旧名称下。');return;
         }
         if(!write(next,original)){warn();return}
@@ -77,7 +83,7 @@ export function createDrafts({prefs,listen,on,enabled,notify}){
     });
     on('MESSAGE_SENT',()=>{
         if(!enabled()||!key||!enabledHere||key!==keyFor())return;
-        if(area.value===''){previous='';pending=null;clearTimeout(job);forget(key)}
+        if(area.value===''){previous='';pending=null;clearTimeout(job);failed.delete(key);if(!forget(key)){failed.set(key,null);warn()}}
     });
     return {sync,clearAll,flush,leave(){flush();previous=key='';ready=enabledHere=false}};
 }

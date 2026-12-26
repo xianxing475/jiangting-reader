@@ -1,5 +1,5 @@
 import {boundary} from './recall.js';
-import {byId,ctx,bookKey,clamp,stamp,generating} from './state.js';
+import {byId,ctx,bookKey,clamp,stamp,generating,read} from './state.js';
 import {make,node,btn,icon} from './ui.js';
 import {field,action} from './dialogs.js';
 
@@ -10,6 +10,7 @@ export function createExcerpts({prefs,listen,enabled,pop,composer,story,journal,
         return btn(k,name,icon(['copy','reply','bookmark','edit','search'][i],14)+name);
     }).join(''));
     const profile=node('button','jt36-person','人物');
+    const echo=node('button','jt38-link','呼应');echo.type='button';echo.dataset.jt='echo38';echo.hidden=true;menu.append(echo);
     profile.dataset.jt='person';profile.hidden=true;menu.append(profile);
     menu.setAttribute('role','toolbar');menu.setAttribute('aria-label','选中文本操作');
     const key=()=>bookKey(prefs.scope,ctx());
@@ -88,6 +89,10 @@ export function createExcerpts({prefs,listen,enabled,pop,composer,story,journal,
         if(!r.width||!r.height||r.bottom<box.top||r.top>box.bottom)return hide();
         showing={top:chat.scrollTop,edge:boundary(range,message),quote,at:id,key:key(),stamp:stamp(ctx().chat[id]),...journal.selectedAt(message,a)};
         profile.hidden=!story.person(quote);
+        const stage=read(prefs.scope+'.scene38',{});
+        echo.hidden=stage?.enabled===false||stage?.echoes===false||quote.length<3||quote.length>92||
+            !!ctx().chat[id]?.is_user||!!ctx().chat[id]?.is_system;
+        menu.classList.toggle('jt38-wide',!echo.hidden);
         menu.classList.toggle('jt36-has-person',!profile.hidden);
         journal.pause();menu.hidden=false;
         position(range,box);
@@ -235,6 +240,7 @@ export function createExcerpts({prefs,listen,enabled,pop,composer,story,journal,
         }
         getSelection()?.removeAllRanges();
         if(k==='person')story.card(r.quote);
+        if(k==='echo38')route('echo38',r);
         if(k==='note')note(r);
         if(k==='recall')route('recall',r);
         if(k==='quote'){route('close');composer.quote(r.quote)}

@@ -1,4 +1,5 @@
 import {selector,specimen as typePage} from './press.js';
+import {family as localFamily} from './collection.js';
 import {read,write,look,ctx,bookKey,byId} from './state.js';
 import {visibleStory} from './passage.js';
 import {node,icon} from './ui.js';
@@ -102,7 +103,7 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
         return card;
     }
     function specimen(face,active){
-        const id=faceKey(face),selected=face.local?active==='local'&&face.id===fonts.current:active===face.id;
+        const id=faceKey(face),selected=face.local?(active===id||active==='local'&&face.id===fonts.current):active===face.id;
         const card=node('article','jt33-specimen'),b=toggle(action('lib-face','使用'+face.name,'jt33-type',''),selected);
         b.dataset.item=id;
         const label=node('span','jt33-typename');
@@ -110,6 +111,7 @@ export function createLibrary({panel,page,fonts,prefs,appearance,downloads,theme
         b.append(label);
         const sample=node('span','jt33-example',passage);
         if(!face.local||face.id===fonts.current)sample.style.fontFamily=face.packed?face.family.replace('Xingxie-','XingxieDemo-'):face.family;
+        else if(fonts.isLoaded(id))sample.style.fontFamily=localFamily(id,true);
         else sample.textContent='点此使用，或先预览';
         b.append(sample);card.append(b,star(id,face.name));
         if(face.local){

@@ -45,7 +45,12 @@ export const faces=[
     ['mono','等宽','ui-monospace,"Cascadia Mono",Consolas,"Noto Sans Mono CJK SC",monospace','设备字体'],
     ['system','系统字体','system-ui,sans-serif','设备字体']
 ].map(([id,name,family,kind])=>({id,name,family,kind,packed:family.startsWith('"Xingxie-')}));
-export const faceById=id=>faces.find(f=>f.id===id)||faces[0];
+export const isFileFont=id=>typeof id==='string'&&/^file\.[a-z0-9]{1,8}\.[a-z0-9]{1,8}$/.test(id);
+export const fontFamilyName=id=>'JiangtingFile-'+id.replaceAll('.','-');
+export const fontVariable=id=>'--jt37-'+id.replaceAll('.','-');
+export const faceById=id=>isFileFont(id)?
+    {id,name:'本机字体',kind:'本机',family:'var('+fontVariable(id)+',var(--jt-serif))'}:
+    faces.find(f=>f.id===id)||faces[0];
 export const family=(id,loaded)=>faceById(id==='local'&&!loaded?'song':id).family;
 export const faceNames=Object.fromEntries(faces.map(f=>[f.id,f.name]));
 export const fontRoles=[['headingFont','章节标题'],['quoteFont','对白'],['asideFont','旁白']];

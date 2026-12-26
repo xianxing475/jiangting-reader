@@ -37,7 +37,7 @@ export function createShelf({scope,route,listen,onOpen,afterClose,notify}){
             const img=group?member:x.avatar;
             const thumb=img&&img!=='none'?c.getThumbnailUrl('avatar',img):'';
             const last=Number(x.date_last_chat)||Number(x.last_chat)||0;
-            const current=group?c.groupId===x.id:!c.groupId&&String(c.characterId)===String(id);
+            const current=group?c.groupId===x.id:(c.groupId==null||c.groupId==='')&&String(c.characterId)===String(id);
             const pct=v?.position?.ratio!=null?readingPercent(v.position.ratio):null;
             const note=current?'正在阅读':group?'群聊 · '+(x.members?.length||0)+' 人':pct!=null?'读至 '+pct+'%':last?'继续阅读':'打开故事';
             const liked=isFav(x.fav)||isFav(x.data?.extensions?.fav);

@@ -1,18 +1,44 @@
+import {sizes,daily,reserve,received,quotaSummary} from './usage.js';
 import {division,cleanNote} from './chapter-prompt.js';
-import {bookKey,ctx,generating,byId} from './state.js';
+import {bookKey,ctx,generating,byId,read} from './state.js';
 import {initial,replies,cleanMemory,validBatches,collected,identity,promptFor,parseResult} from './memory.js';
 import {action} from './dialogs.js';
 import {node} from './ui.js';
+import {readThrough} from './position.js';
 
 const sections={person:'人物与关系',event:'剧情时间线',clue:'线索与揭晓',recap:'前情回顾'};
 export function createStudio({prefs,enabled,on,listen,journal,pop,notify,panels,route,recall}){
     const book=()=>journal.state().book, key=()=>bookKey(prefs.scope,ctx());
     const settings=()=>book().intelligence||initial();
+    let cueCache=null;
+    function invalidate(){cueCache=null}
+    function hints(){
+        const st=settings();
+        if(!ready()||!st.enabled||!st.enrich||!st.batches.length)return [];
+        const through=seenThrough();
+        if(cueCache?.state===st&&cueCache.through===through)return cueCache.data;
+        if(cueCache?.state!==st){
+            const rows=replies(ctx().chat),links=new Map(rows.map(r=>[r.source,r]));
+            const groups=[];
+            for(const b of validBatches(st,rows)){
+                if(!b.cues?.length||b.ids.some(id=>links.get(id).privateTurn))continue;
+                groups.push({through:links.get(b.ids.at(-1)).id,cues:b.cues});
+            }
+            cueCache={state:st,groups};
+        }
+        const data=[];
+        for(const group of cueCache.groups){
+            if(group.through>through)break;
+            data.push(...group.cues);
+        }
+        Object.assign(cueCache,{through,data});
+        return data;
+    }
     let task=null,timer=0,epoch=0,deferred=false,notice='',refresh=null,started=false,stopped=false;
-    const ready=()=>enabled()&&key()&&journal.state().available&&!journal.state().busy;
+    const ready=()=>enabled()&&key()&&key()===journal.state().key&&journal.state().available&&!journal.state().busy;
     function seenThrough(){
         const pos=journal.anchor()||journal.state().position;
-        return pos.end||pos.ratio>=.999?ctx().chat.length-1:pos.id-1;
+        return readThrough(pos,ctx().chat.length);
     }
     function view(){
         const state=settings(),rows=state.batches.length?replies(ctx().chat):[];
@@ -20,7 +46,7 @@ export function createStudio({prefs,enabled,on,listen,journal,pop,notify,panels,
         const positions=new Map(rows.map(r=>[r.source,r.id]));
         const read=live.filter(b=>positions.get(b.ids.at(-1))<=through);
         const latest=read.at(-1);
-        return {state,records:collected(state,rows,book().archive,through),
+        return {state,records:collected(state,rows,book().archive,through,false,live),
             latest:latest?positions.get(latest.ids.at(-1)):null,
             summaries:read.filter(b=>b.summary).slice(-3).map(b=>({text:b.summary,id:positions.get(b.ids.at(-1))})),
             hidden:read.length<live.length};
@@ -42,8 +68,16 @@ export function createStudio({prefs,enabled,on,listen,journal,pop,notify,panels,
         const hint=pop.box.querySelector('[data-studio-info]');
         if(hint)hint.textContent=status();
     }
-    function reset(){clearTimeout(timer);epoch++;deferred=false;notice='';refresh=null;started=stopped=false}
-    const status=()=>task?.key===key()?'正在整理…':notice||(settings().paused?'自动整理已暂停，请手动重试':'每 '+settings().every+' 条角色回复整理一次');
+    function reset(){invalidate();clearTimeout(timer);epoch++;deferred=false;notice='';refresh=null;started=stopped=false}
+    function status(){
+        const st=settings();
+        if(task?.key===key())return '正在整理…';
+        if(notice)return notice;
+        if(st.paused)return '自动整理已暂停，请手动恢复';
+        if(st.batches.length>=st.capacity)return '档案已满，点整理设置调整容量';
+        if(daily(st).full)return '今天的额外请求已达上限';
+        return st.manualOnly?'仅手动整理':'每 '+st.every+' 条角色回复整理一次';
+    }
     function paint(panel){
         const box=panel.querySelector('.jt36-mode');if(!box)return;
         const state=settings();
@@ -67,8 +101,13 @@ export function createStudio({prefs,enabled,on,listen,journal,pop,notify,panels,
         }
         const target=book();
         pop.open('consent','为本段聊天开启智能模式？',(main,end)=>{
-            main.append(node('p','','每 '+src.every+' 条新角色回复整理一次。自动记录人物、剧情、线索和前情。'),
+            main.append(node('p','',(src.manualOnly?'只在手动操作时整理。':'每 '+src.every+' 条新角色回复整理一次。')+'记录人物、剧情、线索和前情。'),
                 node('p','jt2-muted','将新回复节选、相邻发言和必要的自动档案发给当前酒馆模型，额外消耗 Token。跳过隐藏楼层。旧剧情须手动补录。'));
+            const rich=node('input');rich.type='checkbox';
+            rich.checked=src.enrich===true||!book().intelligence;
+            const line=node('label','jt34-check');
+            line.append(rich,'整理时一起识别场景、道具和说话人');
+            main.append(line,node('small','jt2-muted','随整理请求一并处理，可能增加字数。智能读本页、路线比较和定制搭配需另外确认。'));
             const naming=node('input');naming.type='checkbox';naming.dataset.smartTitles='';
             naming.checked=!titles.declined;
             if(titles.ai){
@@ -87,7 +126,7 @@ export function createStudio({prefs,enabled,on,listen,journal,pop,notify,panels,
                 const chapters=titles.ai?null:naming.checked?
                     {...titles,enabled:true,ai:true,smartLinked:true,voice:titles.voice==='custom'&&!cleanNote(titles.note)?'auto':titles.voice}:
                     {...titles,declined:true};
-                if(!save({...src,enabled:true,paused:false,start:ctx().chat.length},chapters))return;
+                if(!save({...src,enrich:rich.checked,enabled:true,paused:false,start:ctx().chat.length},chapters))return;
                 reset();back();
             },'jt2-filled'));
             return cancel;
@@ -99,8 +138,8 @@ export function createStudio({prefs,enabled,on,listen,journal,pop,notify,panels,
             const info=node('p','jt2-muted',st.enabled?status():'普通模式下不会发起整理请求。');
             info.dataset.studioInfo='';
             const rate=node('select');
-            for(const [v,t] of [[8,'节省 · 8 条'],[5,'均衡 · 5 条'],[2,'细致 · 2 条']])rate.add(new Option(t,v));
-            rate.value=String(st.every);rate.setAttribute('aria-label','整理频率');
+            for(const [v,t] of [[8,'节省 · 8 条'],[5,'均衡 · 5 条'],[2,'细致 · 2 条'],[0,'仅手动整理']])rate.add(new Option(t,v));
+            rate.value=String(st.manualOnly?0:st.every);rate.setAttribute('aria-label','整理频率');
             const line=node('label','jt35-choice','整理频率');line.append(rate);
             main.append(info,line,node('small','jt2-muted','API 跟随酒馆当前连接，按角色回复数计。'));
             for(const [k,title] of Object.entries(sections)){
@@ -108,20 +147,87 @@ export function createStudio({prefs,enabled,on,listen,journal,pop,notify,panels,
                 box.type='checkbox';box.checked=draft.sections[k];box.onchange=()=>draft.sections[k]=box.checked;
                 label.append(box,title);main.append(label);
             }
-            main.append(node('p','jt2-muted','本聊天累计发起 '+st.calls+' 次，传入约 '+st.chars+' 字符，返回约 '+st.outputs+' 字符。实际 Token 以服务商为准。'+(st.last?' 最近一次 '+new Date(st.last).toLocaleString():'')));
+            const rich=node('input');rich.type='checkbox';rich.checked=!!st.enrich;
+            const richLabel=node('label','jt34-check');
+            richLabel.append(rich,'随整理识别场景、道具和说话人');
+            main.append(richLabel,node('small','jt2-muted','沿用同一次整理请求。未开启时按本地规则识别。'));
+            const cap=node('select');
+            for(const n of sizes){
+                const item=new Option(n+' 批',String(n));
+                item.disabled=n<st.batches.length;cap.add(item);
+            }
+            cap.value=String(st.capacity);
+            const limit=node('input');limit.type='number';limit.min=0;limit.max=500;limit.step=1;
+            limit.value=String(st.dailyLimit);
+            const capLabel=node('label','jt35-choice','已存 '+st.batches.length+' 批，容量');
+            const dailyLabel=node('label','jt35-choice','每日额外请求上限');
+            capLabel.append(cap);dailyLabel.append(limit);
+            main.append(capLabel,dailyLabel,node('small','jt2-muted','每段聊天单独计算，0 为不限，最多 500。容量不够时会停止新增，保留原记录。'),
+                node('p','jt2-muted',quotaSummary(st)+(st.last?' 最近一次 '+new Date(st.last).toLocaleString():'')));
+            if(st.batches.length){
+                const manage=action('管理自动档案',manageBatches);
+                manage.disabled=!!task;main.append(manage);
+            }
             function commit(){
                 if(!ready()||owner!==book())return false;
                 if(!Object.values(draft.sections).some(Boolean)){info.textContent='至少保留一项内容。';return false}
-                return save({...settings(),every:+rate.value,sections:{...draft.sections}});
+                if(task){info.textContent='请等当前请求结束。';return false}
+                if(!limit.value.trim()||!Number.isInteger(limit.valueAsNumber)||+limit.value<0||+limit.value>500){
+                    info.textContent='每日上限请填写 0 至 500 的整数。';return false;
+                }
+                if(+cap.value<settings().batches.length){info.textContent='请先增加容量。';return false}
+                const ok=save({...settings(),every:+rate.value||st.every,manualOnly:+rate.value===0,enrich:rich.checked,
+                    dailyLimit:+limit.value,capacity:+cap.value,sections:{...draft.sections}});
+                if(ok)notice='';
+                return ok;
             }
             const update=action('整理新回复',()=>{if(commit())confirmRun(false)});
             const history=action('补录历史剧情',()=>{if(commit())confirmRun(true)});
             history.disabled=update.disabled=!st.enabled||!!task;
             main.append(update,history,node('p','jt2-muted','每次补录一批，跳过对模型隐藏的楼层。切换候选或修改原文后，不匹配的自动档案会隐藏。'));
-            if(st.enabled&&st.paused)main.append(action('恢复自动整理',()=>{
+            if(st.enabled&&st.paused&&!task)main.append(action('恢复自动整理',()=>{
                 if(commit()&&save({...settings(),paused:false})){notice='';pop.close();notify('下次回复时继续自动整理。')}
             }));
             end.append(action('故事档案',()=>route('archive')),action('保存',()=>{if(commit()){pop.close();notify('整理设置已保存。')}},'jt2-filled'));
+        });
+    }
+    function manageBatches(){
+        if(!ready()||task)return;
+        const owner=book(),st=settings(),rows=replies(ctx().chat);
+        const current=new Set(validBatches(st,rows).map(b=>b.date));
+        const choices=st.batches.map((b,i)=>({b,i})).reverse();
+        pop.open('batches','自动档案管理',(main,end)=>{
+            main.append(node('p','jt2-muted','仅按批次与日期列出，正文不会发送。旧候选切回后可能重新匹配。删除后如需补录会消耗额外 Token，建议先做私人备份。'));
+            let shown=0;
+            const list=node('div','jt37-batches'),more=action('再看 30 批',render);
+            const selected=new Set(),info=node('small','jt2-muted');
+            const remove=action('删除所选',()=>{
+                if(!ready()||task||book()!==owner||settings()!==st||!selected.size)return;
+                if(!remove.dataset.armed){
+                    remove.dataset.armed='1';remove.textContent='确认删除 '+selected.size+' 批';return;
+                }
+                // Never automatically refill a hole made by a deliberate deletion.
+                const next={...st,batches:st.batches.filter((b,i)=>!selected.has(i)),paused:true};
+                if(!save(next)){info.textContent='没有保存，原记录已保留。';return}
+                notice='已删除所选批次，自动整理已暂停';advanced();
+            });
+            function reset(){
+                delete remove.dataset.armed;remove.disabled=!selected.size;
+                remove.textContent='删除所选';info.textContent='已选 '+selected.size+' 批。删除会暂停自动整理，不影响手记。';
+            }
+            function render(){
+                const until=Math.min(choices.length,shown+30);
+                for(;shown<until;shown++){
+                    const {b,i}=choices[shown],line=node('label','jt34-check'),box=node('input');
+                    box.type='checkbox';
+                    box.onchange=()=>{if(box.checked)selected.add(i);else selected.delete(i);reset()};
+                    line.append(box,'第 '+(i+1)+' 批 · '+new Date(b.date).toLocaleDateString()+' · '+b.items.length+' 条'+
+                        (current.has(b.date)?'':' · 当前未匹配'));list.append(line);
+                }
+                more.hidden=shown===choices.length;
+            }
+            render();reset();main.append(list,more,info);
+            end.append(action('返回',advanced),remove);
         });
     }
     function batch(history,automatic=false){
@@ -157,19 +263,24 @@ export function createStudio({prefs,enabled,on,listen,journal,pop,notify,panels,
     }
     async function processBatch({state,rows,slice}){
         const c=ctx();
-        if(state.batches.length>=125){publish('自动档案已满，已暂停');return}
-        if(!ready()||!state.enabled||!slice.length||task||generating()){publish('酒馆正忙，稍后可手动整理');return}
+        if(state.batches.length>=state.capacity){publish('自动档案已满，已暂停');return}
+        if(!ready()||state!==settings()||!state.enabled||!slice.length||task||generating()){publish('酒馆正忙，稍后可手动整理');return}
         if(!c.generateRaw||c.onlineStatus==='no_connection'){publish('请连接酒馆模型后再整理');return}
         if(slice.some(r=>r.msg.is_system))return;
         const previous=collected(state,rows,book().archive,slice[0].id-1,true)
             .filter(r=>r.topic!=='event').slice(-12).map(r=>[r.title,r.note.slice(0,66),r.done]);
-        const prompt=promptFor(slice,state,previous);
+        const local=read(prefs.scope+'.scene38',{});
+        const format={...state,enrich:state.enrich&&local?.enabled!==false&&
+            ['weather','objects','dialogue'].some(k=>local?.[k]!==false)};
+        const prompt=promptFor(slice,format,previous);
         const id=key(),owner=book(),serial=epoch;
         const valid=()=>ready()&&serial===epoch&&id===key()&&owner===book()&&settings().enabled;
-        if(!save({...state,calls:state.calls+1,last:Date.now(),chars:state.chars+prompt.length}))return;
+        const reservation=reserve(state,prompt.length);
+        if(!reservation){publish('今日请求已达上限，可在整理设置调整');return}
+        if(!save(reservation)){publish('无法记录本次请求，未发送。请检查本机空间。');return}
         const own=task={key:id};
         publish('');
-        let message='整理未完成，可稍后手动重试';
+        let message='本次整理未完成，自动整理已暂停';
         try{
             const raw=await c.generateRaw({prompt,trimNames:false});
             if(!valid())return;
@@ -179,21 +290,21 @@ export function createStudio({prefs,enabled,on,listen,journal,pop,notify,panels,
             const spacing=slice.map(r=>rows.indexOf(r,first)-first);
             const span=spacing.at(-1)+1;
             const live=replies(ctx().chat,slice[0].id,span);
-            if(live.length!==span||slice.some((r,i)=>r.source!==live[spacing[i]].source)){
-                message='原回复已变化，本次结果未写入';return;
+            if(live.length!==span||slice.some((r,i)=>r.source!==live[spacing[i]].source||r.privateTurn!==live[spacing[i]].privateTurn||live[spacing[i]].hidden)){
+                message='原回复或可见性已变化，本次未写入，自动整理已暂停';return;
             }
             const current=settings();
-            const next={...current,outputs:current.outputs+String(raw||'').length};
+            const next=received(current,raw);
             let result;
-            try{result=parseResult(raw,slice,state)}catch{
+            try{result=parseResult(raw,slice,format)}catch{
                 save({...next,paused:true});message='返回格式有误，自动整理已暂停，请手动重试';return;
             }
             next.paused=false;
             // Retain other candidate histories, including when the active swipe changes back.
-            if(current.batches.length>=125){message='自动档案已满，已停止新增';return}
+            if(current.batches.length>=current.capacity){message='自动档案已满，已停止新增';return}
             if(span!==slice.length)result.spacing=spacing;
             next.batches=[...current.batches,result];
-            if(save(next))message='已整理 '+slice.length+' 条回复';
+            message=save(next)?'已整理 '+slice.length+' 条回复':'本机空间不足，结果未写入，自动整理已暂停';
         }catch{
             // Never echo provider errors. A failed request must not cause repeated charges.
             if(valid()){
@@ -207,12 +318,48 @@ export function createStudio({prefs,enabled,on,listen,journal,pop,notify,panels,
             resume();
         }
     }
+    // Reuse the archive's per-chat reservation and lock, but leave a manual
+    // pause alone. A discarded tool result is still counted as a request.
+    async function ask(prompt,validSource){
+        const c=ctx(),owner=book(),serial=epoch,id=key(),st=settings();
+        const failure=error=>({error});
+        const current=()=>enabled()&&owner===book()&&id===key()&&epoch===serial&&settings().enabled;
+        if(!ready()||!st.enabled)return failure('请先在本聊天开启智能模式。');
+        if(!prompt||prompt.length>24000)return failure('本次内容过长，请缩短后重试。');
+        if(task||generating())return failure('还有请求未完成，请稍后再试。');
+        if(!c.generateRaw||c.onlineStatus==='no_connection')return failure('请先连接酒馆模型。');
+        if(!validSource())return failure('依据已变化，请关闭后重新选择。');
+        const reservation=reserve(st,prompt.length);
+        if(!reservation)return failure('今天的请求已达上限，可在整理设置调整。');
+        if(!save(reservation))return failure('无法保存用量，本次未发送。');
+        const own=task={key:id,manual:true};notice='';
+        try{
+            const raw=await c.generateRaw({prompt,trimNames:false});
+            if(!current())return failure('聊天已变动，结果已丢弃。');
+            if(!save({...received(settings(),raw),paused:st.paused}))return failure('用量保存失败，已暂停自动整理。');
+            if(!validSource()||!ready())return failure('原文或候选已变动，结果已丢弃。');
+            if(typeof raw!=='string'||raw.length>60000)return failure('返回内容无效，没有应用。');
+            const body=raw.replace(/<think>[\s\S]*?<\/think>/gi,'');
+            try{
+                const value=JSON.parse(body.slice(body.indexOf('{'),body.lastIndexOf('}')+1));
+                if(!value||typeof value!=='object'||Array.isArray(value))throw Error();
+                return {value};
+            }catch{return failure('模型没有返回合适的内容，保留当前设置。')}
+        }catch{
+            if(current())save({...settings(),paused:st.paused});
+            return failure('本次分析未完成，未自动重试。');
+        }finally{
+            if(task===own)task=null;
+            if(current()&&panels.page())paint(panels.panel);
+            resume();
+        }
+    }
     function auto(){
         deferred=false;
-        if(!enabled()||!settings().enabled||settings().paused||stopped)return;
+        if(!enabled()||!settings().enabled||settings().paused||settings().manualOnly||daily(settings()).full||stopped)return;
         if(document.hidden||task){deferred=true;return}
         if(!ready()||generating())return;
-        if(settings().batches.length>=125){publish('自动档案已满，已暂停');return}
+        if(settings().batches.length>=settings().capacity){publish('自动档案已满，已暂停');return}
         const pending=batch(false,true);
         if(pending.slice.length>=pending.state.every)void processBatch(pending);
     }
@@ -221,6 +368,7 @@ export function createStudio({prefs,enabled,on,listen,journal,pop,notify,panels,
         clearTimeout(timer);timer=setTimeout(auto,700);
     }
     listen(document,'visibilitychange',resume);
+    for(const name of ['MESSAGE_RECEIVED','CHARACTER_MESSAGE_RENDERED','MORE_MESSAGES_LOADED'])on(name,invalidate);
     on('GENERATION_STARTED',(type,opts,dry)=>{
         if(dry||!enabled()||['quiet','impersonate'].includes(type))return;
         clearTimeout(timer);deferred=false;started=true;stopped=false;
@@ -229,11 +377,11 @@ export function createStudio({prefs,enabled,on,listen,journal,pop,notify,panels,
     on('GENERATION_ENDED',()=>{
         if(!started||stopped||!enabled())return;
         started=false;clearTimeout(timer);
-        if(settings().enabled)timer=setTimeout(auto,1700);
+        if(settings().enabled&&!settings().manualOnly)timer=setTimeout(auto,1700);
     });
     for(const name of ['MESSAGE_DELETED','MESSAGE_UPDATED','MESSAGE_EDITED','MESSAGE_SWIPED','MESSAGE_SWIPE_DELETED'])on(name,()=>{
         if(!enabled())return;
-        notice='';refresh?.();
+        invalidate();notice='';refresh?.();
     });
     function recap(){
         if(!ready()||!settings().enabled||!settings().sections.recap)return false;
@@ -254,5 +402,5 @@ export function createStudio({prefs,enabled,on,listen,journal,pop,notify,panels,
         if(!save({...state,blocked:[...new Set([...state.blocked,id])].slice(-1000)}))return;
         return ()=>save({...settings(),blocked:settings().blocked.filter(v=>v!==id)});
     }
-    return {view,status,reset,paint,choose,advanced,recap,removeAuto,subscribe(fn){refresh=fn;return ()=>{if(refresh===fn)refresh=null}}};
+    return {ask,hints,invalidate,get inFlight(){return !!task},view,status,reset,paint,choose,advanced,recap,removeAuto,subscribe(fn){refresh=fn;return ()=>{if(refresh===fn)refresh=null}}};
 }

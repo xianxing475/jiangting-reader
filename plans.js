@@ -20,7 +20,7 @@ function card(item,small){
 }
 function sampleCard(el,item,small,current,locks,layout){
     const {p,id,caption}=previewRecipe(item,small,current,locks,layout);
-    const title=[item.name,look(id).title,labels[p.mode],labels[p.font],p.size+' px'].join('，');
+    const title=[item.name,look(id).title,labels[p.mode],labels[p.font]||'本机字体',p.size+' px'].join('，');
     if(el.title===title&&el.querySelector('small').textContent===caption)return;
     el.title=title;el.setAttribute('aria-label',title);
     text('small',caption,el);
@@ -152,7 +152,8 @@ export function createPlans({route,prefs,fonts,downloads,appearance,panel,update
             update('preset');
         }else update();
         const state=planState(prefs.get(),prefs.slot()==='small');
-        const local=patch.font==='local'&&!fonts.name;
+        const local=['font','headingFont','quoteFont','asideFont'].some(k=>
+            patch[k]==='local'&&!fonts.name||patch[k]?.startsWith('file.')&&!fonts.label(patch[k]));
         notify(local?'请另行导入本地字体':state.modified&&state.id?'已应用并保留偏好':'已应用「'+name+'」');
     }
     function use(item){
@@ -176,7 +177,7 @@ export function createPlans({route,prefs,fonts,downloads,appearance,panel,update
             const img=node('img'),l=s.layout,m=paper(s);
             img.src=art(s.cover||m.id);img.alt='';img.draggable=false;
             const info=node('span');
-            info.append(node('b','',s.name),node('small','',[m.title,labels[l.font],l.size?l.size+' px':'默认字号'].join(' · ')));
+            info.append(node('b','',s.name),node('small','',[m.title,labels[l.font]||'本机字体',l.size?l.size+' px':'默认字号'].join(' · ')));
             main.append(img,info);row.append(main);
             row.insertAdjacentHTML('beforeend',btn('starplan-'+i,s.star?'取消收藏':'收藏到方案首页',icon('star',17),'jt2-icon','aria-pressed="'+s.star+'"')+
                 smallButton('manageplan-'+i,'管理方案','hub')+

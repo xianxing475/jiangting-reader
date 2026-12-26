@@ -1,16 +1,20 @@
+import {playerMode} from './views.js';
+import {retractableBar} from './immersive-display.js';
 import {deferFrame,cancelWork} from './work.js';
 import {rates} from './presets.js';
 import {byId,ctx,clamp,generating} from './state.js';
 import {make,node,icon,btn,text} from './ui.js';
 
 const floorOf=el=>Number(el.getAttribute('mesid'));
-export function createSurface({compact,prefs,listen,enabled,route,notify,update,adaptive}){
+export function createSurface({setView,hold,compact,prefs,listen,enabled,route,notify,update,adaptive}){
     const body=document.body,chat=byId('chat'),form=byId('form_sheld'),area=byId('send_textarea');
     const entrance=make('button','jt2-return','');
     entrance.type='button';
     const foot=make('nav','jt2-foot','');
     foot.setAttribute('aria-label','阅读工具');
-    const baseFoot='<div class="jt2-under" aria-hidden="true"><i></i><b></b></div>'+
+    const bar=retractableBar({chat,foot,listen,enabled,hold});
+    const baseFoot=btn('unfold','展开阅读工具',icon('up',16),'jt39-handle')+
+        '<div class="jt2-under" aria-hidden="true"><i></i><b></b></div>'+
         btn('focus','退出沉浸',icon('exit',17)+'<span>退出</span>','jt2-out')+
         btn('resume','继续上次阅读',icon('pin',16)+'<span>接读</span>','jt2-continue')+
         '<div class="jt2-pace" role="group" aria-label="调节滚读速度">'+
@@ -22,7 +26,7 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update,
     const info=make('div','jt2-toast','');info.setAttribute('role','status');info.hidden=true;
     const loadLine=make('div','jt2-generating','<i></i>');loadLine.setAttribute('aria-hidden','true');
     const returns=()=>[foot,entrance,fold,loadLine,info];
-    let focused=false,peek=false,native=false,desktop=false,running=false,available=false,
+    let beforeNative=false,focused=false,peek=false,native=false,desktop=false,running=false,available=false,
         generation=false,activePage='',lastAuto=null,activeShell,device,layout;
     let hoverTimer,toastTimer,refreshJob=0;
     let formObserver,chatObserver,generationObserver;
@@ -59,6 +63,7 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update,
         if(!b||b.disabled||!enabled())return;
         e.stopPropagation();
         const id=b.dataset.jt;
+        if(id==='unfold')return;
         if(id==='gears'){
             showSpeeds(picker.hidden);
             if(e.detail===0)(picker.hidden?speedBtn:picker.querySelector('button')).focus({preventScroll:true});
@@ -89,14 +94,14 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update,
         toolsView(page,current);
     }
     function toolsView(page,current){
-        layout=current;
+        layout=current;bar.sync(page);
         activeShell?.render(page,layout,prefs.get());
         entrance.setAttribute('aria-expanded',String(Boolean(page)));
     }
     function paint(s,current){
         if(!enabled()||!activeShell)return;
         const p=prefs.get();
-        if(running!==s.auto){running=s.auto;wake();toolsView(activePage,current)}
+        if(running!==s.auto){running=s.auto;wake();bar.wake();toolsView(activePage,current)}
         const mode=s.auto?'running':s.paused&&!s.position.end?'paused':'idle';
         if(lastAuto!==mode){
             lastAuto=mode;
@@ -178,7 +183,7 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update,
         body.classList.toggle('jt2-known',known);
         body.classList.toggle('jt2-working',now||known);
         if(now===generation)return;
-        generation=now;
+        generation=now;bar.wake();
         chat.classList.toggle('jt2-manual-scroll',now&&ctx().powerUserSettings?.auto_scroll_chat_to_bottom===false);
         if(now){wake();route('generating')}
     }
@@ -226,7 +231,7 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update,
         }
         if(el.getAttribute('is_user')==='true'){
             let b=el.querySelector(':scope > .jt2-folded');
-            if(!foldingFocus()||p.player==='show'){
+            if(!foldingFocus()||playerMode(p)==='show'){
                 b?.remove();el.classList.remove('jt2-reveal');return;
             }
             if(!b){
@@ -247,7 +252,7 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update,
         prepareActors(c);
         near?.disconnect();near=null;
         const novel=!adaptive()&&p.mode==='novel',group=p.actors&&c.groupId!=null&&c.groupId!=='';
-        const folding=foldingFocus()&&p.player!=='show';
+        const folding=foldingFocus()&&playerMode(p)!=='show';
         if(novel&&chat.children.length>=80&&'IntersectionObserver' in window){
             near=new IntersectionObserver((entries,observer)=>{
                 if(!enabled()||near!==observer)return;
@@ -268,12 +273,12 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update,
         if(novel||group||folding)for(const el of chat.children)label(el,c);
     }
     function reveal(el){
-        if(foldingFocus()&&prefs.get().player!=='show'){el.classList.add('jt2-reveal');label(el)}
+        if(foldingFocus()&&playerMode(prefs.get())!=='show'){el.classList.add('jt2-reveal');label(el)}
     }
     let lastView='';
     function adapt(force=false){
         if(!adaptive())return;
-        const p=prefs.get(),key=JSON.stringify([foldingFocus()?p.player:'show',p.actors?ctx().groupId:null]);
+        const p=prefs.get(),key=JSON.stringify([foldingFocus()?playerMode(p):'show',p.actors?ctx().groupId:null]);
         if(lastView===key&&!force)return;
         lastView=key;
         if(!chatObserver)watchRows();
@@ -290,11 +295,13 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update,
         if(!p.softRead)wake();
         activePage=page;desktop=layout.desktop;
         if(page)wake();
+        if(focused&&body.dataset.jtInput&&!peek)showForm(true);
+        if(focused&&desktop)native=!!body.dataset.jtRetain;
         body.classList.toggle('jt2-native',native&&desktop);
         body.classList.toggle('jt2-focus',focused);
         body.classList.toggle('jt2-peek',focused&&peek);
         const group=ctx().groupId;
-        const changed=[focused?p.player:'show',p.actors&&group!=null?group:'',p.mode==='novel'].join('-');
+        const changed=[focused?playerMode(p):'show',p.actors&&group!=null?group:'',p.mode==='novel'].join('-');
         if(lastView!==changed){lastView=changed;decorate()}
         if(focused&&!s.available)focus(false);
         toolsView(page,layout);updateExtras();paint(s,layout);
@@ -304,7 +311,7 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update,
         if(enabled())body.classList.toggle('jt2-native',native&&desktop);
     }
     function showForm(value,focusText=false){
-        if(!focused)return;
+        if(!focused||(!value&&body.dataset.jtInput))return;
         clearTimeout(hoverTimer);
         peek=value;body.classList.toggle('jt2-peek',value);
         if(!value&&form.contains(document.activeElement))document.activeElement.blur();
@@ -316,17 +323,19 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update,
             notify('请先完成消息编辑或退出删除模式。');return;
         }
         if(value===focused)return;
+        setView(value);wake();
         if(value){
-            nativeBar(false);
+            beforeNative=native;nativeBar(!!body.dataset.jtRetain&&desktop);
             if(form.contains(document.activeElement))document.activeElement.blur();
         }
-        clearTimeout(hoverTimer);focused=value;peek=Boolean(value&&area.value);
+        if(!value)nativeBar(beforeNative&&desktop);
+        clearTimeout(hoverTimer);focused=value;peek=Boolean(value&&(area.value||body.dataset.jtInput));
         for(const el of chat.querySelectorAll('.jt2-reveal'))el.classList.remove('jt2-reveal');
         if(enabled())update();
     }
     function scheduleHide(){
         clearTimeout(hoverTimer);
-        if(!focused||!peek||area.value||generation||body.classList.contains('jt36-mega'))return;
+        if(!focused||!peek||area.value||generation||body.dataset.jtInput)return;
         hoverTimer=setTimeout(()=>{
             if(!body.classList.contains('jt36-mega')&&!form.matches(':hover,:focus-within')&&!foot.matches(':hover')&&!area.value&&!generation)showForm(false);
         },600);
@@ -417,7 +426,7 @@ export function createSurface({compact,prefs,listen,enabled,route,notify,update,
         chatObserver.observe(chat,{childList:true});
     }
     function clear(){
-        detach();
+        detach();bar.clear();
         wake();
         formObserver?.disconnect();generationObserver?.disconnect();chatObserver?.disconnect();chatObserver=null;
         clearTimeout(hoverTimer);clearTimeout(toastTimer);cancelWork(refreshJob);refreshJob=0;

@@ -1,40 +1,25 @@
 import {chapterPages,replyList,chapterStamp,locateChapter} from './chapters.js';
-import {cleanMemory} from './memory.js';
-import {division} from './chapter-prompt.js';
+import {getBook,empty,resolveRecords} from './book.js';
+export {cleanBook} from './book.js';
+import {limit,readingPosition} from './position.js';
+import {chapterIndex} from './chapter-index.js';
 import {createRhythm} from './rhythm.js';
-import {blocks,signature,pointAt,textPoint,wordsOf,flashRange,version} from './passage.js';
+import {textPoint,wordsOf,flashRange,version} from './passage.js';
 import {deferFrame} from './work.js';
 import {createScroller} from './scroll.js';
-import {byId,ctx,bookKey,renamedBooks,stamp,locate,analyze,transcript,hiddenTurn,clamp,read,write,forget,hash,generating} from './state.js';
+import {byId,ctx,bookKey,renamedBooks,stamp,locate,transcript,hiddenTurn,clamp,read,write,forget,hash,generating} from './state.js';
 
 const frame=()=>new Promise(done=>deferFrame(done));
-const limit=n=>Math.max(0,Math.min(1,Number(n)||0));
 const two=n=>String(n).padStart(2,'0');
 export const elapsed=t=>t>=3600?Math.floor(t/3600)+' 时 '+two(Math.floor(t/60)%60)+' 分':Math.floor(t/60)+' 分 '+two(Math.floor(t)%60)+' 秒';
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate())};
-const dayTable=v=>Object.fromEntries(Object.entries(v||{}).filter(([k,t])=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&Number.isFinite(t)&&t>=0&&t<=86400).sort(([a],[b])=>a.localeCompare(b)).slice(-366));
-const empty=()=>({marks:[],chapters:[],archive:[],days:{},cursors:[],position:null,seconds:0,seen:0});
-function getBook(key){return cleanBook(key?read(key):null)}
-export function cleanBook(v){
-    if(!v)return empty();
-    const rows=x=>Array.isArray(x)?x.filter(r=>r&&Number.isSafeInteger(r.id)&&r.id>=0&&typeof r.title==='string'&&typeof r.uid==='string').slice(0,1000):[];
-    return {
-        marks:rows(v.marks),chapters:rows(v.chapters),archive:rows(v.archive),days:dayTable(v.days),
-        intelligence:cleanMemory(v.intelligence),
-        division:v.division?division(v.division):undefined,
-        cursors:Array.isArray(v.cursors)?v.cursors.filter(s=>s&&typeof s.code==='string'&&Number.isFinite(s.fraction)).slice(0,8):[],
-        position:v.position&&Number.isInteger(v.position.id)?v.position:null,
-        seconds:Number.isFinite(v.seconds)?Math.max(0,v.seconds):0,
-        seen:Number(v.seen)||0
-    };
-}
 export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,showPlayer,device,refreshTime,typing}){
     const chat=byId('chat');
     let book=empty(),key='',count=0,words=0,headings=[],measurements=[];
     let position={id:0,fraction:0,end:false,ratio:0}, restore=null;
-    let tick=0,indexJob=0,recordJob=0,progressJob=0,arrival=0,saveJob=0;
+    let tick=0,recordJob=0,progressJob=0,arrival=0,saveJob=0;
     let busy=false,dirty=false,destroyed=false,canRecord=false,touched=0,time=performance.now(),idle=time;
-    let epoch=0,jumpToken=0,blocked=false;
+    let jumpToken=0,blocked=false;
     let paused=false,gestureTop=null;
     const light=flashRange();
     let landing=null;
@@ -54,9 +39,18 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
     const item=id=>chat.querySelector(':scope > .mes[mesid="'+Number(id)+'"]');
     const available=()=>Boolean(enabled()&&key&&ctx().chat?.length);
     const getKey=()=>bookKey(prefs.scope,ctx());
-    const state=()=>({book,count,words,position,headings,busy,paused,auto:scroller.active,available:available(),restore});
+    const state=()=>({book,key,count,words,position,headings,busy,paused,auto:scroller.active,available:available(),restore});
+    const {anchor,segmentTarget,selectedAt}=readingPosition(chat,()=>key?count:0);
     const pages=chapterPages({on,enabled,book:()=>book,current:()=>available()&&key===getKey(),
         titles,anchor,settle,busy:()=>busy,notify,save:()=>flush(true)});
+    const {index,queueIndex,cancel:cancelIndex}=chapterIndex({
+        current:()=>!destroyed&&enabled()&&key&&key===getKey(),
+        announce:n=>{count=n},
+        publish:(total,rows,fresh)=>{
+            words=total;headings=rows;measurements=fresh;
+            pages.sync(true);refresh('indexed');progress(false);
+        }
+    });
     function namesChanged(){
         pages.sync(true);refresh('saved');
     }
@@ -74,7 +68,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
     }
     function resolveList(collection){
         const messages=ctx().chat||[];
-        return book[collection].map(r=>({...r,at:(collection==='chapters'?locateChapter:locate)(messages,r)})).sort((a,b)=>(a.at<0?Infinity:a.at)-(b.at<0?Infinity:b.at)||a.fraction-b.fraction);
+        return resolveRecords(messages,book[collection],collection==='chapters');
     }
     function titles(){
         const custom=resolveList('chapters');
@@ -133,118 +127,6 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
             if(!flush(true)){book[type]=before;return false}
             type==='chapters'?namesChanged():refresh('saved');return true;
         };
-    }
-    // The host can announce a newly opened chat once per rendered message
-    // and again with CHAT_CHANGED. Publish the count immediately and merge
-    // those requests. Building the chapter list never delays the first paint.
-    function queueIndex(delay=150){
-        if(!key||destroyed||!enabled())return;
-        clearTimeout(indexJob);
-        count=ctx().chat?.length||0;
-        const pending=++epoch;
-        indexJob=setTimeout(()=>{if(pending===epoch&&enabled()&&!destroyed)index()},delay);
-    }
-    // Use cached row metadata. Work in short batches when a long chat is first opened.
-    function index(force=false){
-        clearTimeout(indexJob);
-        const version=++epoch;
-        if(!enabled()||!key||key!==getKey())return;
-        const messages=ctx().chat, rows=[],allowCache=!force,scanCount=messages.length;
-        count=scanCount;let i=0,characters=0;
-        const fresh=[];
-        const step=()=>{
-            if(version!==epoch||destroyed||!enabled())return;
-            const start=performance.now();
-            for(;i<scanCount;i++){
-                const m=messages[i];
-                const before=allowCache&&measurements[i];
-                const story=transcript(m)?'turn':m&&!m.is_system&&!m.extra?.isSmallSys?'visible':'skip';
-                const item=before&&before.node===m&&before.source===m?.mes&&before.story===story&&before.user===m?.is_user?
-                    before:{...analyze(m,i),node:m,source:m?.mes,story,user:m?.is_user};
-                fresh.push(item);characters+=item.words;
-                if(item.titles.length)rows.push(...item.titles);
-                if((i%4===3||item.source?.length>12000)&&performance.now()-start>=6){i++;indexJob=setTimeout(step,12);return}
-            }
-            if(key!==getKey()||destroyed||version!==epoch)return;
-            words=characters;headings=rows;measurements=fresh;pages.sync(true);refresh('indexed');progress(false);
-        };
-        step();
-    }
-    // Find the first readable floor without forcing layout for every message.
-    const sections='.mes_text > '+blocks;
-    function selectedAt(message,el){
-        const p=el.closest(sections),r=message.getBoundingClientRect();
-        if(!p||!message.contains(p))return {fraction:0};
-        const i=Array.prototype.indexOf.call(p.parentElement.children,p);
-        return {fraction:limit((p.getBoundingClientRect().top-r.top)/Math.max(1,r.height)),segment:{i,key:signature(p),offset:0}};
-    }
-    function segmentAt(message,y){
-        const text=message.querySelector(':scope > .mes_block > .mes_text');
-        if(!text||!text.children.length)return;
-        const children=text.children;
-        let lo=0,hi=children.length;
-        while(lo<hi){
-            const mid=(lo+hi)>>1;
-            if(children[mid].getBoundingClientRect().bottom<y)lo=mid+1;else hi=mid;
-        }
-        const node=children[lo];
-        if(!node?.matches(sections))return;
-        const rect=node.getBoundingClientRect();
-        if(rect.height<1||rect.top>y+50)return;
-        return {i:lo,key:signature(node),point:pointAt(node,y),offset:Math.max(-5,Math.min(1,(y-rect.top)/rect.height))};
-    }
-    function segmentTarget(message,part){
-        if(!part||!Number.isInteger(part.i)||!Number.isFinite(part.offset))return;
-        const text=message.querySelector(':scope > .mes_block > .mes_text');
-        const node=text?.children[part.i];
-        if(node?.matches(sections)&&part.key===signature(node))return node;
-        if(text)for(const candidate of text.querySelectorAll(':scope > :is(h1,h2,h3,h4,p,blockquote,ul,ol):not([class],[style])')){
-            if(part.key===signature(candidate))return candidate;
-        }
-    }
-    function anchor(detail=false){
-        if(!key||!count)return null;
-        const r=chat.getBoundingClientRect();
-        if(r.width<1||r.height<1)return null;
-        const travel=chat.scrollHeight-chat.clientHeight,top=chat.scrollTop;
-        const end=travel>3&&travel-top<3;
-        let node;
-        const line=Math.min(38,r.height*.15);
-        for(const x of [.38,.6,.16]){
-            const elt=document.elementFromPoint(r.left+r.width*x,r.top+line);
-            node=elt?.closest('#chat > .mes[mesid]');
-            if(node)break;
-        }
-        if(!node){
-            // The narrow-screen drawer can cover the probe point.
-            const children=chat.children;
-            let lo=0,hi=children.length;
-            while(lo<hi){
-                const mid=(lo+hi)>>1;
-                if(children[mid].getBoundingClientRect().bottom<=r.top+line)lo=mid+1;
-                else hi=mid;
-            }
-            node=children[lo];
-            // Collapsed rows have zero rectangles, which break the binary
-            // search when a side sheet covers the regular hit-test point.
-            const shown=el=>el?.matches('.mes[mesid]')&&el.offsetHeight>0;
-            const crosses=el=>shown(el)&&el.getBoundingClientRect().bottom>r.top+line;
-            if(!crosses(node)||node.getBoundingClientRect().top>r.top+line+2){
-                node=Array.prototype.find.call(children,crosses);
-            }
-        }
-        if(!node)return null;
-        const b=node.getBoundingClientRect(),id=Number(node.getAttribute('mesid'));
-        if(!Number.isInteger(id)||id<0||id>=count)return null;
-        const fraction=limit((r.top-b.top)/Math.max(1,b.height));
-        // A single long opening has no floor boundaries. The last viewport
-        // cannot scroll past the bottom, so normalize by travel, not row
-        // height. Keep the segment/fraction in document coordinates for
-        // bookmarks and reflow. Multi-floor progress still includes history
-        // the host has not rendered yet.
-        const ratio=end||travel<=3?1:count===1?limit(top/travel):limit((id+fraction)/count);
-        const segment=detail?segmentAt(node,r.top):undefined;
-        return {id,fraction,end,ratio,segment};
     }
     // One small cursor per reply version. Only store hashes, segment offsets
     // and fractions. Never displace a mid-reply cursor by visiting the end.
@@ -563,8 +445,8 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
     function leave(){
         rhythm.clear();
         unpin();
-        paused=false;gestureTop=null;pause();epoch++;jumpToken++;busy=false;
-        clearTimeout(indexJob);clearTimeout(recordJob);clearTimeout(arrival);clearTimeout(saveJob);
+        paused=false;gestureTop=null;pause();cancelIndex();jumpToken++;busy=false;
+        clearTimeout(recordJob);clearTimeout(arrival);clearTimeout(saveJob);
         clearTimeout(progressJob);progressJob=0;
         visibility.disconnect();pages.clear();
         flush();book=empty();key='';words=count=0;measurements=[];headings=[];restore=null;canRecord=false;
@@ -584,7 +466,7 @@ export function journal({prefs,listen,on,notify,refresh,paint,enabled,speed,show
         const {from:oldKey,to:nextKey}=pair;
         const data=oldKey===key?book:read(oldKey);
         const dest=key===nextKey?book:read(nextKey);
-        if(data&&!dest?.intelligence&&!dest?.division&&!dest?.position&&!dest?.chapters?.length&&!dest?.marks?.length&&!dest?.archive?.length&&!dest?.cursors?.length&&write(nextKey,data)){
+        if(data&&!dest?.stage&&!dest?.intelligence&&!dest?.division&&!dest?.position&&!dest?.chapters?.length&&!dest?.marks?.length&&!dest?.archive?.length&&!dest?.cursors?.length&&write(nextKey,data)){
             const reloaded=key===nextKey;
             if(key===oldKey)key=nextKey;
             if(key===nextKey){

@@ -1,3 +1,4 @@
+import {playerMode} from './views.js';
 import {printView} from './press.js';
 import {texture} from './materials.js';
 import {velocity} from './presets.js';
@@ -118,6 +119,38 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts,down
             night:sample.dark,lite:true,screenWidth:innerWidth,screenHeight:innerHeight};
         return layout;
     }
+    function viewport(view,screenHeight,screenWidth,narrow){
+        const keyboard=Boolean(view&&document.activeElement?.matches('input,textarea,[contenteditable=true]')&&
+            view.scale<=1.02&&screenHeight-view.height>80);
+        // TT gives the WebView the space *above* its IME. visualViewport and
+        // innerHeight then shrink together. Keep the native insets untouched.
+        const typing=narrow&&document.activeElement===byId('send_textarea');
+        if(restingWidth!==screenWidth||!typing){
+            restingWidth=screenWidth;restingHeight=screenHeight;
+            restingHeader=narrow?getComputedStyle(root).getPropertyValue('--jt-height').trim():'';
+        }
+        const nativeTyping=typing&&!keyboard&&restingHeight-screenHeight>96&&
+            Boolean(globalThis.__TAURITAVERN__||globalThis.__TAURITAVERN_MAIN_READY__);
+        const visualHeight=Math.floor(keyboard?view.height:screenHeight);
+        const visualTop=Math.floor(keyboard?view.offsetTop:0);
+        return {keyboard,nativeTyping,visualHeight,visualTop};
+    }
+    function applyKeyboard({keyboard,nativeTyping,visualHeight,visualTop}){
+        body.classList.toggle('jt2-keyboard',keyboard);
+        // A small WebView during IME animation is not a landscape phone.
+        // Use the real toolbar height measured before typing.
+        if(nativeTyping&&restingHeader)set('resting-header',restingHeader);
+        body.classList.toggle('jt3-typing',nativeTyping);
+        set('visual-height',visualHeight+'px');set('visual-top',visualTop+'px');
+    }
+    function resizeKeyboard(){
+        // During Android IME animations only the visual viewport moves.
+        // Do not remount panels or measure the library on each resize event.
+        if(!layout.narrow||layout.fit||layout.screenWidth!==innerWidth||layout.screenHeight!==innerHeight)return false;
+        if(!body.classList.contains('jt2-keyboard')&&!document.activeElement?.matches('input,textarea,[contenteditable=true]'))return false;
+        applyKeyboard(viewport(window.visualViewport,innerHeight,innerWidth,true));
+        return true;
+    }
     function paint(open=false,extra=null,foreign=false,custom=false,fit=false,raw=prefs.get()){
         const native=current(),b=measure();
         let p=raw;
@@ -138,23 +171,11 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts,down
         // Snapshot visualViewport before writing any CSS variables. On Android
         // even a single scale/offset read can flush a full style recalculation.
         const view=window.visualViewport,screenHeight=innerHeight,screenWidth=innerWidth;
-        const keyboard=Boolean(view&&document.activeElement?.matches('input,textarea,[contenteditable=true]')&&
-            view.scale<=1.02&&screenHeight-view.height>80);
-        // TT gives the WebView the space *above* its IME. visualViewport and
-        // innerHeight then shrink together. Keep the native insets untouched.
-        const typing=narrow&&document.activeElement===byId('send_textarea');
-        if(restingWidth!==screenWidth||!typing){
-            restingWidth=screenWidth;restingHeight=screenHeight;
-            restingHeader=narrow?getComputedStyle(root).getPropertyValue('--jt-height').trim():'';
-        }
-        const nativeTyping=typing&&!keyboard&&restingHeight-screenHeight>96&&
-            Boolean(globalThis.__TAURITAVERN__||globalThis.__TAURITAVERN_MAIN_READY__);
-        const visualHeight=Math.floor(keyboard?view.height:screenHeight);
-        const visualTop=Math.floor(keyboard?view.offsetTop:0);
+        const keyboardState=viewport(view,screenHeight,screenWidth,narrow);
         const ratio=left/screenHeight;
         layout={scheme,art,paper:paperId,foreign,fit,palette,press,print,type:p,
             borrowed:!!extra,pigment:custom?'正在使用导入的配色，选择内置纸色可恢复。':foreign?(extra?(fit?'正在适应当前美化。选择纸色可单独更换正文配色。':'正在使用外部主题配色。选择纸色可单独更换书页。'):'正在使用内置纸色。点击「恢复主题外观」可跟随外部主题。'):'',speed:velocity(p,b),base:b,narrow,visibleWidth:width,font:fonts.name,
-            desktop,standard,side,icons,lite,screenWidth,screenHeight,night:palette.dark};
+            desktop,standard,side,icons,lite,performance:compact.options.performance,screenWidth,screenHeight,night:palette.dark};
         // Prepare the bundled palettes once. Changing a preset then only selects
         // tokens already present, without replacing a stylesheet mid-interaction.
         if(fit)scoped(palette);
@@ -197,16 +218,12 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts,down
         set('illustration',artwork?'url("'+downloads.url(artwork)+'")':'none');
         set('cover',artwork?'url("'+illustration(scene)+'")':'none');
         paintTexture(p);
+        fonts.activate(p);
         const font=family(p.font,!!fonts.name);
         for(const [key] of fontRoles)set(key,p[key]&&p[key]!=='inherit'?family(p[key],!!fonts.name):'var(--jt2-family)');
         const setpx=(k,v)=>set(k,v+'px');
         setpx('width',width);setpx('left',left);setpx('panel',panelWidth);setpx('margin',gutter);
-        body.classList.toggle('jt2-keyboard',keyboard);
-        // A small WebView during IME animation is not a landscape phone.
-        // Use the real toolbar height measured before typing.
-        if(nativeTyping&&restingHeader)set('resting-header',restingHeader);
-        body.classList.toggle('jt3-typing',nativeTyping);
-        setpx('visual-height',visualHeight);setpx('visual-top',visualTop);
+        applyKeyboard(keyboardState);
         set('west-pos',(art==='day'||art==='night')&&ratio<.16?clamp(27+ratio*75,28,39)+'%':'39%');
         setpx('air',air);setpx('dock',dock);setpx('size',p.size??b.size);
         set('letter',p.letter+'em');set('line',p.line??b.line);set('gap',(p.gap??b.gap)+'em');
@@ -218,7 +235,7 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts,down
         body.classList.toggle('jt3-pin',desktop&&pin);
         body.classList.toggle('jt3-lite',lite);
         body.classList.toggle('jt3-sheet',!side);
-        const attrs={paper:paperId,art,prose:p.prose,title:p.title,hand:p.hand,player:p.player,mode:p.mode,shortcuts:p.shortcuts};
+        const attrs={paper:paperId,art,prose:p.prose,title:p.title,hand:p.hand,player:playerMode(p),mode:p.mode,shortcuts:p.shortcuts};
         for(const [k,v] of Object.entries(attrs))if(body.getAttribute('data-jt2-'+k)!==v)body.setAttribute('data-jt2-'+k,v);
         for(const [k,v] of Object.entries({desk:desktop,standard,side:side&&open,dark:palette.dark,
             actors:p.actors,quote:p.quote,aside:p.aside,fold:p.toolFold,open:desktop&&open,
@@ -253,7 +270,7 @@ export function createAppearance({prefs,compact,listen,enabled,update,fonts,down
         css.clear();
         for(const a of ['art','paper','prose','title','player','hand','mode','shortcuts'])body.removeAttribute('data-jt2-'+a);
     }
-    return {paint,tools,get:()=>layout,clear,texture:paintTexture,
+    return {paint,tools,resizeKeyboard,get:()=>layout,clear,texture:paintTexture,
         destroy(){clearInterval(tick);clear()}
     };
 }

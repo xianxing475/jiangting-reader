@@ -188,12 +188,14 @@ export function createStory({prefs,enabled,pop,journal,notify,route,recall,studi
                 const b=action(t,()=>{filter=v;active='';limit=24;show()},'jt2-chipbtn');
                 b.dataset.topic=v;bar.append(b);
             }
-            function show(){
+            let lastView=null;
+            function show(queryOnly=false){
                 if(!valid())return;
                 const q=search.value.trim().toLowerCase();
-                const v=studio.view();
+                if(!lastView||!queryOnly)lastView={v:studio.view(),manual:journal.resolveList('archive')};
+                const {v,manual}=lastView;
                 tip.textContent=(v.state.enabled?studio.status():'手动记录')+(v.latest!=null?' · 已读档案至 #'+v.latest:'')+(v.hidden?' · 后文已隐藏':'');
-                const rows=[...journal.resolveList('archive'),...v.records].filter(r=>tab(r.topic)===filter&&
+                const rows=[...manual,...v.records].filter(r=>tab(r.topic)===filter&&
                     (!q||[r.title,r.note].some(v=>String(v||'').toLowerCase().includes(q))))
                     .sort((a,b)=>filter==='event'?a.at-b.at:Number(!!a.done)-Number(!!b.done)||(b.updated||0)-(a.updated||0));
                 for(const b of bar.children)b.setAttribute('aria-pressed',String(filter===b.dataset.topic));
@@ -230,7 +232,7 @@ export function createStory({prefs,enabled,pop,journal,notify,route,recall,studi
                     body.append(actions);row.append(line,body);list.append(row);
                 }
             }
-            search.addEventListener('input',e=>{if(!e.isComposing){limit=24;show()}});
+            search.addEventListener('input',e=>{if(!e.isComposing){limit=24;show(true)}});
             show();return add;
         });
     }

@@ -186,7 +186,7 @@ function embeds(frameStats,add,night,sourceRoot){
     const s=frameStats();
     if(!s?.seen){add('skip','卡片底色','当前聊天没有可检查的嵌入卡片。');return}
     const warnings=s.mismatch>0;
-    const detail=warnings?'透明卡片外层仍有底色差异。到「偏好 → 兼容与性能」试试「智能适配」，也可以检查额外的卡片样式。':
+    const detail=warnings?'透明卡片外层仍有底色差异。到「偏好 → 兼容与界面」试试「智能适配」，也可以检查额外的卡片样式。':
         s.unknown?'部分嵌入页不可读取，若有白底可试「兼容透明」。自带底色的卡片由原作者控制。':
         '保留自带背景和深色声明。检查页面底色与可读取的配色规则，无法判断每个内部组件的颜色。';
     const parts=[s.seen===s.total?s.seen+' 个嵌入页':'抽查 '+s.seen+'/'+s.total+' 个'];

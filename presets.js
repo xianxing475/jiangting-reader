@@ -6,23 +6,23 @@ import {look,clamp} from './state.js';
 export const catalog=[
     {id:'classic',name:'经典网文',caption:'宋体 · 连续排版',theme:'day',icon:'reading',
         phone:[18,1.90,.80,19],desk:[21,1.95,.85,920],
-        options:{mode:'novel',player:'show',avatar:false,grain:75,letter:.025,pace:'steady'}},
+        options:{mode:'novel',player:'show',avatar:false,letter:.025,pace:'steady'}},
     {id:'story',name:'沉浸剧情',caption:'署名 · 对白分色',theme:'bamboo',icon:'brand',
         phone:[18,1.85,.65,17],desk:[20.5,1.90,.8,900],
-        options:{mode:'scene',actors:true,grain:60,letter:.025,pace:'steady'}},
+        options:{mode:'scene',actors:true,letter:.025,pace:'steady'}},
     {id:'chat',name:'日常对话',caption:'左右气泡 · 短句',theme:'lotus',icon:'reply',
         phone:[16.5,1.60,.45,13],desk:[18,1.65,.45,840],
         options:{mode:'talk',font:'sans',indent:false,align:'left',title:'start',actors:true,
-            quote:false,aside:false,grain:15,letter:.01,weight:400,finish:false,pace:'brisk'}},
+            quote:false,aside:false,letter:.01,weight:400,finish:false,pace:'brisk'}},
     {id:'write',name:'深度扮演',caption:'常驻书写 · 人物分色',theme:'maple',icon:'write',
         phone:[17.5,1.80,.6,16],desk:[20,1.85,.7,960],
-        options:{mode:'scene',actors:true,shortcuts:'always',title:'start',font:'sans',letter:.015,indent:false,quietMeta:false,grain:45,pace:'steady'}},
+        options:{mode:'scene',actors:true,shortcuts:'always',title:'start',font:'sans',letter:.015,indent:false,quietMeta:false,pace:'steady'}},
     {id:'dusk',name:'深夜追更',caption:'暖棕 · 慢速滚读',theme:'lamp',icon:'night',
         phone:[18.5,1.95,.8,19],desk:[21,2,.85,880],
-        options:{mode:'novel',weight:400,title:'simple',player:'show',avatar:false,grain:20,letter:.03,pace:'slow'}},
+        options:{mode:'novel',weight:400,title:'simple',player:'show',avatar:false,letter:.03,pace:'slow'}},
     {id:'clean',name:'极简舒读',caption:'大字 · 素纸留白',theme:'snow',icon:'leaf',
         phone:[21,1.90,.75,17],desk:[24,1.95,.85,960],
-        options:{mode:'novel',font:'sans',weight:400,indent:false,align:'left',grain:0,letter:.02,art:'plain',
+        options:{mode:'novel',font:'sans',weight:400,indent:false,align:'left',letter:.02,art:'plain',
             quote:false,aside:false,avatar:false,title:'simple',shortcuts:'off',pace:'slow'}}
 ];
 export const spaces=[
@@ -59,7 +59,7 @@ export function previewRecipe(item,small,current,locks,layout){
     const p={...current,...kept(recipe(item,small),current,locks,layout.base)};
     const id=locks.color?layout.paper:item.theme;
     let caption=item.caption;
-    if(item.id==='classic')caption=labels[p.font]+' · 连续排版';
+    if(item.id==='classic')caption=(labels[p.font]||'本机字体')+' · 连续排版';
     if(item.id==='dusk'&&locks.color)caption=look(id).title+' · 慢速滚读';
     if(item.id==='clean'&&(locks.color||locks.size))caption=p.size+' px · 简洁排版';
     return {p,id,caption};

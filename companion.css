@@ -55,8 +55,8 @@ body:has(>dialog[open]) #jt32-tools.jt32-island>:is(#jt32-launch,#jt33-exits,#jt
 /* ST reserves the toolbar twice, through #sheld's top and through a
    separate max-height on #chat. Release both while leaving width, colours,
    card markup and the author's normal layout intact on exit. */
-body.jt33-external.jt33-focus :is(#top-settings-holder,#top-bar):not(:has(.openDrawer)){visibility:hidden!important;pointer-events:none!important}
-html body.jt33-external.jt33-focus #sheld#sheld{
+body.jt33-external.jt33-focus:not([data-jt-retain]) :is(#top-settings-holder,#top-bar):not(:has(.openDrawer)){visibility:hidden!important;pointer-events:none!important}
+html body.jt33-external.jt33-focus:not([data-jt-retain]) #sheld#sheld{
     --jt33-safe-t:env(safe-area-inset-top,0px);--jt33-safe-b:env(safe-area-inset-bottom,0px);
     display:flex!important;flex-direction:column!important;box-sizing:border-box!important;
     top:calc(var(--jt33-reading-top,0px) + var(--jt33-top-correction,0px))!important;
@@ -65,13 +65,13 @@ html body.jt33-external.jt33-focus #sheld#sheld{
     padding-block:var(--jt33-safe-t) var(--jt33-safe-b)!important;
     margin-block:0!important;transition-property:none!important;overflow-y:hidden!important
 }
-html body.jt33-external.jt33-focus #sheld #chat{
+html body.jt33-external.jt33-focus:not([data-jt-retain]) #sheld #chat{
     position:relative!important;top:auto!important;bottom:auto!important;
     flex:1 1 0%!important;min-height:0!important;height:auto!important;max-height:none!important;
     box-sizing:border-box!important;margin-block:0!important;overflow-y:auto!important;
     transition-property:none!important;scroll-behavior:auto!important;scroll-padding-block:8px!important
 }
-html body.jt33-external.jt33-focus.jt33-peek #sheld #form_sheld{
+html body.jt33-external.jt33-focus:not([data-jt-retain]).jt33-peek #sheld #form_sheld{
     position:relative!important;top:auto!important;bottom:auto!important;
     flex:0 0 auto!important;margin-block:0!important
 }

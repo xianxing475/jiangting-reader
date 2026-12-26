@@ -1,3 +1,5 @@
+import {toolbar,mobileTools,patchView} from './views.js';
+import {setupSearch} from './preferences.js';
 import {texture} from './materials.js';
 import {decoratePanel,illustrate,allowed} from './press.js';
 import {hostValue,mirrorThemes} from './theme-names.js';
@@ -107,6 +109,7 @@ export function createPanels({modeView,pageGuide,recent,compact,panelChange,pref
     const page=()=>panel.hidden?'':panel.dataset.page;
     const content=q('.jt2-content'),callout=q('#jt2-confirm'),alert=q('.jt2-alert');
     const type=()=>page()==='marks'?'marks':'chapters';
+    setupSearch({panel,listen,open,compact});
     let scrolled=false;
     listen(content,'scroll',()=>{scrolled=content.scrollTop>0},{passive:true});
     let confirm=null,editing=null,rows=[],hits=[],first=0,max=0,alertTimer=0,scrubbing=false,selected=-2;
@@ -290,6 +293,7 @@ export function createPanels({modeView,pageGuide,recent,compact,panelChange,pref
     }
     function paint(s){
         const name=page();if(!name)return;
+        if(name==='story')text('[data-story-progress]',s.available?'第 '+s.position.id+' 层 · '+asPercent(s.position.ratio)+' · 已读 '+elapsed(s.book.seconds):'尚未打开聊天',panel);
         if(name==='companion')text('.jt33-progress',s.available?'第 '+s.position.id+' 层　·　'+asPercent(s.position.ratio)+'　·　已读 '+elapsed(s.book.seconds):'打开一个故事后可记录阅读进度',panel);
         if(name==='options'||name==='companion'){
             const k=q('.jt2-autobtn'),mode=s.auto?'pause':'auto';
@@ -301,7 +305,7 @@ export function createPanels({modeView,pageGuide,recent,compact,panelChange,pref
         if(['reading','toc','marks'].includes(name))illustrate(q('.jp-plate'),s);
         if(!isList(name))return;
         const c=ctx();
-        const title=c.groupId?c.groups?.find(g=>g.id===c.groupId)?.name:c.name2;
+        const title=c.groupId!=null&&c.groupId!==''?c.groups?.find(g=>g.id===c.groupId)?.name:c.name2;
         text('.jt2-overview span',s.available?title||'当前故事':'还没翻开故事',panel);
         if(!scrubbing){
             text('.jt2-overview div',s.busy?'正在定位…':s.available?'当前 #'+s.position.id+'　·　共 '+format(s.count)+' 层':'从书架选择角色或群聊',panel);
@@ -347,10 +351,34 @@ export function createPanels({modeView,pageGuide,recent,compact,panelChange,pref
             }
         }
         const l=appearance.get(),raw=prefs.get();
+        if(page()==='fonts'){
+            const chosen=l.press?l.type:raw,files=fonts.list();
+            for(const sel of panel.querySelectorAll('[data-select]')){
+                const id=chosen[sel.dataset.select];
+                const sign=JSON.stringify([files.map(f=>f.id),id]);
+                if(sel.dataset.jt37Files===sign)continue;
+                sel.dataset.jt37Files=sign;
+                for(const opt of [...sel.options])if(opt.value.startsWith('file.'))opt.remove();
+                for(const f of files)sel.add(new Option(f.name,'file.'+f.id));
+                if(id?.startsWith('file.')&&!fonts.label(id))sel.add(new Option('字体缺失 · 暂用默认',id));
+            }
+        }
         if(page()!=='plans')renderControls(panel,l.press?l.type:raw,l,compact.options);
         if(page()==='options'||page()==='preferences')modeView(panel);
         decoratePanel(panel,l,raw,journal.state());
         library.controls();plans.controls(page());nativeChoices();paint(journal.state());
+        if(page()==='reading'){
+            const which=l.press?l.type:raw;
+            const custom=which.font?.startsWith('file.');
+            if(custom){
+                const title=fonts.label(which.font)||'文件缺失，暂用默认';
+                const extra=q('#jt33-current-face');extra.hidden=false;extra.textContent='正文 · '+title;
+            }
+            const hint=q('.jt2-fontnote');
+            if(hint&&custom){hint.hidden=false;hint.querySelector('small').textContent='管理全部本机字体';}
+            const remove=button('forget-font');
+            if(remove)remove.textContent='管理';
+        }
         const role=button('role');
         if(role){
             role.setAttribute('aria-checked',String(prefs.linked()));role.disabled=!prefs.canLink();
@@ -421,15 +449,17 @@ export function createPanels({modeView,pageGuide,recent,compact,panelChange,pref
         paint(journal.state());
     }
     function orderAction(action,k){
-        if(!tools.includes(k))return;
-        const order=[...(prefs.get().order||defaults)],i=order.indexOf(k);
+        const mobile=compact.matches;
+        if(!(mobile?mobileTools:tools).includes(k))return;
+        const order=[...(mobile?prefs.get().phoneBar||toolbar:prefs.get().order||defaults)],i=order.indexOf(k);
+        if(action==='keep'&&mobile&&i<0&&order.length>=5){flash('底栏最多五项，先取消一项再添加。');return}
         if(action==='keep'){
             if(i<0)order.push(k);else order.splice(i,1);
         }else{
             const j=action==='up'?i-1:i+1;
             if(i>=0&&j>=0&&j<order.length)[order[i],order[j]]=[order[j],order[i]];
         }
-        prefs.patch({order});update();
+        prefs.patch(mobile?{phoneBar:order}:{order});update();
         button(action+'-'+k)?.focus({preventScroll:true});
     }
     function perform(b){
@@ -440,7 +470,8 @@ export function createPanels({modeView,pageGuide,recent,compact,panelChange,pref
         if(b.dataset.device){compact.set(b.dataset.device,!compact.options[b.dataset.device]);return}
         if(b.dataset.toggle){
             const value=b.getAttribute('aria-checked')!=='true';
-            prefs.adjust(layout.press,{[b.dataset.toggle]:value});
+            if(b.dataset.view)prefs.patch(patchView(prefs.get(),{[b.dataset.view]:value}));
+            else prefs.adjust(layout.press,{[b.dataset.toggle]:value});
             if(b.dataset.toggle==='resume'&&!value)journal.ignoreRestore();
             if(b.dataset.toggle==='paceMemory'&&!value)journal.resetPace();
             if(b.dataset.toggle==='dockNative')route('native-default',value);
@@ -448,7 +479,7 @@ export function createPanels({modeView,pageGuide,recent,compact,panelChange,pref
         }
         if(b.dataset.seg){
             if(b.dataset.seg==='auto'&&b.dataset.choice!=='off')route('original-ink',true);
-            if(b.dataset.choice==='local'&&!fonts.name){pickFont();return}
+            if(b.dataset.choice==='local'){if(!fonts.name)pickFont();else open('fonts');return}
             prefs.adjust(layout.press,{[b.dataset.seg]:b.dataset.choice});update();return;
         }
         if(b.dataset.look){theme(b.dataset.look);return}
@@ -486,12 +517,17 @@ export function createPanels({modeView,pageGuide,recent,compact,panelChange,pref
                     prefs.choosePrint(layout.press,'house',true);notify('已恢复这套风格的原配排版。');
                 }else{prefs.resetType();notify('已恢复当前设备的默认排版。')}
                 update();break;
-            case 'reset-tools':prefs.patch({order:[...defaults],dockNative:false});route('native-default',false);update();break;
+            case 'reset-view':ask('仅恢复当前模式的显示设置？',()=>{prefs.patch(patchView(prefs.get()));update()});break;
+            case 'reset-tools':
+                if(compact.matches)prefs.patch({phoneBar:[...toolbar]});
+                else{prefs.patch({order:[...defaults],dockNative:false});route('native-default',false)}
+                update();break;
             case 'match-theme':route('original-ink');prefs.patch({art:'match',paper:'match',texture:'match',grain:defaultGrain,motion:false});update();break;
             case 'import-font':pickFont();break;
-            case 'forget-font':ask('移除当前浏览器保存的书房字体？',()=>fonts.remove());break;
+            case 'forget-font':open('fonts');break;
+            case 'parent-page':q('#jt2-title [data-jt]')?.click();break;
             case 'goto-floor':locate();break;
-            case 'recall':route(k,{query:q('#jt2-query').value});break;
+            case 'recall':route(k,{query:q('#jt2-query')?.value||''});break;
             case 'more':more();break;
             case 'earlier':more(true);break;
             case 'create':editor();break;
@@ -548,6 +584,7 @@ export function createPanels({modeView,pageGuide,recent,compact,panelChange,pref
             }else if(page()==='styles')library.chooseType(id,choice);
             return;
         }
+        if(el.dataset.view){prefs.patch(patchView(prefs.get(),{[el.dataset.view]:el.value}));update();return}
         if(el.dataset.interface){compact.set(el.dataset.interface,el.value);return}
         if(el.id==='jt2-themes'){theme(el.value,true);return}
         if(k&&el.value){
@@ -556,7 +593,7 @@ export function createPanels({modeView,pageGuide,recent,compact,panelChange,pref
             }
             if(k==='paper')route('original-ink',el.value!=='match');
             if(k==='auto'&&el.value!=='off')route('original-ink',true);
-            if(el.value==='local'&&!fonts.name){el.value=(appearance.get().type||prefs.get())[k];pickFont(k);return}
+            if(el.value==='local'){el.value=(appearance.get().type||prefs.get())[k];pickFont(k);return}
             prefs.adjust(appearance.get().press,{[k]:el.value});update(k==='prose'?'prose':k==='texture'?'paper':true);
         }
         if(el.id==='jt2-progress')scrub(el,true);

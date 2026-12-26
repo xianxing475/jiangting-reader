@@ -1,6 +1,8 @@
 import {deferFrame,cancelWork,workStats} from './work.js';
-/* 阅读层只接管正文的字形。保留原节点、事件、角色卡 UI 与聊天原文。 */
+import {paragraphSpacing,gapNode} from './paragraph-spacing.js';
+/* 阅读层只接管普通正文的字形与段距。保留原节点、事件、角色卡 UI 与聊天原文。 */
 const ai='.mes[is_user="false"][is_system="false"]:not(.smallSysMes)';
+const player='.mes[is_user="true"][is_system="false"]:not(.smallSysMes)';
 const content=':scope > .mes_block > .mes_text';
 const attr='data-jt2-prose';
 const skip='[data-jt2-ignore],[contenteditable]:not([contenteditable=false]),[data-icon],[data-action],[onclick],[role]:not([role=paragraph],[role=article],[role=document]),[tabindex]:not([tabindex="-1"])';
@@ -45,7 +47,11 @@ export function createProse(chat,currentChat=()=>chat,streamChapter){
     // Only inline !important conflicts need a reversible record. A token lets a
     // cloned message recover its own original without trusting CSS from data-*.
     const tracked=new Map(),dirty=new Set(),blocked=new WeakSet(),inline=new Map();
-    const fragments=new Set(),stats=workStats();
+    const fragments=new Set(),stats=workStats(),spacing=paragraphSpacing();
+    const owns=row=>tracked.has(row)||spacing.has(row);
+    // Native player messages share paragraph spacing only. Leave both their
+    // typography and the user side of third-party layouts untouched.
+    const eligible=row=>row.matches(ai)||row.matches(player)&&document.body.classList.contains('jt2-active');
     let mode='',frame=0,sequence=0,lastEager=-Infinity;
     function restoreCopy(el){
         const token=el.dataset.jt2Inline,record=token&&inline.get(token);
@@ -80,24 +86,30 @@ export function createProse(chat,currentChat=()=>chat,streamChapter){
             next.set(span,annotate(span,'text',null));
         }
     }
-    function clearRow(row){
+    function clearType(row){
         const old=tracked.get(row);
         if(old)for(const [el,record] of old)forget(el,record);
         tracked.delete(row);
     }
+    function clearRow(row){
+        clearType(row);spacing.clearRow(row);
+    }
     function scan(row){
-        if(row.parentElement!==chat||!row.matches(ai)){clearRow(row);return}
+        if(row.parentElement!==chat||!eligible(row)){clearRow(row);return}
         const root=row.querySelector(content),old=tracked.get(row),next=new Map();
         if(!root||root.matches(skip)){clearRow(row);return}
+        if(!row.matches(ai)){
+            clearType(row);spacing.apply(row,root);return;
+        }
         // A mixed container is never used to style its protected descendants.
         // Sibling paragraphs still opt in independently.
         function visit(el,depth,layout=false){
             const tag=el.tagName;
-            if(tag==='BR'||tag==='WBR')return true;
+            if(tag==='BR'||tag==='WBR'||gapNode(el))return true;
             if(depth>48||tag==='IMG'||tag==='HR')return false;
             // Most ordinary chat paragraphs contain no metadata or controls.
-            if(tag==='P'&&!el.firstElementChild&&(!el.attributes.length||
-                (el.attributes.length===1&&el.hasAttribute(attr)))){
+            if(tag==='P'&&!el.firstElementChild&&el.attributes.length===
+                Number(el.hasAttribute(attr))+Number(el.hasAttribute('data-jt39-flow'))){
                 blocked.delete(el);
                 if(el.getAttribute(attr)!=='paragraph')el.setAttribute(attr,'paragraph');
                 const previous=old?.get(el);
@@ -130,22 +142,26 @@ export function createProse(chat,currentChat=()=>chat,streamChapter){
         visit(root,0);
         if(old)for(const [el,record] of old)if(!next.has(el))forget(el,record);
         if(next.size)tracked.set(row,next);else tracked.delete(row);
+        spacing.apply(row,root);
     }
     function queue(node){
         if(node?.nodeType!==1)return;
-        if(node.parentElement===chat&&(tracked.has(node)||node.matches(ai)))dirty.add(node);
+        if(node.parentElement===chat&&(owns(node)||eligible(node)))dirty.add(node);
     }
     function collect(changes,plan=true){
         let mounted=false;
         for(const m of changes){
-            const el=m.target;
+            const textChange=m.type==='characterData';
+            if(textChange&&!spacing.textChanged(m))continue;
+            const el=textChange?m.target.parentElement:m.target;
+            if(!el)continue;
             if(el===chat){
                 if(m.type==='childList'){
                     for(const node of m.addedNodes){
                         queue(node);
-                        if(!mounted&&dirty.has(node)&&!tracked.has(node))mounted=true;
+                        if(!mounted&&dirty.has(node)&&!owns(node))mounted=true;
                     }
-                    for(const node of m.removedNodes)if(tracked.has(node))dirty.add(node);
+                    for(const node of m.removedNodes)if(owns(node))dirty.add(node);
                 }
                 continue;
             }
@@ -155,11 +171,11 @@ export function createProse(chat,currentChat=()=>chat,streamChapter){
                     const block=n=>n.nodeType===1&&n.classList.contains('mes_block');
                     if(Array.prototype.some.call(m.addedNodes,block)||Array.prototype.some.call(m.removedNodes,block))queue(el);
                 }else if(m.attributeName==='is_user'||m.attributeName==='is_system'||
-                    m.attributeName==='class'&&(el.matches(ai)!==tracked.has(el)))queue(el);
+                    m.attributeName==='class'&&(eligible(el)!==owns(el)))queue(el);
                 continue;
             }
             if(m.type==='childList'&&(mode!=='book'||el.hasAttribute(attr))&&!Array.prototype.some.call(m.addedNodes,n=>n.nodeType===1)&&
-               !Array.prototype.some.call(m.removedNodes,n=>n.nodeType===1))continue;
+               !Array.prototype.some.call(m.removedNodes,n=>n.nodeType===1)&&!spacing.textChanged(m))continue;
             const text=el.closest('.mes_text');
             if(text){
                 // Ignore ticking clocks, animating panels and status meters.
@@ -193,8 +209,9 @@ export function createProse(chat,currentChat=()=>chat,streamChapter){
         }else frame=deferFrame(flush);
     }
     const observer=new MutationObserver(records=>collect(records));
-    const watch=()=>observer.observe(chat,{childList:true,subtree:true,attributes:true,
-        attributeFilter:[attr,'data-jt35-source','is_user','is_system','class','style','data-jt2-ignore','role','contenteditable','data-icon','data-action','tabindex']});
+    const watch=()=>observer.observe(chat,{childList:true,subtree:true,attributes:true,characterData:true,
+        attributeFilter:[attr,'data-jt39-flow','data-jt35-source','is_user','is_system','class','style','data-jt2-ignore',
+            'role','contenteditable','data-icon','data-action','tabindex','id','hidden','inert','aria-hidden','onclick']});
     function flush(){
         frame=0;
         const waiting=observer.takeRecords();
@@ -226,7 +243,8 @@ export function createProse(chat,currentChat=()=>chat,streamChapter){
                 if(!fragments.has(el))el.replaceWith(...el.childNodes);
             }
         }
-        for(const row of tracked.keys())clearRow(row);
+        for(const row of tracked.keys())clearType(row);
+        spacing.clear(currentChat());
         inline.clear();fragments.clear();
         mode='';
     }

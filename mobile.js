@@ -1,3 +1,4 @@
+import {toolbar} from './views.js';
 import {lightning,make,icon,btn,titles} from './ui.js';
 
 export function attach({panel,foot,entrance,chat,listen,route,enabled,view,close}){
@@ -41,6 +42,27 @@ export function attach({panel,foot,entrance,chat,listen,route,enabled,view,close
         btn('toc','目录',icon('toc',18)+'<span>目录</span>','jt2-contents')+
         btn('reading','阅读设置',icon('reading',18)+'<span>阅读</span>','jt2-mreading'));
     foot.querySelector('.jt2-write').insertAdjacentHTML('beforebegin',btn('focus','沉浸阅读',icon('focus',18)+'<span>沉浸</span>','jt2-mfocus')+lightning());
+    for(const k of ['shelf','marks','night']){
+        const extra=btn(k,titles[k],icon(k,18)+'<span>'+titles[k]+'</span>','jt39-extra');
+        foot.querySelector('.jt2-write').insertAdjacentHTML('beforebegin',extra);
+    }
+    const items=[...foot.querySelectorAll(':scope>button[data-jt]:not(.jt2-out,.jt2-write,.jt2-continue,.jt39-handle)')];
+    let signature='';
+    function arrange(p,layout){
+        const v=view(),list=v.focused?['reading','auto']:p.phoneBar||toolbar;
+        const key=[...list,v.focused,v.running,layout.night].join('/');
+        if(signature===key)return;
+        signature=key;
+        for(const b of items){
+            const k=b.dataset.jt,i=list.indexOf(k);
+            b.toggleAttribute('data-away',i<0&&!(v.running&&k==='auto'));b.style.order=v.focused?'':String(i+1);
+            if(k==='night'){
+                const label=layout.night?'day':'night';
+                b.title=titles[label];b.setAttribute('aria-label',b.title);
+                b.innerHTML=icon(label,18)+'<span>'+titles[label]+'</span>';
+            }
+        }
+    }
     let drag,ignore=0,down,start,timer=0,skip=0,selected;
     listen(header,'pointerdown',e=>{
         if(!canPreview||!e.isPrimary||e.button!==0||e.target.closest('button:not(.jt2-handle)'))return;
@@ -113,22 +135,23 @@ export function attach({panel,foot,entrance,chat,listen,route,enabled,view,close
                 }
             }
         }
-        if(x>.22&&x<.78){
+        if(!view().focused&&x>.22&&x<.78){
             if(foot.contains(document.activeElement))document.activeElement.blur();
             chat.classList.toggle('jt3-tools-away',foot.classList.toggle('jt3-tools-away'));
         }
     });
-    function render(page,layout){
+    function render(page,layout,p){
+        arrange(p,layout);
         canPreview=layout.screenWidth<=789&&layout.screenHeight>=481;
         if((page!=='plans'||!canPreview)&&panel.dataset.sheet==='preview')expand();
         if(!page){selected=null;return}
         if(!panel.dataset.sheet&&chosenHeight&&canPreview)resize(chosenHeight);
         if(selected===page)return;
         selected=page;
-        const list=page==='toc'||page==='marks';
-        nav.innerHTML=['toc','marks','reading','shelf'].map(k=>
-            k==='reading'&&!list?btn('done','完成阅读设置',icon('check',18)+'完成','jt2-mobile-done'):
-            btn(k==='reading'?'plans':k,titles[k],icon(k,18)+titles[k],'','aria-pressed="'+(page===k)+'"')).join('');
+        // The four tabs are the only primary navigation in the panel.
+        const parent=panel.querySelector('#jt2-title [data-jt]')?.dataset.jt;
+        nav.innerHTML=(parent&&titles[parent]?btn('parent-page','返回上一页',icon('left',16)+'返回','jt39-back'):'')+
+            btn('done','完成并返回正文',icon('check',17)+'完成','jt2-mobile-done');
     }
     return {render,dispose(){
         clearTimeout(timer);nav.remove();grip.remove();expandBox.remove();panel.style.removeProperty('translate');

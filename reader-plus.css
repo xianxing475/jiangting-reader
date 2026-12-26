@@ -1,5 +1,22 @@
 /* 1.5. Keep controls scoped to the reader. No fixed copy of the chat or input. */
-html body.jt36-mega [data-jt36-muted],html body.jt36-mega [data-jt36-muted] *{visibility:hidden!important;pointer-events:none!important}
+html body:is(.jt2-focus,.jt33-focus,.jt36-mega) [data-jt36-muted]{
+ visibility:hidden!important;opacity:0!important;clip-path:inset(100%)!important;pointer-events:none!important
+}
+html body #jt2-pop[open][data-name=float-pick]{
+ position:fixed;inset:0;margin:0;padding:0;border:0;max-width:none;max-height:none;
+ width:100dvw;height:100dvh;background:transparent!important;box-shadow:none;transform:none;animation:none
+}
+html body #jt2-pop[data-name=float-pick]::backdrop{background:#12172035}
+#jt2-pop[data-name=float-pick]>:is(header,footer){background:var(--jt-panel);padding-block:9px}
+#jt2-pop[data-name=float-pick] footer p{margin:0 auto 0 0;font-size:13px}
+html body #jt2-pop[data-name=float-pick] button.jt37-target{
+ position:fixed;z-index:2;width:36px;height:36px;min-height:36px;padding:0;display:grid;place-items:center;
+ font:600 22px/1 sans-serif;border-radius:50%;color:#fff;background:#7d3428;border:2px solid #fff;
+ box-shadow:0 0 0 4px #7d34284d,0 2px 8px #0004
+}
+#jt2-pop[data-name=exceptions] .jt37-rule{display:flex;align-items:center;gap:8px}
+#jt2-pop[data-name=exceptions] .jt37-rule label{min-width:0;flex:1}
+#jt2-pop[data-name=exceptions] .jt37-rule button{flex:none;font-size:13px}
 html body.jt36-mega :is(#jt2-foot,#jt2-dock,#jt32-launch,#jt33-exits,#jt2-weather,#jt2-return,#jt2-composer,#jt33-emblem,#jt2-generating,#scrollToBottom,#scrollToTop),
 html body.jt36-mega #sheld #jt2-foot.jt2-ui,html body.jt36-mega #jt32-tools.jt32-island :is(#jt32-launch,#jt33-exits),
 html body.jt36-mega #sheld #send_form>:not(#nonQRFormItems),

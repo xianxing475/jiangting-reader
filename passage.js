@@ -25,7 +25,7 @@ export function ordinary(p,visible=true,fold=null){
     if(p.checkVisibility&&!p.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}))return false;
     const css=getComputedStyle(p);
     if(css.visibility!=='visible'||+css.opacity===0||parseFloat(css.fontSize)<1)return false;
-    for(const child of p.querySelectorAll(':not(br)')){
+    for(const child of p.querySelectorAll(':not(br,span[data-jt39-flow="space"]:empty)')){
         if(child.checkVisibility?!child.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}):
             !child.getClientRects().length||getComputedStyle(child).visibility!=='visible')return false;
     }
@@ -38,7 +38,7 @@ export function historyText(p,row){
     const folded=row.hidden||row.getAttribute('aria-hidden')==='true'||!row.offsetHeight;
     if(!ordinary(p,!folded,folded?row:null))return '';
     if(folded){
-        for(const el of [p.parentElement.parentElement,p.parentElement,p,...p.querySelectorAll(':not(br)')]){
+        for(const el of [p.parentElement.parentElement,p.parentElement,p,...p.querySelectorAll(':not(br,span[data-jt39-flow="space"]:empty)')]){
             if(!el||!row.contains(el))return '';
             const css=getComputedStyle(el);
             if(css.display==='none'||css.visibility!=='visible'||css.contentVisibility==='hidden'||
@@ -183,18 +183,27 @@ export function visibleStory(chat){
             if(/[\uDC00-\uDFFF]/.test(w.text[b]))b--;
             const selected=w.range(a,b);
             if(!selected)continue;
-            const fragment=selected.cloneContents(),pieces=[];
+            const fragment=selected.cloneContents();
+            let pieces=[];
+            // Keep the live reading sample in step with the rendered paragraph
+            // boundaries, including Markdown that used a single BR.
+            const finishLine=()=>{
+                if(lines.length<3&&pieces.some(([,s])=>/[^\s\u200b\u2060\ufeff]/u.test(s)))lines.push(pieces);
+                pieces=[];
+            };
             if(a)pieces.push(['','…']);
             const parse=(n,role='')=>{
                 if(n.nodeType===Node.TEXT_NODE){pieces.push([role,n.data]);return}
                 const tag=n.nodeName==='Q'?'q':/^(?:I|EM)$/.test(n.nodeName)?'em':role;
-                if(n.nodeName==='BR')pieces.push(['',' ']);
-                else for(const child of n.childNodes)parse(child,tag);
+                if(n.nodeName==='BR'){
+                    if(n.dataset.jt39Flow==='break')finishLine();
+                    else if(n.dataset.jt39Flow!=='trim')pieces.push(['',' ']);
+                }else for(const child of n.childNodes)parse(child,tag);
             };
             const tag=selected.commonAncestorContainer.parentElement?.closest('q,em,i')?.tagName;
             parse(fragment,tag==='Q'?'q':tag?'em':'');
             if(b<w.text.length)pieces.push(['','…']);
-            lines.push(pieces);number??=Number(row.getAttribute('mesid'));left-=b-a;
+            finishLine();number??=Number(row.getAttribute('mesid'));left-=b-a;
         }
     }
     if(lines.length)return {lines,number};

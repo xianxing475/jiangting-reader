@@ -17,7 +17,7 @@ const node=(tag,cls,text='')=>{const el=document.createElement(tag);el.className
 function descriptor(env){
     const {host,frontend,browser,viewport,paper,mode,layout,lite,frames}=env;
     return [(host==='TauriTavern'?'TauriTavern · ST':host)+(frontend==='未知'?'':' '+frontend),browser,viewport,
-        layout&&layout+'布局',paper,mode,lite?'轻量渲染':'',frames].filter(Boolean).join(' · ');
+        layout&&layout+'布局',paper,mode,lite?'流畅优先':'',frames].filter(Boolean).join(' · ');
 }
 function hits(items,level){return items.filter(x=>x.level===level).length}
 function summary(items){
@@ -37,7 +37,7 @@ function makeReport(snapshot,events,include){
         events:events.map(({at,level,text,count})=>({at:new Date(at).toISOString(),level,text,count}))};
 }
 function readable(report){
-    const rows=['星邪书房1.5 · 内部 '+report.env.extension+' · '+report.checked,descriptor(report.env),'',summary(report.results).title];
+    const rows=['星邪书房1.8 · 内部 '+report.env.extension+' · '+report.checked,descriptor(report.env),'',summary(report.results).title];
     for(const r of report.results){
         rows.push('['+labels[r.level]+'] '+r.title+'　'+r.summary);
         if(r.detail&&['warn','error'].includes(r.level))rows.push(r.detail);
@@ -53,7 +53,7 @@ export function createDiagnostics(context){
     const box=node('dialog','jt2-ui');
     box.id='jt3-diagnostics';
     box.setAttribute('aria-labelledby','jt3-diag-title');
-    box.innerHTML='<header><h2 id="jt3-diag-title">'+icon('trace')+'诊断中心</h2><small>1.0 · 内部 '+version+'</small>'+
+    box.innerHTML='<header><h2 id="jt3-diag-title">'+icon('trace')+'诊断中心</h2><small>1.8 · 内部 '+version+'</small>'+
         button('close',icon('close'),'aria-label="关闭诊断中心"')+'</header>'+
         '<nav aria-label="诊断内容">'+button('checks','检查结果')+button('logs','运行日志 <span></span>')+'</nav>'+
         '<div class="jd-scroll" tabindex="0" aria-label="诊断详情">'+

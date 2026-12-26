@@ -118,7 +118,8 @@ async function fetchArt(id,signal,progress){
     throw Error('下载未完成。可重试，或从本机选择这套风格的'+(isPack(id)?' ZIP。':' WebP。'));
 }
 export function createDownloads(scope,changed,preferred=()=>[]){
-    const urls=new Map(),layers=new Map();
+    const urls=new Map(),layers=new Map(),sizes=new Map();
+    const idle=()=>new Promise(done=>globalThis.requestIdleCallback?requestIdleCallback(()=>done(),{timeout:320}):setTimeout(done,25));
     let revision=0,disposed=false,job=null;
     function put(id,pair){
         if(disposed)return;
@@ -127,6 +128,7 @@ export function createDownloads(scope,changed,preferred=()=>[]){
             if(blob)cache.set(id,URL.createObjectURL(blob));
             else cache.delete(id);
         }
+        if(pair)sizes.set(id,pair.art.size+(pair.inlay?.size||0));else sizes.delete(id);
         revision++;
     }
     const known=id=>Object.prototype.hasOwnProperty.call(resources,id);
@@ -146,16 +148,23 @@ export function createDownloads(scope,changed,preferred=()=>[]){
     }
     const ready=(async()=>{
         try{
-            const entries=await storage(scope,'readonly',s=>s.getAll());
-            if(disposed||!entries.length)return;
-            // Show the active paper before verifying unrelated saved editions.
+            const ids=(await storage(scope,'readonly',s=>s.getAllKeys())).filter(known);
+            if(disposed)return;
+            if(disposed||!ids.length)return;
+            const load=async id=>{
+                if(disposed)return;
+                const value=await storage(scope,'readonly',s=>s.get(id));
+                if(!disposed)await restore(value);
+            };
+            // Fetch blobs by key instead of materializing the whole art library on launch.
             const wanted=new Set(preferred().filter(known));
-            const hot=entries.filter(v=>wanted.has(v?.id)),rest=entries.filter(v=>!wanted.has(v?.id));
-            await Promise.all(hot.map(restore));
+            await Promise.all(ids.filter(id=>wanted.has(id)).map(load));
             if(!disposed&&urls.size)changed();
             const shown=revision;
-            for(let i=0;!disposed&&i<rest.length;i+=3){
-                await Promise.all(rest.slice(i,i+3).map(restore));
+            for(const id of ids){
+                if(disposed)return;
+                if(wanted.has(id))continue;
+                await idle();await load(id);
             }
             if(!disposed&&revision!==shown)changed();
         }catch{/* Private mode: the eight bundled themes keep working. */}
@@ -186,7 +195,7 @@ export function createDownloads(scope,changed,preferred=()=>[]){
         put(id,null);
         if(!disposed)changed();
     }
-    return {ready,available,install,remove,cancel,get revision(){return revision},
+    return {ready,available,bytes:()=>Array.from(sizes.values()).reduce((n,v)=>n+v,0),install,remove,cancel,get revision(){return revision},
         url:id=>urls.get(id),inlay:id=>layers.get(id),
         canUpdate:id=>isPack(id)&&urls.has(id)&&!layers.has(id),
         list:()=>extraLooks.filter(item=>available(item.id)),

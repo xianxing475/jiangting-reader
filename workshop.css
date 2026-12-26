@@ -1,0 +1,22 @@
+/* Supplemental dialogs use host paper tokens, including the external reader. */
+#jt2-pop.jt2-ui :is(.jt37-total,.jt37-between,.jt37-entry,.jt37-range){
+    display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;
+}
+#jt2-pop.jt2-ui :is(.jt37-total,.jt37-entry){padding:11px 2px;border-bottom:1px solid var(--jt-line)}
+#jt2-pop.jt2-ui .jt37-total strong{font-size:1.5em;font-weight:600;font-variant-numeric:tabular-nums}
+#jt2-pop.jt2-ui .jt37-entry small{display:block;margin-top:4px}
+#jt2-pop.jt2-ui .jt37-entry button{flex-shrink:0}
+#jt2-pop.jt2-ui .jt37-sticky{position:sticky;top:0;z-index:2;background:var(--jt-panel);padding:0 0 8px}
+#jt2-pop.jt2-ui .jt37-page{background:var(--jt-page);color:var(--jt-ink);border-radius:9px;padding:.75em .95em;overflow:auto;max-height:min(30dvh,250px);overflow-wrap:anywhere;box-shadow:inset 0 0 0 1px var(--jt-line)}
+#jt2-pop.jt2-ui .jt37-page strong{display:block;text-align:center;font-size:1.08em}
+#jt2-pop.jt2-ui .jt37-page p{padding:0;margin:0;color:inherit;font:inherit;letter-spacing:inherit}
+#jt2-pop.jt2-ui .jt37-page p span{color:inherit;line-height:inherit;font-size:inherit;font-weight:inherit;letter-spacing:inherit}
+#jt2-pop.jt2-ui .jt37-range{min-height:42px}
+#jt2-pop.jt2-ui .jt37-range input{min-width:0;flex:1;width:0}
+#jt2-pop.jt2-ui .jt37-range output{min-width:4.8em;font-variant-numeric:tabular-nums;text-align:end}
+#jt2-pop.jt2-ui :is(.jt37-form,.jt37-batches){display:grid;gap:6px;min-width:0}
+#jt2-pop.jt2-ui .jt37-form select{max-width:66%;min-width:0}
+#jt2-pop.jt2-ui[data-name=proof] footer{flex-wrap:wrap}
+#jt2-pop.jt2-ui[data-name=proof] footer button{touch-action:manipulation;user-select:none}
+@media(max-height:470px){#jt2-pop.jt2-ui .jt37-sticky{position:static}}
+@media(prefers-reduced-motion:reduce){#jt2-pop.jt2-ui .jt37-page{scroll-behavior:auto}}

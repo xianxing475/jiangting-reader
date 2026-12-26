@@ -4,8 +4,9 @@ import {read,write,clamp} from './state.js';
 // A narrow desktop window may need a sheet, but it is still a desktop device.
 export function createPlatform(scope,notify,changed,listen){
     const key=scope+'.interface3',saved=read(key,{});
-    const options={layout:['mobile','desktop'].includes(saved?.layout)?saved.layout:'auto',
-        icons:saved?.icons===true,pin:saved?.pin===true,lite:saved?.lite===true,
+    const performance=['smooth','balanced','full'].includes(saved?.performance)?saved.performance:saved?.lite===true?'smooth':'balanced';
+    const options={performance,layout:['mobile','desktop'].includes(saved?.layout)?saved.layout:'auto',
+        icons:saved?.icons===true,pin:saved?.pin===true,lite:performance==='smooth',
         frames:['light','off'].includes(saved?.frames)?saved.frames:'auto'};
     const touch=matchMedia('(pointer: coarse)'),hover=matchMedia('(hover: hover)');
     let active=null,pending=null,disposed=false;
@@ -22,9 +23,12 @@ export function createPlatform(scope,notify,changed,listen){
     function set(name,value){
         if(name==='layout'?!['auto','mobile','desktop'].includes(value):
             name==='frames'?!['auto','light','off'].includes(value):
+            name==='performance'?!['smooth','balanced','full'].includes(value):
             !['icons','pin','lite'].includes(name)||typeof value!=='boolean')return;
         if(options[name]===value)return;
         options[name]=value;
+        if(name==='lite')options.performance=value?'smooth':'balanced';
+        if(name==='performance')options.lite=value==='smooth';
         if(!write(key,options))notify('设备选项仅在本次打开时有效。');
         changed();
     }

@@ -3,7 +3,7 @@ import {read,write,clamp,byId,generating} from './state.js';
 
 // Keep artwork, chat DOM, drawer positions and the host composer in the host's care.
 // A manual popover avoids transforms and clipping on third-party shells.
-export function createCompanion(scope,listen,route,notify,prefs,decorations){
+export function createCompanion(scope,listen,route,notify,prefs,decorations,setView=()=>{}){
     const root=node('div','jt32-island jt2-active'),button=node('button','jt2-ui');
     const dock=node('div','jt2-ui'),body=document.body;
     dock.id='jt33-exits';
@@ -27,7 +27,7 @@ export function createCompanion(scope,listen,route,notify,prefs,decorations){
         if(column.style.getPropertyValue(prop)!==v)column.style.setProperty(prop,v);
     }
     function fitHeight(){
-        if(!immersed||!column)return;
+        if(!immersed||!column||body.dataset.jtRetain)return;
         // Pinch-zoom must be able to pan over the existing page.
         const zoomed=view&&Math.abs(view.scale-1)>.02;
         const h=!zoomed&&view?.height||innerHeight;
@@ -114,7 +114,7 @@ export function createCompanion(scope,listen,route,notify,prefs,decorations){
         root.style.colorScheme=sample.dark?'dark':'light';
     }
     function showForm(value,takeFocus=false){
-        writing=immersed&&!!value;
+        writing=immersed&&!!(value||body.dataset.jtInput);
         body.classList.toggle('jt33-peek',writing);
         if(immersed){fitHeight();wake()}
         pen.setAttribute('aria-label',writing?'收起书写栏':'打开书写栏');
@@ -130,10 +130,10 @@ export function createCompanion(scope,listen,route,notify,prefs,decorations){
             notify('完成编辑或生成后再进入沉浸。');return;
         }
         if(immersed===!!value)return;
-        immersed=!!value;
+        immersed=!!value;setView(immersed);
         if(immersed){
             column=byId('sheld');
-            if(!column){immersed=false;return}
+            if(!column){immersed=false;setView(false);return}
             // Read the geometry only at entry and on viewport changes.
             fitHeight();
             if(typeof ResizeObserver!=='undefined'){
@@ -201,7 +201,10 @@ export function createCompanion(scope,listen,route,notify,prefs,decorations){
     listen(window,'resize',place);listen(view,'resize',place);listen(view,'scroll',place);
     return {root,mount,page,paint,tint,focus,showForm,
         get focused(){return immersed},get peek(){return writing},get running(){return !!status},
-        sync(){body.setAttribute('data-jt2-shortcuts',prefs.get().shortcuts);if(generating()&&immersed&&!body.classList.contains('jt36-mega'))focus(false)},
+        sync(){
+            if(immersed&&body.dataset.jtInput&&!writing)showForm(true);
+            if(immersed&&!body.dataset.jtRetain)fitHeight();
+            body.setAttribute('data-jt2-shortcuts',prefs.get().shortcuts);if(generating()&&immersed&&!body.classList.contains('jt36-mega'))focus(false)},
         reset(){left=false;fraction=.64;write(key,{left,y:fraction});place();notify('悬浮按钮已移回右侧。')},
         clear(){
             cancel();suppress=false;focus(false);freeHeight();clearTimeout(dimTimer);root.classList.remove('jt33-dim');

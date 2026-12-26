@@ -1,6 +1,8 @@
-import {byId,normalize,ctx,bookKey,look,generating,clamp} from './state.js';
+import {byId,normalize,paperPrefs,ctx,bookKey,look,generating,clamp} from './state.js';
+import {mergeStage,stageSettings} from './stage-data.js';
+import {themeMemory} from './theme-memory.js';
 import {cleanMemory} from './memory.js';
-import {cleanBook} from './journal.js';
+import {cleanBook} from './book.js';
 import {cleanLibrary} from './bookplate.js';
 import {colours} from './pigments.js';
 import {node} from './ui.js';
@@ -15,7 +17,7 @@ function clean(k,v,prefs){
     const [kind,token,slot]=k.split('.');
     if(k==='small'||k==='desk'){
         if(!object(v))return;
-        return normalize(v);
+        return {...normalize(paperPrefs(v)),grainSet38:true};
     }
     if(k==='profiles'&&Array.isArray(v)){
         return prefs.sanitizeProfiles(v);
@@ -26,16 +28,17 @@ function clean(k,v,prefs){
     if(/^cadence34\.(small|desk)$/.test(k)&&Number.isFinite(v))return clamp(v,-.18,.12);
     if(/^pins\.[a-z0-9]{1,8}\.[a-z0-9]{1,8}$/.test(k)&&Array.isArray(v))return list(v,8,128);
     if(!object(v))return;
+    if(k==='scene38'&&object(v))return stageSettings(v);
     if(k==='interface3')return {layout:['mobile','desktop'].includes(v.layout)?v.layout:'auto',
         icons:v.icons===true,pin:v.pin===true,lite:v.lite===true,frames:['light','off'].includes(v.frames)?v.frames:'auto'};
     if(k==='launcher32')return {left:!!v.left,y:Number.isFinite(v.y)?clamp(v.y,0,1):.64};
-    if(k==='bridge32')return {classic:v.classic===true,mode:['tools','blend'].includes(v.mode)?v.mode:'off',
+    if(k==='bridge32')return {byTheme:themeMemory(v.byTheme),classic:v.classic===true,mode:['tools','blend'].includes(v.mode)?v.mode:'off',
         data:colours(v.data),name:text(v.name,48),enabled:v.enabled===true,paperHost:text(v.paperHost,48)};
     if(k==='writing')return {pairs:Array.isArray(v.pairs)?v.pairs.slice(0,4).map(row=>list(row,3,20)):[],phrases:list(v.phrases,30,400)};
     if(/^keep3\.(small|desk)(\.fit)?$/.test(k))return {font:!!v.font,size:!!v.size,color:!!v.color};
     if(!id.test(token+'.'+slot))return;
     if(/^role\.[a-z0-9]+\.[a-z0-9]+\.(small|desk)$/.test(k)&&object(v.layout)){
-        return {theme:look(v.theme)?.id,layout:prefs.forRole(normalize(v.layout,false))};
+        return {theme:look(v.theme)?.id,layout:{...prefs.forRole(normalize(paperPrefs(v.layout),false)),grainSet38:true}};
     }
     if(k!==kind+'.'+token+'.'+slot)return;
     if(kind==='draft'&&v.v===1&&typeof v.body==='string'&&v.body.trim()&&!v.body.trimStart().startsWith('/')&&v.body.length<=120000){
@@ -77,15 +80,16 @@ function combine(name,old,extra){
     if(!name.startsWith('book.'))return old;
     const out=cleanBook(old);
     out.division??=extra.division;
+    if(extra.stage)out.stage=mergeStage(out.stage,extra.stage);
     if(extra.intelligence){
         const other=extra.intelligence;
         if(!out.intelligence)out.intelligence=other;
         else{
-            const ours=out.intelligence,known=new Set(ours.batches.flatMap(b=>b.ids));
+            const ours=out.intelligence,known=new Set(ours.batches.map(b=>b.ids.join('/')));
             for(const batch of other.batches){
-                if(ours.batches.length>=125||batch.ids.some(k=>known.has(k)))continue;
+                if(ours.batches.length>=ours.capacity||known.has(batch.ids.join('/')))continue;
                 ours.batches.push(batch);
-                for(const k of batch.ids)known.add(k);
+                known.add(batch.ids.join('/'));
             }
             ours.blocked=[...new Set([...other.blocked,...ours.blocked])].slice(-1000);
         }
@@ -109,10 +113,13 @@ function checkbox(label,checked=false){
     const row=node('label','jt34-check'),box=node('input');box.type='checkbox';box.checked=checked;
     row.append(box,label);return {row,box};
 }
-function inventory(records){
+export function inventory(records){
     const books=records.filter(([k])=>k.startsWith('book.')).map(([,v])=>v);
     const count=key=>books.reduce((n,v)=>n+v[key].length,0);
-    return books.length+' 篇进度 · '+count('chapters')+' 个章名 · '+count('marks')+' 枚书签 · '+count('archive')+' 份档案';
+    const batches=books.flatMap(v=>v.intelligence?.batches||[]);
+    const itemCount=batches.reduce((n,b)=>n+b.items.length,0);
+    return books.length+' 篇进度 · '+count('chapters')+' 个章名 · '+count('marks')+' 枚书签 · '+
+        count('archive')+' 条手记 · '+batches.length+' 批自动档案（'+itemCount+' 条原始记录，含候选历史）';
 }
 function download(payload){
     const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
@@ -121,14 +128,14 @@ function download(payload){
     a.download='星邪书房-私人备份-'+new Date().toISOString().slice(0,10)+'.json';
     document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
-export function createMigration({pop,prefs,journal,downloads,fonts,enabled,composer}){
+export function createMigration({pop,prefs,journal,downloads,fonts,enabled,composer,studio}){
     const prefix=prefs.scope+'.';
     return function open(){
         if(generating())return;
         const source=bookKey(prefs.scope,ctx());
         pop.open('backup','备份与迁移',(main,end,dispose)=>{
             let disposed=false,fileId=0;
-            const hint=node('p','jt34-tip','用于自己的设备之间迁移。文件包含你写的摘录、笔记、书单和常用语，请妥善保管。');
+            const hint=node('p','jt34-tip','用于自己的设备之间迁移。文件包含摘录、笔记、书单、常用语、人物设置和前文关联，请妥善保管。');
             const drafts=checkbox('包含本机草稿');
             const tip=node('small','jt34-locator','包含进度、目录、书签、档案、足迹、方案与设备偏好。原聊天、字体文件和风格原图不会打包。');
             const preview=node('section','jt34-incoming'),status=node('small','jt2-muted');status.setAttribute('role','status');
@@ -145,12 +152,19 @@ export function createMigration({pop,prefs,journal,downloads,fonts,enabled,compo
             const live=()=>!disposed&&enabled()&&source===bookKey(prefs.scope,ctx())&&!generating();
             dispose(()=>{disposed=true;pending=null;applied=null;fileId++});
             const writeOut=()=>{
-                composer.flush?.();journal.record();journal.flush();
+                if(studio?.inFlight){status.textContent='智能请求还在处理中，请结束后再操作。';return false}
+                const ok=composer.flush?.();
+                journal.record();
+                if(!journal.flush()||ok===false){
+                    status.textContent='本机有记录尚未写入，已停止操作。请先释放空间再试，暂时不要刷新。';
+                    return false;
+                }
+                return true;
             };
             function exportData(){
                 if(!live())return;
                 try{
-                    writeOut();
+                    if(!writeOut())return;
                     const records=[];
                     for(const k of Object.keys(localStorage)){
                         if(!k.startsWith(prefix))continue;
@@ -161,6 +175,7 @@ export function createMigration({pop,prefs,journal,downloads,fonts,enabled,compo
                     }
                     const styles=downloads.list().map(r=>r.id);
                     download({type:'xingxie-private',version:1,records,styles,localFonts:fonts.list().length});
+                    try{localStorage.setItem(prefix+'backupTime37',String(Date.now()))}catch{/* An optional timestamp must not mask a download. */}
                     status.textContent='已请求导出 · '+inventory(records);
                 }catch{status.textContent='导出未完成，请检查本机存储和下载权限。'}
             }
@@ -196,12 +211,12 @@ export function createMigration({pop,prefs,journal,downloads,fonts,enabled,compo
                     restore.hidden=false;status.textContent='尚未写入';preview.scrollIntoView({block:'nearest'});
                 }catch{status.textContent='不是可用的私人备份。排版分享文件请从「我的方案」导入。'}
             }
-            const isPreference=k=>/^(small|desk|role\.|interface3|bridge32|keep3\.|writing|launcher32|cadence34\.)/.test(k);
+            const isPreference=k=>/^(small|desk|role\.|interface3|scene38|bridge32|keep3\.|writing|launcher32|cadence34\.)/.test(k);
             function commit(){
                 if(!pending||!live())return;
                 const changes=[];
                 try{
-                    writeOut();
+                    if(!writeOut())return;
                     for(const [name,v] of pending){
                         if(name.startsWith('draft.')&&!opt.box.checked)continue;
                         const k=prefix+name,old=localStorage.getItem(k);
@@ -237,6 +252,7 @@ export function createMigration({pop,prefs,journal,downloads,fonts,enabled,compo
             function put(k,v){if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}
             function undo(){
                 if(!applied||!live())return;
+                if(studio?.inFlight||!journal.flush()||composer.flush?.()===false){status.textContent='请先完成请求或保存本机更改。';return}
                 let skipped=0;
                 try{
                     for(const {k,old,value} of applied.slice().reverse()){
