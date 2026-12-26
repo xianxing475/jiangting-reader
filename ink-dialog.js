@@ -5,7 +5,7 @@ import {contrast,fit} from './pigments.js';
 import {cleanInk,families,inkColor,inkDefaults,inkHex,limit,originalInks,validInk,rgb,replaces} from './ink.js';
 import {visibleInks} from './ink-sample.js';
 
-const modes=[['off','跟随原色'],['all','统一字色'],['roles','分项字色'],['avoid','指定替换']];
+const modes=[['off','跟随原色'],['auto','角色配色'],['all','统一字色'],['roles','分项字色'],['avoid','指定替换']];
 const roles=[['body','正文','窗外渐暗。'],['quote','对白','「再一页。」'],['aside','旁白','风声轻了。']];
 const sides=[['light','浅色纸'],['dark','深色纸']];
 const toggle=(list,k)=>list.includes(k)?list.filter(v=>v!==k):[...list,k];
@@ -25,7 +25,7 @@ export function createInkDialog({prefs,appearance,pop,route,toolsOnly,enabled,no
             notify('请先切换到书房排版，并选择智能兼容或书房优先。');return;
         }
         const saved=prefs.get().readerInk;
-        const draft={mode:'off',...inkDefaults.body,...saved,avoid:[...(saved?.avoid||[])],exact:[...(saved?.exact||[])]};
+        const draft={mode:'auto',...inkDefaults.body,...saved,avoid:[...(saved?.avoid||[])],exact:[...(saved?.exact||[])]};
         for(const key of ['quote','aside'])draft[key]={...inkDefaults[key],...saved?.[key]};
         let side=start.night?'dark':'light',role='body',samples;
         const selected=()=>draft.mode==='roles'&&role!=='body'?draft[role]:draft;
@@ -101,7 +101,7 @@ export function createInkDialog({prefs,appearance,pop,route,toolsOnly,enabled,no
                     '本屏没有可选的普通文字，仍可按色系替换。';
             }
             function render(editing=false){
-                const off=draft.mode==='off',avoid=draft.mode==='avoid',split=draft.mode==='roles';
+                const auto=draft.mode==='auto',off=auto||draft.mode==='off',avoid=draft.mode==='avoid',split=draft.mode==='roles';
                 const active=split?role:'body',value=selected()[side];
                 const config=cleanInk(draft),low=[],conflicts=[];
                 select(choices,k=>draft.mode===k);select(parts,k=>role===k);select(toggles,k=>draft.avoid.includes(k));
@@ -135,7 +135,8 @@ export function createInkDialog({prefs,appearance,pop,route,toolsOnly,enabled,no
                     score.dataset.low=String(n<4.5);
                     score.textContent=(n<4.5?'偏低 ':'')+(avoid?'替换色 ':split?roles.find(([k])=>k===role)[1]+' ':off?'最低 ':'')+n.toFixed(2)+' ∶ 1';
                 }
-                hint.textContent=off?'保留主题与角色原色。应用后可恢复原有配色。':
+                hint.textContent=auto?'开启「入戏 → 角色对白」时，对白使用角色专属或自动配色。示例仅展示主题色。':
+                    off?'恢复主题和原卡字色，关闭角色对白的额外着色。角色字体、引号样式和已保存的配色都会保留。':
                     avoid?'点纸面调整替换色。下方可选本页原色，或屏蔽整个色系。':
                     split?'点纸面和文字类型，分别设置六种字色。':'点纸面选色。正文、对白与旁白统一使用该颜色。';
                 const name=split?roles.find(([k])=>k===role)[1]:avoid?'替换色':'统一字色';

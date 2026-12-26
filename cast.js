@@ -85,6 +85,9 @@ export function castPaint(){
     }
     function paint(views,cast,hint,night,quiet,readingInk,quoteColor){
         const applied=new Map(),definitions=new Map(),highlights=new Map(),ids=new Map();
+        // In original-colour mode leave the cascade to ST and the card.
+        // Keep the actor's font, quotation marks, ornament and motion.
+        const original=readingInk?.mode==='off';
         const profiles=JSON.stringify(cast);
         const add=p=>{
             if(ids.has(p))return ids.get(p);
@@ -100,6 +103,7 @@ export function castPaint(){
                 const {tags,spans}=parse(part,page,cue,cast,key);
                 previous=part.text.slice(-48);
                 for(const [el,profile] of tags)applied.set(el,add(profile));
+                if(original)continue;
                 for(const [range,profile] of spans){
                     const name='jt38-'+add(profile);
                     if(!highlights.has(name))highlights.set(name,[]);
@@ -118,8 +122,10 @@ export function castPaint(){
                 p.quote==='dot'?'text-decoration:underline dotted;text-underline-offset:.32em;':'';
             const quote=marks[p.quote]?'quotes:'+marks[p.quote]+';':'';
             const motion=!quiet&&animation[p.effect]?'animation:'+animation[p.effect]+' 4.6s ease-in-out infinite;':'';
-            lines.push(sel+'{color:'+ink+'!important;font-family:'+fontOf(p)+'!important;'+quote+decoration+motion+'}');
+            const color=original?'':'color:'+ink+'!important;';
+            lines.push(sel+'{'+color+'font-family:'+fontOf(p)+'!important;'+quote+decoration+motion+'}');
             if(quote)lines.push(sel+':is(q)::before{content:open-quote}'+sel+':is(q)::after{content:close-quote}');
+            if(original)continue;
             const source=ink.startsWith('var(')?quoteColor:ink;
             sources.set('jt38-'+id,source);
             const textInk=replaces(readingInk,source)?inkColor(readingInk,night,'quote'):ink;
@@ -181,6 +187,8 @@ export function openCast(env,page,back,first=''){
         main.append(sample,name,aliases);
         for(const [k,t,items] of [['color','对白颜色',inks],['font','字体',voices],['quote','标记',quotes],['effect','文字动效',effects]])
             main.append(select(t,draft[k],items,v=>{draft[k]=v;paint()}));
+        if(env.prefs?.get()?.readerInk?.mode==='off')
+            main.append(node('small','jt2-muted','当前跟随原色。保存的角色字色可在「阅读 → 字体颜色 → 角色配色」重新显示。'));
         main.append(node('small','jt2-muted','本篇单独记住。原文中已有明确署名时优先使用。段落内的普通引号可按浏览器能力着色，独立对白支持字体和动效。'),info);
         const exit=action('返回',back);
         end.append(exit);

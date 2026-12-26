@@ -14,6 +14,9 @@ export const inkDefaults={
 const safe=(value,fallback)=>validInk(value)?value.toLowerCase():fallback;
 const pair=(value,base)=>({light:safe(value?.light,base.light),dark:safe(value?.dark,base.dark)});
 export function cleanInk(value){
+    // An explicit request for the original colours is different from a
+    // never-configured reader, where the user's existing cast still applies.
+    if(value?.mode==='off')return {mode:'off'};
     if(!value||!['all','roles','avoid'].includes(value.mode))return;
     const keys=Array.isArray(value.avoid)?value.avoid.slice(0,32):[];
     const avoid=families.map(([k])=>k).filter(k=>keys.includes(k));
@@ -151,7 +154,7 @@ export function createInk(chat){
     }
     function sync(layout){
         const p=layout?.type,ink=p?.prose!=='card'&&p?.readerInk;
-        if(!ink){clear();return}
+        if(!ink||ink.mode==='off'){clear();return}
         const next=JSON.stringify([ink,layout.night,layout.palette?.vars,p.quote,p.aside,p.mode,layout.print]);
         if(signature===next)return;
         rule=ink;signature=next;
