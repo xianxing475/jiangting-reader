@@ -78,7 +78,7 @@ const index=[
     ['字号','大小 字号','reading','#jt2-size'],
     ['行距','行高 间距','reading','#jt2-line'],
     ['段距','段落 间距','reading','#jt2-gap'],
-    ['字体颜色','字色 色系 屏蔽 过滤 替换 正文 旁白 对白 颜色','reading','[data-jt=ink]'],
+    ['字体颜色','字色 色系 屏蔽 过滤 替换 正文 旁白 对白 颜色 分项 取色 精确 色号 对比度 可读性','reading','[data-jt=ink]'],
     ['正文字体','字体 宋体 黑体 导入 本地','reading','[data-seg=font]'],
     ['字距与字重','字体 粗细 对齐 字间距','reading','#jt2-letter'],
     ['对白着色','颜色 对话 分色 引号','reading','[data-toggle=quote]'],

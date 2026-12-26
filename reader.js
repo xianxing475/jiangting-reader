@@ -421,7 +421,7 @@ export function createReader(stateChanged,lookup,audit={log(){},probe(){},diagno
     const comfort=createComfort({...shared,pop,appearance,update});
     flow=createFlow({...shared,changed:()=>{if(enabled()&&panels?.page()==='toc')panels.controls()}});
     composer=createComposer({...shared,pop});
-    const sheets=deferredSheets({...shared,pop,composer,downloads,fonts,toolsOnly,studio,appearance,update,panels});
+    const sheets=deferredSheets({...shared,chat,pop,composer,downloads,fonts,toolsOnly,studio,appearance,update,panels});
     stage=stageLoader({...shared,chat,pop,studio,recall,toolsOnly,panels,appearance,update,fonts,downloads,audit,restoreInk:()=>bridge.reset(true)});
     excerpts=createExcerpts({...shared,pop,composer,story});
     function applyView(){

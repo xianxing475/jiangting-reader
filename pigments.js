@@ -49,7 +49,7 @@ export function contrast(a,b){
     const x=light(a)+.05,y=light(b)+.05;
     return Math.max(x,y)/Math.min(x,y);
 }
-function fit(rgb,backgrounds,goal=4.6){
+export function fit(rgb,backgrounds,goal=4.6){
     const score=color=>Math.min(...backgrounds.map(bg=>contrast(color,bg)));
     const target=score(white)>score(black)?white:black;
     if(score(rgb)>=goal)return rgb;

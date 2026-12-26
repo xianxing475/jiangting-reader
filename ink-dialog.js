@@ -1,88 +1,174 @@
 import {node} from './ui.js';
 import {action,field} from './dialogs.js';
-import {contrast} from './pigments.js';
-import {cleanInk,families,inkColor,validInk,rgb,replaces} from './ink.js';
+import {look,generating} from './state.js';
+import {contrast,fit} from './pigments.js';
+import {cleanInk,families,inkColor,inkDefaults,inkHex,limit,originalInks,validInk,rgb,replaces} from './ink.js';
+import {visibleInks} from './ink-sample.js';
 
-const modes=[['off','跟随原色'],['all','统一字色'],['avoid','屏蔽色系']];
-const defaults={light:'#262626',dark:'#e6e6e6'};
-
-export function createInkDialog({prefs,appearance,pop,route,toolsOnly,enabled,notify,update}){
+const modes=[['off','跟随原色'],['all','统一字色'],['roles','分项字色'],['avoid','指定替换']];
+const roles=[['body','正文','窗外渐暗。'],['quote','对白','「再一页。」'],['aside','旁白','风声轻了。']];
+const sides=[['light','浅色纸'],['dark','深色纸']];
+const toggle=(list,k)=>list.includes(k)?list.filter(v=>v!==k):[...list,k];
+function swatch(button,color){
+    const dot=node('i');dot.style.backgroundColor=color;dot.setAttribute('aria-hidden','true');button.prepend(dot);
+}
+function samplePaper(start,p,side){
+    const dark=side==='dark',current=dark===!!start.night;
+    const palette=current?start.palette:look(p[side])||look(dark?'night':'day');
+    return {dark,current,bg:palette.vars['--jt-page'],name:palette.title||'自定',
+        source:originalInks(palette.vars,p,current&&start.fit)};
+}
+export function createInkDialog({prefs,appearance,pop,route,toolsOnly,enabled,notify,update,chat,journal}){
     return ()=>{
-        const start=appearance.get(),slot=prefs.slot();
+        const start=appearance.get(),target=prefs.target(),slot=prefs.slot(),owner=journal.state().book;
         if(toolsOnly()||prefs.get().prose==='card'){
             notify('请先切换到书房排版，并选择智能兼容或书房优先。');return;
         }
         const saved=prefs.get().readerInk;
-        const draft={mode:'off',...defaults,...saved,avoid:[...(saved?.avoid||[])]};
-        let side=start.night?'dark':'light';
+        const draft={mode:'off',...inkDefaults.body,...saved,avoid:[...(saved?.avoid||[])],exact:[...(saved?.exact||[])]};
+        for(const key of ['quote','aside'])draft[key]={...inkDefaults[key],...saved?.[key]};
+        let side=start.night?'dark':'light',role='body',samples;
+        const selected=()=>draft.mode==='roles'&&role!=='body'?draft[role]:draft;
         pop.open('ink','字体颜色',(main,end)=>{
             const controls=node('div','jt39-inks'),modeRow=node('div','jt39-ink-modes');
-            const preview=node('div','jt39-ink-preview'),prose=node('span','','暮色落在书页上。'),voice=node('span','','「再读一页吧。」');
+            const previews=node('div','jt39-ink-sides'),pages=new Map();
             const hint=node('small','jt2-muted'),filter=node('div'),chips=node('div','jt39-ink-chips');
-            const switcher=node('div','jt39-ink-sides'),picker=node('input'),hex=field('六位色号','#262626',7);
+            const roleRow=node('div','jt39-ink-roles'),picker=node('input'),hex=field('六位色号','#262626',7);
             const status=node('small','jt39-ink-status'),settings=node('div','jt39-ink-fields');
             const caption=node('h3'),line=node('div','jt39-ink-line');
-            const title=node('h3','','避开的颜色 · 可多选');
+            const exact=node('div','jt39-ink-exact'),exactHint=node('small','jt2-muted');
+            const title=node('h3','','屏蔽色系 · 可多选');
             status.setAttribute('role','status');
             picker.type='color';picker.setAttribute('aria-label','选择字体颜色');hex.spellcheck=false;
+            hex.setAttribute('autocapitalize','characters');
             const apply=action('应用字色',()=>{
-                if(!enabled()||prefs.slot()!==slot||toolsOnly()||prefs.get().prose==='card'){
-                    status.textContent='阅读布局已切换，请重新打开。';return;
+                if(!enabled()||prefs.slot()!==slot||prefs.target()!==target||journal.state().book!==owner||
+                    toolsOnly()||prefs.get().prose==='card'||generating()){
+                    status.textContent='当前聊天或阅读状态已改变，请重新打开。';return;
                 }
                 if(apply.disabled)return;
                 prefs.patch({readerInk:cleanInk(draft)});
                 pop.close();update(false);route('reading',{fromPanel:true});
             },'jt2-filled');
-            const buttons=(bar,list,fn)=>list.map(([key,label])=>{
-                const b=action(label,()=>fn(key),'jt2-chipbtn');
-                b.dataset.inkChoice=key;bar.append(b);return b;
-            });
+            function buttons(bar,list,fn){
+                return list.map(([key,label])=>{
+                    const b=action(label,()=>fn(key),'jt2-chipbtn');
+                    b.dataset.inkChoice=key;bar.append(b);return b;
+                });
+            }
             const choices=buttons(modeRow,modes,key=>{draft.mode=key;render()});
-            const switches=buttons(switcher,[['light','浅色纸'],['dark','深色纸']],key=>{side=key;render()});
-            const toggles=buttons(chips,families,key=>{
-                draft.avoid=draft.avoid.includes(key)?draft.avoid.filter(k=>k!==key):[...draft.avoid,key];
-                render();
-            });
-            for(const [i,b] of toggles.entries()){
-                const dot=node('i');dot.style.backgroundColor=families[i][2];dot.setAttribute('aria-hidden','true');b.prepend(dot);
+            const parts=buttons(roleRow,roles,key=>{role=key;render()});
+            const toggles=buttons(chips,families,key=>{draft.avoid=toggle(draft.avoid,key);render(true)});
+            for(const [i,b] of toggles.entries())swatch(b,families[i][2]);
+            for(const [key,label] of sides){
+                const paper=samplePaper(start,start.type||prefs.get(),key);
+                const b=action('',()=>{side=key;render()},'jt39-ink-preview');
+                b.dataset.inkChoice=key;b.style.backgroundColor=paper.bg;
+                const head=node('small','',label+' · '+(paper.current?'当前':paper.name));
+                head.style.color=paper.source.body;
+                const lines=roles.map(([type,,text])=>{
+                    const el=node('span','',text);el.dataset.sample=type;return el;
+                });
+                const replacement=node('span','jt39-ink-replacement','替换后示例');
+                const score=node('small','jt39-ink-score');
+                const card=node('div','jt39-ink-card');
+                b.append(head,...lines,replacement);card.append(b,score);previews.append(card);
+                pages.set(key,{...paper,b,lines,score,label,replacement});
             }
             function select(items,picked){
                 for(const b of items)b.setAttribute('aria-pressed',String(picked(b.dataset.inkChoice)));
             }
-            function render(editing=false){
-                const off=draft.mode==='off',avoid=draft.mode==='avoid',dark=side==='dark';
-                const vars=start.palette?.vars||{},current=dark===!!start.night;
-                const paper=(current&&vars['--jt-page'])||(dark?'#242426':'#faf1dc');
-                const normal=(current&&vars['--SmartThemeBodyColor'])||(dark?'#e4e4e4':'#282828');
-                const accent=(current&&vars['--SmartThemeQuoteColor'])||(dark?'#efb580':'#8c452f');
-                const config=cleanInk(draft),chosen=inkColor(config,dark);
-                const color=source=>replaces(config,source)?chosen:source;
-                preview.style.backgroundColor=paper;
-                prose.style.color=color(normal);voice.style.color=color(accent);
-                select(choices,k=>draft.mode===k);select(switches,k=>side===k);select(toggles,k=>draft.avoid.includes(k));
-                settings.hidden=off;filter.hidden=!avoid;
-                hint.textContent=off?'使用主题与角色原有配色。':avoid?'只替换选中的色系，其他颜色保留。近灰色请用「统一字色」。':'普通正文、对白和旁白都用选定的颜色。';
-                caption.textContent=(avoid?'替换色':'字体颜色')+' · '+(current?'当前纸色':'示例纸色');
-                if(!editing)hex.value=draft[side].toUpperCase();
-                picker.value=draft[side];
-                const invalid=!off&&!validInk(hex.value);
-                const conflict=avoid&&[draft.light,draft.dark].some(c=>replaces(draft,c));
-                apply.disabled=invalid||avoid&&!draft.avoid.length;
-                const bg=rgb(paper),ratio=chosen&&bg?contrast(bg,rgb(chosen)):0;
-                status.textContent=off?'应用后恢复原色，不更改角色设置。':invalid?'请输入六位色号，如 #263544。':
-                    !config?'请点选要避开的色系。':conflict?'替换色也属于避开的色系，对应纸色将使用中性灰。':
-                    ratio?'预计对比度 '+ratio.toFixed(1)+' ∶ 1'+(ratio<4.5?' · 偏低，可试试推荐色。':''):'';
+            function drawSamples(){
+                if(!samples){
+                    samples=visibleInks(chat);
+                    const available=new Set([...draft.exact,...samples]);
+                    for(const color of available){
+                        const b=action(color.toUpperCase(),()=>{
+                            draft.exact=toggle(draft.exact,color);render(true);
+                        },'jt2-chipbtn');
+                        b.dataset.inkExact=color;swatch(b,color);
+                        b.title=samples.includes(color)?'本页原色':'已保存的色号';
+                        exact.append(b);
+                    }
+                }
+                for(const b of exact.children){
+                    const checked=draft.exact.includes(b.dataset.inkExact);
+                    b.setAttribute('aria-pressed',String(checked));
+                    b.disabled=!checked&&draft.exact.length>=limit;
+                }
+                exactHint.textContent=exact.childElementCount?
+                    '已选 '+draft.exact.length+' / '+limit+'，含已保存色号。只替换相同色号，可与色系叠加。':
+                    '本屏没有可选的普通文字，仍可按色系替换。';
             }
-            picker.oninput=()=>{draft[side]=picker.value;render()};
+            function render(editing=false){
+                const off=draft.mode==='off',avoid=draft.mode==='avoid',split=draft.mode==='roles';
+                const active=split?role:'body',value=selected()[side];
+                const config=cleanInk(draft),low=[],conflicts=[];
+                select(choices,k=>draft.mode===k);select(parts,k=>role===k);select(toggles,k=>draft.avoid.includes(k));
+                settings.hidden=off;filter.hidden=!avoid;roleRow.hidden=!split;
+                for(const [i,b] of parts.entries()){
+                    const type=roles[i][0];
+                    const color=(type==='body'?draft:draft[type])[side];
+                    if(!b.firstElementChild)swatch(b,color);
+                    b.firstElementChild.style.backgroundColor=color;
+                }
+                if(avoid)drawSamples();
+                if(!editing)hex.value=value.toUpperCase();
+                picker.value=value;
+                const invalid=!off&&!validInk(hex.value);
+                hex.setAttribute('aria-invalid',String(invalid));
+                for(const [key,page] of pages){
+                    const {dark,bg,source,lines,label,b,score,replacement}=page;
+                    b.setAttribute('aria-pressed',String(key===side));
+                    const shown=inkColor(config,dark,active)||draft[key];
+                    replacement.hidden=!avoid;replacement.style.color=shown;
+                    if(avoid&&config&&shown!==draft[key])conflicts.push(label);
+                    const ratios=roles.map(([type,name],i)=>{
+                        const base=source[type];
+                        const color=replaces(config,base)?inkColor(config,dark,type):base;
+                        lines[i].style.color=color;lines[i].hidden=avoid&&type==='aside';
+                        const ratio=contrast(rgb(bg),rgb(avoid?shown:color));
+                        if(ratio<4.5&&(split||i===0))low.push(label+(split?'的'+name:''));
+                        return ratio;
+                    });
+                    const n=split?ratios[roles.findIndex(([k])=>k===role)]:Math.min(...ratios);
+                    score.dataset.low=String(n<4.5);
+                    score.textContent=(n<4.5?'偏低 ':'')+(avoid?'替换色 ':split?roles.find(([k])=>k===role)[1]+' ':off?'最低 ':'')+n.toFixed(2)+' ∶ 1';
+                }
+                hint.textContent=off?'保留主题与角色原色。应用后可恢复原有配色。':
+                    avoid?'点纸面调整替换色。下方可选本页原色，或屏蔽整个色系。':
+                    split?'点纸面和文字类型，分别设置六种字色。':'点纸面选色。正文、对白与旁白统一使用该颜色。';
+                const name=split?roles.find(([k])=>k===role)[1]:avoid?'替换色':'统一字色';
+                caption.textContent=pages.get(side).label+' · '+name;
+                apply.disabled=invalid||avoid&&!config;
+                const notes=[];
+                if(invalid)notes.push('请输入六位色号，如 #263544。');
+                if(avoid&&!config)notes.push('请至少选一个色系或一个色号。');
+                if(conflicts.length)notes.push(conflicts.join('、')+'的替换色也被选中，将用未被屏蔽的中性灰。');
+                if(!off&&config&&low.length)notes.push([...new Set(low)].join('、')+'对比度低于 4.5 ∶ 1，可用「推荐色」调整。');
+                status.textContent=notes.join(' ');status.hidden=!notes.length;
+            }
+            picker.oninput=()=>{selected()[side]=picker.value;render()};
             hex.oninput=()=>{
                 if(/^[a-f0-9]{6}$/i.test(hex.value))hex.value='#'+hex.value;
-                if(validInk(hex.value))draft[side]=hex.value.toLowerCase();
+                if(validInk(hex.value))selected()[side]=hex.value.toLowerCase();
                 render(true);
             };
-            preview.append(prose,voice);filter.append(title,chips);
-            line.append(picker,hex,action('推荐色',()=>{draft[side]=defaults[side];render()}));
-            settings.append(filter,caption,switcher,line);
-            controls.append(preview,modeRow,hint,settings,status,node('small','jt2-muted','浅色纸和深色纸分别选色。仅影响本机阅读，不会删字或改动主题文件。'));
+            const recommend=action('推荐色',()=>{
+                const type=draft.mode==='roles'?role:'body',old=selected()[side],page=pages.get(side);
+                const bg=rgb(page.bg),color=inkHex(fit(rgb(old),[bg]));
+                selected()[side]=color===old?inkHex(fit(rgb(inkDefaults[type][side]),[bg])):color;
+                if(draft.mode==='avoid'){
+                    const p=cleanInk(draft);
+                    if(p&&replaces(p,selected()[side]))selected()[side]=inkColor(p,page.dark);
+                }
+                render();
+            });
+            filter.append(node('h3','','从本页取色 · 精确替换'),exact,exactHint,title,chips);
+            line.append(picker,hex,recommend);
+            settings.append(roleRow,caption,line);
+            controls.append(modeRow,previews,hint,settings,status,filter,
+                node('small','jt2-muted','对比度按预览纸色估算。仅在本机生效，取消不会改动当前阅读。'));
             main.append(controls);
             end.append(action('取消',()=>{pop.close();route('reading',{fromPanel:true})}),apply);
             render();return choices.find(b=>b.getAttribute('aria-pressed')==='true');

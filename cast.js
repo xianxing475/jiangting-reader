@@ -1,4 +1,4 @@
-import {inkColor,replaces} from './ink.js';
+import {inkColor,replaces,voiceSources} from './ink.js';
 import {hash} from './host.js';
 import {family} from './collection.js';
 import {voiceProfile,inks,voices,quotes,effects,label} from './stage-data.js';
@@ -110,7 +110,7 @@ export function castPaint(){
         for(const [el,id] of painted)if(!applied.has(el)&&el.dataset.jt38Voice===id)delete el.dataset.jt38Voice;
         painted=applied;
         for(const [el,id] of painted)if(el.dataset.jt38Voice!==id)el.dataset.jt38Voice=id;
-        const lines=[];
+        const lines=[],sources=new Map();
         for(const [id,p] of definitions){
             const sel='body #sheld #chat>.mes[is_user=false][is_system=false] .mes_text [data-jt38-voice="'+id+'"]';
             const ink=colorsOf(p,night);
@@ -121,7 +121,8 @@ export function castPaint(){
             lines.push(sel+'{color:'+ink+'!important;font-family:'+fontOf(p)+'!important;'+quote+decoration+motion+'}');
             if(quote)lines.push(sel+':is(q)::before{content:open-quote}'+sel+':is(q)::after{content:close-quote}');
             const source=ink.startsWith('var(')?quoteColor:ink;
-            const textInk=replaces(readingInk,source)?inkColor(readingInk,night):ink;
+            sources.set('jt38-'+id,source);
+            const textInk=replaces(readingInk,source)?inkColor(readingInk,night,'quote'):ink;
             lines.push('::highlight(jt38-'+id+'){color:'+textInk+'}');
         }
         const css=lines.join('\n');
@@ -136,9 +137,12 @@ export function castPaint(){
             globalThis.CSS?.highlights?.delete(name);ranges.delete(name);
         }
         for(const [name,spans] of highlights){
-            const current=CSS.highlights.get(name);
-            if(current?.size===spans.length&&spans.every(r=>current.has(r)))continue;
-            CSS.highlights.set(name,new Highlight(...spans));ranges.add(name);
+            let current=CSS.highlights.get(name);
+            if(current?.size!==spans.length||!spans.every(r=>current.has(r))){
+                current=new Highlight(...spans);
+                CSS.highlights.set(name,current);ranges.add(name);
+            }
+            voiceSources.set(current,sources.get(name));
         }
     }
     return {paint,clear};
